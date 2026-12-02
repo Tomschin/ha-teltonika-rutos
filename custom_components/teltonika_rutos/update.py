@@ -35,6 +35,7 @@ PARALLEL_UPDATES = 1
 
 _DONE_STATES = {"done", "finished", "complete", "completed", "downloaded", "success", "succeeded"}
 _FAIL_STATES = {"error", "failed", "fail", "aborted", "canceled", "cancelled"}
+WIKI_URL = "https://wiki.teltonika-networks.com/view"
 
 
 class RutosFirmwareUpdate(CoordinatorEntity[FirmwareCoordinator], UpdateEntity):
@@ -44,7 +45,6 @@ class RutosFirmwareUpdate(CoordinatorEntity[FirmwareCoordinator], UpdateEntity):
     _attr_translation_key = "firmware"
     _attr_device_class = UpdateDeviceClass.FIRMWARE
     _attr_supported_features = UpdateEntityFeature.INSTALL | UpdateEntityFeature.PROGRESS
-    _attr_release_url = "https://wiki.teltonika-networks.com/view/Firmware_Downloads"
 
     def __init__(self, firmware: FirmwareCoordinator, router: RutosCoordinator) -> None:
         super().__init__(firmware)
@@ -52,6 +52,15 @@ class RutosFirmwareUpdate(CoordinatorEntity[FirmwareCoordinator], UpdateEntity):
         base = firmware.config_entry.unique_id or firmware.config_entry.entry_id
         self._attr_unique_id = f"{base}_firmware"
         self._attr_device_info = router_device_info(router)
+
+    @property
+    def release_url(self) -> str:
+        """Model-specific firmware page in the Teltonika wiki."""
+        data = self._router.data
+        model = data.device.model if data else None
+        if model and model.isalnum():
+            return f"{WIKI_URL}/{model.upper()}_Firmware_Downloads"
+        return f"{WIKI_URL}/Firmware_Downloads"
 
     @property
     def installed_version(self) -> str | None:
