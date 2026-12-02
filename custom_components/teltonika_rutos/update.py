@@ -1,0 +1,176 @@
+"""Firmware update entity for Teltonika RutOS (FOTA)."""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from typing import Any
+
+from homeassistant.components.update import (
+    UpdateDeviceClass,
+    UpdateEntity,
+    UpdateEntityFeature,
+)
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
+from . import RutosConfigEntry
+from .api import RutosConnectionError, RutosError
+from .const import (
+    DOMAIN,
+    EP_FW_FOTA_DOWNLOAD,
+    EP_FW_PROGRESS,
+    EP_FW_UPGRADE,
+    FOTA_DOWNLOAD_TIMEOUT,
+    FOTA_POLL_INTERVAL,
+    LOGGER,
+)
+from .coordinator import FirmwareCoordinator, RutosCoordinator
+from .entity import router_device_info
+from .parse import parse_progress, version_tuple
+
+PARALLEL_UPDATES = 1
+
+_DONE_STATES = {"done", "finished", "complete", "completed", "downloaded", "success", "succeeded"}
+_FAIL_STATES = {"error", "failed", "fail", "aborted", "canceled", "cancelled"}
+
+
+class RutosFirmwareUpdate(CoordinatorEntity[FirmwareCoordinator], UpdateEntity):
+    """Router firmware, updated through Teltonika's FOTA server."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "firmware"
+    _attr_device_class = UpdateDeviceClass.FIRMWARE
+    _attr_supported_features = UpdateEntityFeature.INSTALL | UpdateEntityFeature.PROGRESS
+    _attr_release_url = "https://wiki.teltonika-networks.com/view/Firmware_Downloads"
+
+    def __init__(self, firmware: FirmwareCoordinator, router: RutosCoordinator) -> None:
+        super().__init__(firmware)
+        self._router = router
+        base = firmware.config_entry.unique_id or firmware.config_entry.entry_id
+        self._attr_unique_id = f"{base}_firmware"
+        self._attr_device_info = router_device_info(router)
+
+    @property
+    def installed_version(self) -> str | None:
+        """Running firmware."""
+        return self.coordinator.data.installed if self.coordinator.data else None
+
+    @property
+    def latest_version(self) -> str | None:
+        """Newest firmware offered by FOTA."""
+        return self.coordinator.data.latest if self.coordinator.data else None
+
+    def version_is_newer(self, latest_version: str, installed_version: str) -> bool:
+        """Compare by numeric part only (``RUTC_R_00.07.24.8`` vs ``R_00.07.24.8``)."""
+        latest = version_tuple(latest_version)
+        installed = version_tuple(installed_version)
+        if latest is None or installed is None:
+            return latest_version != installed_version
+        return latest > installed
+
+    async def async_install(self, version: str | None, backup: bool, **kwargs: Any) -> None:
+        """Download via FOTA, then flash keeping the configuration."""
+        api = self.coordinator.api
+        self._attr_in_progress = True
+        self._attr_update_percentage = None
+        self.async_write_ha_state()
+        try:
+            try:
+                await api.post(EP_FW_FOTA_DOWNLOAD)
+            except RutosError as err:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="fota_download_failed",
+                    translation_placeholders={"error": str(err)},
+                ) from err
+
+            await self._wait_for_download()
+
+            try:
+                await api.post(EP_FW_UPGRADE, {"data": {"keep_settings": "1"}})
+            except RutosConnectionError:
+                # Router dropped the connection because it started flashing.
+                LOGGER.debug("Connection closed after upgrade request (expected)")
+            except RutosError as err:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="upgrade_failed",
+                    translation_placeholders={"error": str(err)},
+                ) from err
+            LOGGER.info("Firmware upgrade started on %s; router will reboot", self.name)
+        finally:
+            self._attr_in_progress = False
+            self._attr_update_percentage = None
+            self.async_write_ha_state()
+        # Give the router time to flash and reboot before re-checking.
+        self.hass.loop.call_later(
+            600, lambda: self.hass.async_create_task(self.coordinator.async_request_refresh())
+        )
+
+    async def _wait_for_download(self) -> None:
+        """Poll FOTA progress until the new image is downloaded.
+
+        The progress endpoint keeps reporting the *previous* run (e.g.
+        ``succeeded`` / ``100``) until the new download has started, so a
+        "done" state only counts after we have seen the download running.
+        """
+        api = self.coordinator.api
+        deadline = time.monotonic() + FOTA_DOWNLOAD_TIMEOUT
+        seen_running = False
+        polls_without_start = 0
+        while time.monotonic() < deadline:
+            await asyncio.sleep(FOTA_POLL_INTERVAL)
+            try:
+                percent, state = parse_progress(await api.get(EP_FW_PROGRESS))
+            except RutosError as err:
+                LOGGER.debug("Progress poll failed: %s", err)
+                continue
+            LOGGER.debug("FOTA progress: %s%% (%s)", percent, state)
+            finished = state in _DONE_STATES or (percent is not None and percent >= 100)
+
+            if not seen_running:
+                if finished or state is None:
+                    polls_without_start += 1
+                    if polls_without_start >= 20:  # ~1 min without a visible start
+                        if finished:
+                            # Most likely a fast download that finished between
+                            # polls (35 MB over 5G takes only seconds).
+                            return
+                        raise HomeAssistantError(
+                            translation_domain=DOMAIN, translation_key="progress_unknown"
+                        )
+                    continue
+                if state in _FAIL_STATES:
+                    # Stale failure from an earlier attempt; wait for the new run.
+                    polls_without_start += 1
+                    continue
+                seen_running = True
+
+            if state in _FAIL_STATES:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="fota_download_failed",
+                    translation_placeholders={"error": state},
+                )
+            if percent is not None:
+                self._attr_update_percentage = min(int(percent), 100)
+                self.async_write_ha_state()
+            if finished:
+                return
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="fota_timeout")
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: RutosConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Add the firmware update entity if FOTA is reachable."""
+    runtime = entry.runtime_data
+    if runtime.firmware.data is None or runtime.firmware.data.installed is None:
+        LOGGER.info("Firmware endpoints unavailable; no update entity created")
+        return
+    async_add_entities([RutosFirmwareUpdate(runtime.firmware, runtime.coordinator)])

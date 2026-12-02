@@ -1,0 +1,129 @@
+"""Buttons for Teltonika RutOS."""
+
+from __future__ import annotations
+
+from homeassistant.components.button import (
+    ButtonDeviceClass,
+    ButtonEntity,
+    ButtonEntityDescription,
+)
+from homeassistant.const import EntityCategory
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
+from . import RutosConfigEntry
+from .api import RutosConnectionError, RutosError
+from .const import (
+    DOMAIN,
+    EP_MODEM_REBOOT,
+    EP_MODEM_RESTART_CONN,
+    EP_MODEM_SWITCH_SIM,
+    EP_SYSTEM_REBOOT,
+)
+from .coordinator import RutosCoordinator
+from .entity import RutosEntity, RutosModemEntity
+
+PARALLEL_UPDATES = 1
+
+
+async def _post(coordinator: RutosCoordinator, path: str, *, expect_disconnect: bool) -> None:
+    try:
+        await coordinator.api.post(path)
+    except RutosConnectionError as err:
+        if expect_disconnect:
+            return
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="action_failed",
+            translation_placeholders={"error": str(err)},
+        ) from err
+    except RutosError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="action_failed",
+            translation_placeholders={"error": str(err)},
+        ) from err
+
+
+class RutosRebootButton(RutosEntity, ButtonEntity):
+    """Reboot the router."""
+
+    entity_description = ButtonEntityDescription(
+        key="reboot",
+        device_class=ButtonDeviceClass.RESTART,
+        entity_category=EntityCategory.CONFIG,
+    )
+
+    def __init__(self, coordinator: RutosCoordinator) -> None:
+        super().__init__(coordinator, "reboot")
+
+    async def async_press(self) -> None:
+        """Reboot."""
+        await _post(self.coordinator, EP_SYSTEM_REBOOT, expect_disconnect=True)
+
+
+MODEM_BUTTONS: tuple[tuple[ButtonEntityDescription, str], ...] = (
+    (
+        ButtonEntityDescription(
+            key="restart_connection",
+            translation_key="restart_connection",
+            entity_category=EntityCategory.CONFIG,
+        ),
+        EP_MODEM_RESTART_CONN,
+    ),
+    (
+        ButtonEntityDescription(
+            key="switch_sim",
+            translation_key="switch_sim",
+            entity_category=EntityCategory.CONFIG,
+            entity_registry_enabled_default=False,
+        ),
+        EP_MODEM_SWITCH_SIM,
+    ),
+    (
+        ButtonEntityDescription(
+            key="reboot_modem",
+            translation_key="reboot_modem",
+            device_class=ButtonDeviceClass.RESTART,
+            entity_category=EntityCategory.CONFIG,
+            entity_registry_enabled_default=False,
+        ),
+        EP_MODEM_REBOOT,
+    ),
+)
+
+
+class RutosModemButton(RutosModemEntity, ButtonEntity):
+    """Modem action."""
+
+    def __init__(
+        self,
+        coordinator: RutosCoordinator,
+        modem_id: str,
+        desc: ButtonEntityDescription,
+        path: str,
+    ) -> None:
+        super().__init__(coordinator, modem_id, desc.key)
+        self.entity_description = desc
+        self._path = path.format(modem_id=modem_id)
+
+    async def async_press(self) -> None:
+        """Run the action."""
+        await _post(self.coordinator, self._path, expect_disconnect=False)
+        await self.coordinator.async_request_refresh()
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: RutosConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Set up buttons."""
+    coordinator = entry.runtime_data.coordinator
+    entities: list[ButtonEntity] = [RutosRebootButton(coordinator)]
+    for modem_id in coordinator.data.modems:
+        entities.extend(
+            RutosModemButton(coordinator, modem_id, desc, path) for desc, path in MODEM_BUTTONS
+        )
+    async_add_entities(entities)

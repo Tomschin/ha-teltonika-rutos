@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Dump raw RutOS Web API responses (read-only) to a JSON file.
+
+Use this to check what your router returns before/while developing the
+integration, or attach the (redacted) output to an issue.
+
+    python rutos_probe.py 192.168.1.1 admin            # asks for password
+    python rutos_probe.py 192.168.1.1 admin --raw      # no redaction
+
+Only GET requests are sent; nothing on the router is changed.
+Standard library only, Python 3.9+.
+"""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import json
+import ssl
+import sys
+import urllib.error
+import urllib.request
+
+ENDPOINTS = [
+    "system/device/status",
+    "modems/status",
+    "modems/signal/status",
+    "gps/status",
+    "gps/position/status",
+    "interfaces/status",
+    "failover/status",
+    "firmware/device/status",
+    "firmware/device/updates/status",
+    "firmware/device/progress/status",
+    "data_usage/day/status",
+    "data_usage/month/status",
+]
+
+REDACT = {
+    "token", "serial", "sn", "imei", "imsi",
+    "latitude", "longitude", "lat", "lon", "address", "ipaddr", "ip", "gateway",
+    "cellid", "cell_id", "ci", "lac", "tac", "phone", "number", "apn",
+    "ipaddrs", "ip6addrs", "ip6prefix", "dnsaddrs", "dns-server", "local-address",
+}
+# Keys containing one of these substrings are redacted as well.
+REDACT_PARTS = ("iccid", "mac", "imei", "imsi", "serial")
+
+
+def _sensitive(key: str) -> bool:
+    low = key.lower()
+    return low in REDACT or any(part in low for part in REDACT_PARTS)
+
+
+def redact(obj):
+    if isinstance(obj, dict):
+        return {k: ("**REDACTED**" if _sensitive(k) else redact(v)) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [redact(v) for v in obj]
+    return obj
+
+
+def call(base, method, path, ctx, token=None, body=None):
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(f"{base}/{path}", data=data, method=method)
+    req.add_header("Accept", "application/json")
+    if data is not None:
+        req.add_header("Content-Type", "application/json")
+    if token:
+        req.add_header("Authorization", f"Bearer {token}")
+    try:
+        with urllib.request.urlopen(req, context=ctx, timeout=20) as resp:
+            return resp.status, json.loads(resp.read() or b"null")
+    except urllib.error.HTTPError as err:
+        try:
+            return err.code, json.loads(err.read() or b"null")
+        except ValueError:
+            return err.code, None
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("host")
+    ap.add_argument("username")
+    ap.add_argument("--http", action="store_true", help="use plain HTTP")
+    ap.add_argument("--raw", action="store_true", help="do not redact personal data")
+    ap.add_argument("-o", "--output", default="rutos_probe.json")
+    args = ap.parse_args()
+
+    password = getpass.getpass(f"Password for {args.username}@{args.host}: ")
+    base = f"{'http' if args.http else 'https'}://{args.host}/api"
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+
+    status, body = call(base, "POST", "login", ctx, body={"username": args.username, "password": password})
+    if status != 200 or not (body or {}).get("success"):
+        print(f"Login failed: HTTP {status} {body}", file=sys.stderr)
+        return 1
+    token = body["data"]["token"]
+    result = {"login": {k: v for k, v in body["data"].items() if k != "token"}}
+
+    for path in ENDPOINTS:
+        status, body = call(base, "GET", path, ctx, token=token)
+        ok = isinstance(body, dict) and body.get("success")
+        print(f"{'OK ' if ok else 'ERR'} {status} {path}")
+        result[path] = {"http": status, "body": body}
+
+    call(base, "POST", "logout", ctx, token=token)
+    if not args.raw:
+        result = redact(result)
+    with open(args.output, "w", encoding="utf-8") as fh:
+        json.dump(result, fh, indent=2, ensure_ascii=False)
+    print(f"\nWritten to {args.output}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,119 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Teltonika RutOS router",
+        "description": "Connect to a Teltonika router running RutOS 7.06 or newer via its Web API. A dedicated RutOS user is recommended.",
+        "data": {
+          "host": "Host",
+          "username": "Username",
+          "password": "Password",
+          "verify_ssl": "Verify SSL certificate"
+        },
+        "data_description": {
+          "host": "IP address or hostname of the router. HTTPS is tried first, then HTTP.",
+          "verify_ssl": "Leave disabled for the router's self-signed certificate."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate",
+        "description": "The credentials for {host} are no longer valid.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure router",
+        "data": {
+          "host": "Host",
+          "username": "Username",
+          "password": "Password",
+          "verify_ssl": "Verify SSL certificate"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect to the router.",
+      "invalid_auth": "Invalid username or password.",
+      "unknown": "Unexpected response from the router. Check the log."
+    },
+    "abort": {
+      "already_configured": "This router is already configured.",
+      "reauth_successful": "Re-authentication successful.",
+      "reconfigure_successful": "Reconfiguration successful.",
+      "wrong_device": "This is a different router than the one configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "scan_interval": "Polling interval (seconds)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "wan_connected": { "name": "WAN connected" },
+      "gps_fix": { "name": "GPS fix" },
+      "roaming": { "name": "Roaming" },
+      "data_connected": { "name": "Mobile data" }
+    },
+    "button": {
+      "restart_connection": { "name": "Restart mobile connection" },
+      "switch_sim": { "name": "Switch SIM" },
+      "reboot_modem": { "name": "Restart modem" }
+    },
+    "device_tracker": {
+      "location": { "name": "Location" }
+    },
+    "sensor": {
+      "last_boot": { "name": "Last boot" },
+      "wan_ip": { "name": "WAN IP" },
+      "wan_ipv6": { "name": "WAN IPv6" },
+      "wan_interface": { "name": "WAN interface" },
+      "wan_type": {
+        "name": "WAN type",
+        "state": {
+          "mobile": "Mobile",
+          "wired": "Wired",
+          "wifi": "Wi-Fi"
+        }
+      },
+      "data_today": { "name": "Mobile data today" },
+      "data_month": { "name": "Mobile data this month" },
+      "signal_quality": { "name": "Signal quality" },
+      "network_state": { "name": "Network registration" },
+      "gps_altitude": { "name": "Altitude" },
+      "gps_speed": { "name": "Speed" },
+      "gps_course": { "name": "Course" },
+      "gps_satellites": { "name": "Satellites" },
+      "operator": { "name": "Operator" },
+      "connection_type": { "name": "Network type" },
+      "band": { "name": "Band" },
+      "rssi": { "name": "RSSI" },
+      "rsrp": { "name": "RSRP" },
+      "rsrq": { "name": "RSRQ" },
+      "sinr": { "name": "SINR" },
+      "modem_temperature": { "name": "Modem temperature" },
+      "modem_state": { "name": "Modem state" },
+      "sim_state": { "name": "SIM state" },
+      "active_sim": { "name": "Active SIM" },
+      "cell_id": { "name": "Cell ID" },
+      "iccid": { "name": "ICCID" },
+      "imei": { "name": "IMEI" }
+    },
+    "update": {
+      "firmware": { "name": "Firmware" }
+    }
+  },
+  "exceptions": {
+    "fota_download_failed": { "message": "Firmware download failed: {error}" },
+    "upgrade_failed": { "message": "Firmware upgrade could not be started: {error}" },
+    "progress_unknown": { "message": "The router did not report download progress. Finish the update in the router's web UI (System > Firmware)." },
+    "fota_timeout": { "message": "Firmware download did not finish in time." },
+    "action_failed": { "message": "Router action failed: {error}" }
+  }
+}

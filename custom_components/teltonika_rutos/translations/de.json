@@ -1,0 +1,119 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Teltonika RutOS Router",
+        "description": "Verbindung zu einem Teltonika-Router mit RutOS 7.06 oder neuer über die Web-API. Ein eigener RutOS-Benutzer wird empfohlen.",
+        "data": {
+          "host": "Host",
+          "username": "Benutzername",
+          "password": "Passwort",
+          "verify_ssl": "SSL-Zertifikat prüfen"
+        },
+        "data_description": {
+          "host": "IP-Adresse oder Hostname des Routers. Zuerst wird HTTPS versucht, dann HTTP.",
+          "verify_ssl": "Für das selbstsignierte Zertifikat des Routers deaktiviert lassen."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Erneut anmelden",
+        "description": "Die Zugangsdaten für {host} sind nicht mehr gültig.",
+        "data": {
+          "username": "Benutzername",
+          "password": "Passwort"
+        }
+      },
+      "reconfigure": {
+        "title": "Router neu konfigurieren",
+        "data": {
+          "host": "Host",
+          "username": "Benutzername",
+          "password": "Passwort",
+          "verify_ssl": "SSL-Zertifikat prüfen"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Keine Verbindung zum Router.",
+      "invalid_auth": "Benutzername oder Passwort falsch.",
+      "unknown": "Unerwartete Antwort vom Router. Siehe Log."
+    },
+    "abort": {
+      "already_configured": "Dieser Router ist bereits eingerichtet.",
+      "reauth_successful": "Erneute Anmeldung erfolgreich.",
+      "reconfigure_successful": "Neukonfiguration erfolgreich.",
+      "wrong_device": "Das ist ein anderer Router als der eingerichtete."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "scan_interval": "Abfrageintervall (Sekunden)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "wan_connected": { "name": "WAN verbunden" },
+      "gps_fix": { "name": "GPS-Fix" },
+      "roaming": { "name": "Roaming" },
+      "data_connected": { "name": "Mobile Daten" }
+    },
+    "button": {
+      "restart_connection": { "name": "Mobilverbindung neu aufbauen" },
+      "switch_sim": { "name": "SIM wechseln" },
+      "reboot_modem": { "name": "Modem neu starten" }
+    },
+    "device_tracker": {
+      "location": { "name": "Standort" }
+    },
+    "sensor": {
+      "last_boot": { "name": "Letzter Start" },
+      "wan_ip": { "name": "WAN-IP" },
+      "wan_ipv6": { "name": "WAN-IPv6" },
+      "wan_interface": { "name": "WAN-Schnittstelle" },
+      "wan_type": {
+        "name": "WAN-Typ",
+        "state": {
+          "mobile": "Mobilfunk",
+          "wired": "Kabel",
+          "wifi": "WLAN"
+        }
+      },
+      "data_today": { "name": "Mobile Daten heute" },
+      "data_month": { "name": "Mobile Daten diesen Monat" },
+      "signal_quality": { "name": "Signalqualität" },
+      "network_state": { "name": "Netzregistrierung" },
+      "gps_altitude": { "name": "Höhe" },
+      "gps_speed": { "name": "Geschwindigkeit" },
+      "gps_course": { "name": "Kurs" },
+      "gps_satellites": { "name": "Satelliten" },
+      "operator": { "name": "Provider" },
+      "connection_type": { "name": "Netztyp" },
+      "band": { "name": "Band" },
+      "rssi": { "name": "RSSI" },
+      "rsrp": { "name": "RSRP" },
+      "rsrq": { "name": "RSRQ" },
+      "sinr": { "name": "SINR" },
+      "modem_temperature": { "name": "Modemtemperatur" },
+      "modem_state": { "name": "Modemstatus" },
+      "sim_state": { "name": "SIM-Status" },
+      "active_sim": { "name": "Aktive SIM" },
+      "cell_id": { "name": "Zellen-ID" },
+      "iccid": { "name": "ICCID" },
+      "imei": { "name": "IMEI" }
+    },
+    "update": {
+      "firmware": { "name": "Firmware" }
+    }
+  },
+  "exceptions": {
+    "fota_download_failed": { "message": "Firmware-Download fehlgeschlagen: {error}" },
+    "upgrade_failed": { "message": "Firmware-Update konnte nicht gestartet werden: {error}" },
+    "progress_unknown": { "message": "Der Router meldet keinen Download-Fortschritt. Bitte das Update in der Weboberfläche abschließen (System > Firmware)." },
+    "fota_timeout": { "message": "Firmware-Download wurde nicht rechtzeitig fertig." },
+    "action_failed": { "message": "Router-Aktion fehlgeschlagen: {error}" }
+  }
+}

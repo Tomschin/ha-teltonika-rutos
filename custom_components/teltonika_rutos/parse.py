@@ -1,0 +1,529 @@
+"""Defensive parsing of RutOS API payloads.
+
+Field names vary between RutOS releases and device families, so every value
+is looked up via a list of candidate keys (dotted paths allowed). Anything
+not found yields ``None`` and the corresponding entity is simply not created.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Any
+
+_MISSING_STRINGS = {"", "n/a", "na", "-", "none", "null", "unknown"}
+_VERSION_RE = re.compile(r"(\d+(?:\.\d+){1,4})")
+
+
+def dig(data: Any, *paths: str) -> Any:
+    """Return the first non-empty value found under any of the dotted paths."""
+    for path in paths:
+        cur = data
+        for part in path.split("."):
+            if isinstance(cur, dict) and part in cur:
+                cur = cur[part]
+            elif isinstance(cur, list) and part.isdigit() and int(part) < len(cur):
+                cur = cur[int(part)]
+            else:
+                cur = None
+                break
+        if not _is_missing(cur):
+            return cur
+    return None
+
+
+def find_key(data: Any, *names: str, max_depth: int = 4) -> Any:
+    """Breadth-first search for the first key matching one of ``names``."""
+    level = [data]
+    for _ in range(max_depth):
+        nxt: list[Any] = []
+        for node in level:
+            if isinstance(node, dict):
+                for name in names:
+                    if name in node and not _is_missing(node[name]):
+                        return node[name]
+                nxt.extend(v for v in node.values() if isinstance(v, (dict, list)))
+            elif isinstance(node, list):
+                nxt.extend(v for v in node if isinstance(v, (dict, list)))
+        level = nxt
+    return None
+
+
+def _is_missing(value: Any) -> bool:
+    if value is None:
+        return True
+    return isinstance(value, str) and value.strip().lower() in _MISSING_STRINGS
+
+
+def to_float(value: Any) -> float | None:
+    """Coerce numbers delivered as strings (``"-69"``, ``"16 dB"``)."""
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, str):
+        match = re.search(r"-?\d+(?:\.\d+)?", value)
+        if match:
+            return float(match.group())
+    return None
+
+
+def to_bool(value: Any) -> bool | None:
+    """Coerce RutOS booleans (``true``, ``"1"``, ``"yes"``)."""
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return value != 0
+    if isinstance(value, str):
+        low = value.strip().lower()
+        if low in {"1", "true", "yes", "on", "up", "connected", "enabled"}:
+            return True
+        if low in {"0", "false", "no", "off", "down", "disconnected", "disabled"}:
+            return False
+    return None
+
+
+def version_tuple(version: str | None) -> tuple[int, ...] | None:
+    """``RUTC_R_00.07.24.8`` -> ``(0, 7, 24, 8)``."""
+    if not version:
+        return None
+    match = _VERSION_RE.search(str(version))
+    if not match:
+        return None
+    return tuple(int(p) for p in match.group(1).split("."))
+
+
+# --------------------------------------------------------------------------- #
+# Device                                                                      #
+# --------------------------------------------------------------------------- #
+
+
+@dataclass(slots=True)
+class DeviceInfo:
+    """Identity of the router."""
+
+    model: str | None = None
+    name: str | None = None
+    serial: str | None = None
+    mac: str | None = None
+    firmware: str | None = None
+    hostname: str | None = None
+    hw_version: str | None = None
+    uptime: float | None = None
+
+
+_PRODUCT_CODE_RE = re.compile(r"^([A-Z]{3,4})(\d{2,3})")
+
+
+def _model_from(system: Any) -> str | None:
+    # mnfinfo.name is the order code: "RUTC5021XXXX" -> "RUTC50",
+    # "RUT241010000" -> "RUT241", "TRB140003000" -> "TRB140".
+    # Four-letter families (RUTX, RUTC, RUTM) use two digits, others three.
+    code = dig(system, "mnfinfo.name")
+    if isinstance(code, str) and (match := _PRODUCT_CODE_RE.match(code)):
+        letters, digits = match.groups()
+        if len(letters) == 4:
+            digits = digits[:2]
+        elif len(digits) == 3:
+            return letters + digits
+        else:
+            digits = ""
+        if digits:
+            return letters + digits
+    model = dig(system, "static.model", "board.model.name")
+    return model if isinstance(model, str) else None
+
+
+def parse_device(system: Any) -> DeviceInfo:
+    """Parse ``GET /system/device/status``.
+
+    Example (RUTC50, R_00.07.24.8): ``mnfinfo.{name,serial,mac,hwver}``,
+    ``static.{fw_version,device_name,hostname,model}``. No uptime here; it is
+    taken from the loopback interface in ``parse_uptime``.
+    """
+    return DeviceInfo(
+        model=_model_from(system),
+        name=dig(system, "static.device_name", "static.hostname")
+        or find_key(system, "device_name", "hostname"),
+        serial=dig(system, "mnfinfo.serial", "mnfinfo.sn", "static.serial")
+        or find_key(system, "serial", "serial_number", "sn"),
+        mac=dig(system, "mnfinfo.mac", "mnfinfo.mac_eth", "static.mac")
+        or find_key(system, "mac", "mac_address"),
+        firmware=dig(system, "static.fw_version", "static.firmware")
+        or find_key(system, "fw_version", "firmware_version"),
+        hostname=dig(system, "static.hostname") or find_key(system, "hostname"),
+        hw_version=dig(system, "mnfinfo.hwver", "static.hw_version"),
+        uptime=to_float(dig(system, "uptime", "static.uptime")),
+    )
+
+
+def parse_uptime(interfaces: Any) -> float | None:
+    """System uptime ~= uptime of the loopback interface (up since boot)."""
+    if not isinstance(interfaces, list):
+        return None
+    for iface in interfaces:
+        if isinstance(iface, dict) and dig(iface, "id") == "loopback":
+            return to_float(iface.get("uptime"))
+    return None
+
+
+# --------------------------------------------------------------------------- #
+# Modems                                                                      #
+# --------------------------------------------------------------------------- #
+
+# key -> candidate field names inside one modem object
+MODEM_FIELDS: dict[str, tuple[str, ...]] = {
+    "operator": ("operator", "provider", "oper"),
+    "connection_type": ("conntype", "net_mode", "network_type", "service_mode"),
+    "band": ("band", "active_band", "netband"),
+    "rssi": ("rssi", "signal"),
+    "rsrp": ("rsrp",),
+    "rsrq": ("rsrq",),
+    "sinr": ("sinr",),
+    "signal_quality": ("signal_quality",),
+    "temperature": ("temperature", "temp"),
+    "modem_state": ("state", "modem_state", "connection_state"),
+    "network_state": ("netstate", "operator_state"),
+    "sim_state": ("simstate", "sim_state"),
+    "active_sim": ("active_sim", "simslot"),
+    "cell_id": ("cellid", "cell_id", "ci"),
+    "imei": ("imei",),
+    "iccid": ("iccid",),
+    "model": ("model", "name"),
+    "firmware": ("version", "firmware", "fw_version", "revision"),
+    "roaming": ("roaming", "roam"),
+    "data_connected": ("data_conn_state", "data_connection"),
+}
+
+
+@dataclass(slots=True)
+class Modem:
+    """One cellular modem."""
+
+    modem_id: str
+    raw: dict[str, Any] = field(default_factory=dict)
+
+    def get(self, key: str) -> Any:
+        """Look up a normalised field."""
+        names = MODEM_FIELDS.get(key, (key,))
+        value = dig(self.raw, *names)
+        if key == "roaming" and value is None:
+            # RutOS 7.2x: netstate "Registered, home" / "Registered, roaming"
+            netstate = dig(self.raw, "netstate", "operator_state")
+            if isinstance(netstate, str) and "registered" in netstate.lower():
+                return "roaming" in netstate.lower()
+            return None
+        if value is None and key in {"rssi", "rsrp", "rsrq", "sinr", "band"}:
+            # Older firmwares nest signal values: {"signal": {"rsrp": ...}}.
+            # Never search deeper for other keys (cell_info lists contain
+            # neighbour-cell values that would be misleading).
+            nested = self.raw.get("signal")
+            if isinstance(nested, dict):
+                value = dig(nested, *names)
+        if key == "temperature":
+            temp = to_float(value)
+            # Older firmwares report tenths of a degree.
+            if temp is not None and abs(temp) > 150:
+                temp = temp / 10
+            return temp
+        return value
+
+
+def parse_modems(data: Any) -> dict[str, Modem]:
+    """Parse ``GET /modems/status`` (list, or dict keyed by modem id)."""
+    items: list[dict[str, Any]] = []
+    if isinstance(data, list):
+        items = [m for m in data if isinstance(m, dict)]
+    elif isinstance(data, dict):
+        if isinstance(data.get("modems"), list):
+            items = [m for m in data["modems"] if isinstance(m, dict)]
+        elif all(isinstance(v, dict) for v in data.values()):
+            items = [{"id": k, **v} for k, v in data.items()]
+        else:
+            items = [data]
+    modems: dict[str, Modem] = {}
+    for idx, item in enumerate(items):
+        modem_id = str(dig(item, "id", "modem_id", "usb_id") or f"modem{idx + 1}")
+        modems[modem_id] = Modem(modem_id, item)
+    return modems
+
+
+# --------------------------------------------------------------------------- #
+# GPS                                                                         #
+# --------------------------------------------------------------------------- #
+
+
+@dataclass(slots=True)
+class GpsFix:
+    """Current GNSS position."""
+
+    latitude: float | None = None
+    longitude: float | None = None
+    altitude: float | None = None
+    speed: float | None = None
+    course: float | None = None
+    satellites: float | None = None
+    accuracy: float | None = None
+    fix: bool | None = None
+    timestamp: Any = None
+
+    @property
+    def valid(self) -> bool:
+        """Position usable?"""
+        if self.latitude is None or self.longitude is None:
+            return False
+        if self.latitude == 0 and self.longitude == 0:
+            return False
+        return self.fix is not False
+
+
+def parse_gps(data: Any) -> GpsFix | None:
+    """Parse ``GET /gps/position/status``."""
+    if not isinstance(data, (dict, list)):
+        return None
+    if isinstance(data, list):
+        data = data[0] if data and isinstance(data[0], dict) else {}
+    fix_raw = find_key(data, "fix_status", "fix", "status", "valid")
+    fix = to_bool(fix_raw)
+    if fix is None and fix_raw is not None:
+        # e.g. "3D fix", "no fix"
+        text = str(fix_raw).lower()
+        fix = "no" not in text and ("fix" in text or text.isdigit() and int(text) > 0)
+    return GpsFix(
+        latitude=to_float(find_key(data, "latitude", "lat")),
+        longitude=to_float(find_key(data, "longitude", "lon", "lng")),
+        altitude=to_float(find_key(data, "altitude", "alt")),
+        speed=to_float(find_key(data, "speed")),
+        course=to_float(find_key(data, "angle", "course", "heading")),
+        satellites=to_float(find_key(data, "satellites", "sats", "satellite_count")),
+        accuracy=to_float(find_key(data, "accuracy", "hdop")),
+        fix=fix,
+        timestamp=find_key(data, "timestamp", "fix_time", "time"),
+    )
+
+
+# --------------------------------------------------------------------------- #
+# WAN                                                                         #
+# --------------------------------------------------------------------------- #
+
+
+@dataclass(slots=True)
+class WanState:
+    """Summary of the WAN side."""
+
+    connected: bool | None = None
+    interface: str | None = None
+    ip: str | None = None
+    ipv6: str | None = None
+    ipv6_prefix: str | None = None
+    wan_type: str | None = None
+    interfaces: dict[str, bool | None] = field(default_factory=dict)
+
+
+_IPV6_PROTOS = {"dhcpv6", "6in4", "6to4", "6rd"}
+
+
+def _is_wan(iface: dict[str, Any]) -> bool:
+    """RutOS 7.2x tags WAN interfaces with ``area_type: "wan"``.
+
+    Helper aliases such as ``mob1s1a1_4`` / ``mob1s1a1_6`` carry no area_type
+    and are skipped, as are pure IPv6 interfaces (``wan6``).
+    """
+    if str(iface.get("proto", "")).lower() in _IPV6_PROTOS:
+        return False
+    area = iface.get("area_type")
+    if area is not None:
+        return str(area).lower() == "wan"
+    # Older firmwares: fall back to naming conventions.
+    ident = str(dig(iface, "id", "name", "interface") or "").lower()
+    return ident.startswith(("wan", "mob", "wwan")) and "_" not in ident
+
+
+def _first_ip(iface: dict[str, Any]) -> str | None:
+    for key in ("ipaddrs", "ipv4-address", "ipv4_address", "ipaddr"):
+        value = iface.get(key)
+        if isinstance(value, list) and value:
+            first = value[0]
+            if isinstance(first, dict):
+                first = first.get("address") or first.get("ip")
+            return str(first).split("/")[0] if first else None
+        if isinstance(value, str) and value:
+            return value.split("/")[0]
+    return None
+
+
+def _first_ipv6(iface: dict[str, Any]) -> str | None:
+    """Global IPv6 address (``ip6addrs`` or ``ipv6-address``), without prefix length."""
+    for key in ("ip6addrs", "ipv6-address", "ipv6_address"):
+        value = iface.get(key)
+        if not isinstance(value, list):
+            continue
+        for entry in value:
+            addr = entry.get("address") if isinstance(entry, dict) else entry
+            if isinstance(addr, str) and addr and not addr.lower().startswith("fe80"):
+                return addr.split("/")[0]
+    return None
+
+
+def _ipv6_prefix(iface: dict[str, Any]) -> str | None:
+    prefix = iface.get("ip6prefix")
+    if isinstance(prefix, str) and prefix:
+        return prefix
+    for entry in iface.get("ipv6-prefix") or []:
+        if isinstance(entry, dict) and entry.get("address"):
+            return f"{entry['address']}/{entry.get('mask', '')}".rstrip("/")
+    return None
+
+
+def _wan_type(iface: dict[str, Any]) -> str | None:
+    net = str(iface.get("network_type", "")).lower()
+    ident = str(dig(iface, "id", "name") or "").lower()
+    proto = str(iface.get("proto", "")).lower()
+    if not (net or ident or proto):
+        # Restricted RutOS users only get {up, ipaddrs, area_type}.
+        return None
+    if net == "mobile" or ident.startswith("mob") or proto in {"wwan", "qmi", "qmux", "ncm", "mbim"}:
+        return "mobile"
+    if net in {"wireless", "wifi"} or "wifi" in ident or "wlan" in ident:
+        return "wifi"
+    return "wired"
+
+
+def parse_wan(data: Any) -> WanState | None:
+    """Parse ``GET /interfaces/status`` (list of OpenWrt-style interface dumps)."""
+    if isinstance(data, dict):
+        items = data.get("interfaces") if isinstance(data.get("interfaces"), list) else [
+            {"id": k, **v} for k, v in data.items() if isinstance(v, dict)
+        ]
+    elif isinstance(data, list):
+        items = data
+    else:
+        return None
+    wans = [i for i in items if isinstance(i, dict) and _is_wan(i)]
+    if not wans:
+        return None
+    state = WanState()
+    active: list[dict[str, Any]] = []
+    for iface in wans:
+        ident = dig(iface, "id", "name", "interface")
+        up = to_bool(iface.get("up"))
+        if up is None:
+            up = to_bool(iface.get("is_up"))
+        if ident is not None:
+            state.interfaces[str(ident)] = up
+        if up:
+            active.append(iface)
+    if active:
+        # Lowest metric = interface currently carrying the default route.
+        best = min(active, key=lambda i: to_float(i.get("metric")) or 0)
+        ident = dig(best, "id", "name", "interface")
+        state.interface = str(ident) if ident is not None else None
+        state.ip = _first_ip(best)
+        state.ipv6 = _first_ipv6(best)
+        state.ipv6_prefix = _ipv6_prefix(best)
+        state.wan_type = _wan_type(best)
+        if state.ipv6 is None:
+            # IPv6 may live on a helper interface (e.g. mob1s1a1_6) or wan6.
+            base = state.interface
+            for iface in items:
+                if not isinstance(iface, dict) or not to_bool(iface.get("up")):
+                    continue
+                ident = str(dig(iface, "id", "name") or "")
+                if ident in {f"{base}_6", "wan6"} and (addr := _first_ipv6(iface)):
+                    state.ipv6 = addr
+                    state.ipv6_prefix = state.ipv6_prefix or _ipv6_prefix(iface)
+                    break
+    state.connected = bool(active)
+    return state
+
+
+# --------------------------------------------------------------------------- #
+# Mobile data usage                                                           #
+# --------------------------------------------------------------------------- #
+
+
+@dataclass(slots=True)
+class DataUsage:
+    """Received / sent bytes (mobile)."""
+
+    rx: int = 0
+    tx: int = 0
+
+    @property
+    def total(self) -> int:
+        """rx + tx."""
+        return self.rx + self.tx
+
+
+def _usage_rows(data: Any) -> list[tuple[int, int, int]]:
+    rows: list[tuple[int, int, int]] = []
+    if not isinstance(data, list):
+        return rows
+    for row in data:
+        if isinstance(row, (list, tuple)) and len(row) >= 3:
+            try:
+                rows.append((int(row[0]), int(row[1]), int(row[2])))
+            except (TypeError, ValueError):
+                continue
+    return rows
+
+
+def parse_usage_month(data: Any) -> tuple[DataUsage, DataUsage] | None:
+    """Parse ``GET /data_usage/month/status``.
+
+    Payload: ``[[day_start_ts, rx_bytes, tx_bytes], ...]`` for the current
+    month, one row per day. Returns (today, month).
+    """
+    rows = _usage_rows(data)
+    if not rows:
+        return None
+    rows.sort()
+    _, rx_today, tx_today = rows[-1]
+    return (
+        DataUsage(rx_today, tx_today),
+        DataUsage(sum(r[1] for r in rows), sum(r[2] for r in rows)),
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Firmware                                                                    #
+# --------------------------------------------------------------------------- #
+
+
+def parse_available_firmware(data: Any) -> str | None:
+    """Parse ``GET /firmware/device/updates/status`` -> newest version or None."""
+    if data is None:
+        return None
+    if isinstance(data, str):
+        return data if version_tuple(data) else None
+    device_part = dig(data, "device") if isinstance(data, dict) else None
+    for scope in (device_part, data):
+        if scope is None:
+            continue
+        version = (
+            dig(scope, "version", "fw_version", "firmware", "new_version", "available")
+            if isinstance(scope, dict)
+            else None
+        ) or find_key(scope, "version", "fw_version", "new_version")
+        if isinstance(version, str) and version_tuple(version):
+            return version
+    return None
+
+
+def parse_progress(data: Any) -> tuple[float | None, str | None]:
+    """Parse ``GET /firmware/device/progress/status`` -> (percent, state).
+
+    Example: ``{"process": "succeeded", "percents": "100"}``. Note that this
+    keeps reporting the result of the *previous* download until a new one
+    starts.
+    """
+    percent = to_float(find_key(data, "percents", "percent", "progress", "percentage"))
+    if percent is None:
+        done = to_float(find_key(data, "downloaded", "received"))
+        total = to_float(find_key(data, "size", "total"))
+        if done is not None and total:
+            percent = done / total * 100
+    state = find_key(data, "process", "state", "status", "stage")
+    return percent, (str(state).lower() if state is not None else None)

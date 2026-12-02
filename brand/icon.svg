@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Original icon for the unofficial "Teltonika RutOS" Home Assistant integration.
+       Generic cellular router motif; no third-party logos or trademarks. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1E7A68"/>
+      <stop offset="1" stop-color="#0E3F37"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F4F6F5"/>
+      <stop offset="1" stop-color="#D3DAD7"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Tile -->
+  <rect x="16" y="16" width="480" height="480" rx="104" fill="url(#bg)"/>
+
+  <!-- Signal arcs -->
+  <g fill="none" stroke="#FFB547" stroke-linecap="round">
+    <path d="M206 168 A70 70 0 0 1 306 168" stroke-width="22"/>
+    <path d="M168 128 A124 124 0 0 1 344 128" stroke-width="22"/>
+  </g>
+  <circle cx="256" cy="204" r="16" fill="#FFB547"/>
+
+  <!-- Antennas -->
+  <g stroke="#F4F6F5" stroke-width="18" stroke-linecap="round">
+    <line x1="150" y1="290" x2="132" y2="170"/>
+    <line x1="362" y1="290" x2="380" y2="170"/>
+  </g>
+
+  <!-- Router body -->
+  <rect x="96" y="270" width="320" height="130" rx="30" fill="url(#body)"/>
+  <rect x="96" y="372" width="320" height="28" rx="14" fill="#B7C2BE" opacity="0.6"/>
+
+  <!-- Status LEDs -->
+  <circle cx="156" cy="330" r="13" fill="#2BC48A"/>
+  <circle cx="200" cy="330" r="13" fill="#2BC48A"/>
+  <circle cx="244" cy="330" r="13" fill="#FFB547"/>
+
+  <!-- Port slots -->
+  <g fill="#5C6B66">
+    <rect x="292" y="318" width="34" height="24" rx="5"/>
+    <rect x="340" y="318" width="34" height="24" rx="5"/>
+  </g>
+</svg>

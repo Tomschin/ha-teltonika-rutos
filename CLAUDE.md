@@ -1,0 +1,35 @@
+# CLAUDE.md – ha-teltonika-rutos
+
+Custom Home Assistant integration for Teltonika routers running RutOS (Web API).
+Domain: `teltonika_rutos`. Code lives in `custom_components/teltonika_rutos/`.
+
+## Workflow
+
+- A `SessionStart` hook (`.claude/settings.json`) runs `git pull --ff-only`.
+  If it fails, sort out the repo state before editing anything.
+- Before every commit run `git status` and make sure no personal data is staged
+  (see below). Commit messages in English.
+
+## Conventions
+
+- Everything in code is English: identifiers, comments, log messages, UI strings.
+  German only goes into `translations/de.json`.
+- `strings.json` and `translations/en.json` must stay identical.
+- Bump `version` in `manifest.json` for every release; tags look like `v0.1.0`,
+  pre-releases `v0.1.0b1`. `hacs.json` must stay in the repo root.
+- Brand images: `custom_components/teltonika_rutos/brand/icon.png` (256×256) and
+  `icon@2x.png` (512×512), rendered from `brand/icon.svg`
+  (`rsvg-convert -w 256 -h 256 brand/icon.svg -o .../icon.png`).
+- CI (`.github/workflows/validate.yml`) runs hassfest, the HACS action and ruff
+  (default rule set). Run `ruff check custom_components tools` before pushing.
+
+## Personal data – never commit
+
+Raw dumps contain IMEI, serial numbers, IP addresses and GPS positions:
+`rutos_probe*.json`, `config_entry-*.json`, `*.diagnostics.json`.
+They are git-ignored. Anonymised test data goes to `tests/fixtures/` only after
+scrubbing.
+
+## Maintainer notes (optional, not part of the repo)
+
+@~/OneDrive/Meins/Claude/ha-teltonika-rutos-private/CLAUDE.private.md

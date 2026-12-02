@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Personal data: raw router / HA dumps (IMEI, serial, IPs, GPS)
+# Anonymised fixtures may go to tests/fixtures/ later.
+rutos_probe*.json
+config_entry-*.json
+*.diagnostics.json
+
+# Local Claude settings (personal)
+.claude/settings.local.json
+
+# Hand-off note (contains machine names and local paths)
+STATUS.md
