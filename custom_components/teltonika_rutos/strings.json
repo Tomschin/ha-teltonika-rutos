@@ -49,8 +49,20 @@
     "step": {
       "init": {
         "data": {
-          "scan_interval": "Polling interval (seconds)"
+          "scan_interval": "Polling interval (seconds)",
+          "firmware_channel": "Firmware channel"
+        },
+        "data_description": {
+          "firmware_channel": "Which Teltonika firmware the update entity offers. Stable is tested in large deployments and recommended. Latest has only passed Teltonika's internal testing – use it for testing, not on routers you depend on."
         }
+      }
+    }
+  },
+  "selector": {
+    "firmware_channel": {
+      "options": {
+        "stable": "Stable (recommended)",
+        "latest": "Latest (not widely tested)"
       }
     }
   },

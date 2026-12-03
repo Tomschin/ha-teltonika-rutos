@@ -22,14 +22,22 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import format_mac
+from homeassistant.helpers.selector import (
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+)
 
 from .api import RutosApi, RutosAuthError, RutosConnectionError, RutosError
 from .const import (
+    CONF_FIRMWARE_CHANNEL,
     CONF_SCHEME,
+    DEFAULT_FIRMWARE_CHANNEL,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_USERNAME,
     DOMAIN,
     EP_SYSTEM_DEVICE,
+    FIRMWARE_CHANNELS,
     LOGGER,
     MIN_SCAN_INTERVAL,
 )
@@ -172,7 +180,7 @@ class RutosConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class RutosOptionsFlow(OptionsFlow):
-    """Polling interval."""
+    """Polling interval and firmware channel."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -190,6 +198,18 @@ class RutosOptionsFlow(OptionsFlow):
                             CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
                         ),
                     ): vol.All(vol.Coerce(int), vol.Range(min=MIN_SCAN_INTERVAL, max=3600)),
+                    vol.Required(
+                        CONF_FIRMWARE_CHANNEL,
+                        default=self.config_entry.options.get(
+                            CONF_FIRMWARE_CHANNEL, DEFAULT_FIRMWARE_CHANNEL
+                        ),
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=FIRMWARE_CHANNELS,
+                            mode=SelectSelectorMode.LIST,
+                            translation_key=CONF_FIRMWARE_CHANNEL,
+                        )
+                    ),
                 }
             ),
         )

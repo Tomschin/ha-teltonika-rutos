@@ -49,8 +49,20 @@
     "step": {
       "init": {
         "data": {
-          "scan_interval": "Abfrageintervall (Sekunden)"
+          "scan_interval": "Abfrageintervall (Sekunden)",
+          "firmware_channel": "Firmware-Kanal"
+        },
+        "data_description": {
+          "firmware_channel": "Welche Teltonika-Firmware die Update-Entität anbietet. Stable ist breit erprobt und empfohlen. Latest hat nur Teltonikas interne Tests durchlaufen – zum Testen, nicht für Router, auf die du dich verlässt."
         }
+      }
+    }
+  },
+  "selector": {
+    "firmware_channel": {
+      "options": {
+        "stable": "Stable (empfohlen)",
+        "latest": "Latest (nicht breit erprobt)"
       }
     }
   },

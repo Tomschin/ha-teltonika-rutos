@@ -492,13 +492,31 @@ def parse_usage_month(data: Any) -> tuple[DataUsage, DataUsage] | None:
 # --------------------------------------------------------------------------- #
 
 
-def parse_available_firmware(data: Any) -> str | None:
-    """Parse ``GET /firmware/device/updates/status`` -> newest version or None."""
+def parse_available_firmware(data: Any, channel: str = "stable") -> str | None:
+    """Parse ``GET /firmware/device/updates/status`` -> offered version or None.
+
+    Example (RutOS 7.24)::
+
+        {"device": {"version": "RUTC_R_00.07.26.3", "size": 35521550,
+                    "date": "2026-11-20", "stable_version": "newest",
+                    "stable_size": 0, "stable_date": "N/A"}}
+
+    ``version`` is the *latest* channel. ``stable_version`` is the stable
+    channel; ``"newest"`` means the installed firmware already is the newest
+    stable one. Returns None when the selected channel has nothing to offer.
+    """
     if data is None:
         return None
     if isinstance(data, str):
         return data if version_tuple(data) else None
     device_part = dig(data, "device") if isinstance(data, dict) else None
+    if channel == "stable":
+        scope = device_part if isinstance(device_part, dict) else data
+        if isinstance(scope, dict) and "stable_version" in scope:
+            stable = scope.get("stable_version")
+            # "newest", "N/A", "" -> nothing newer on the stable channel
+            return stable if isinstance(stable, str) and version_tuple(stable) else None
+        # Older firmware without a stable/latest split: fall through.
     for scope in (device_part, data):
         if scope is None:
             continue

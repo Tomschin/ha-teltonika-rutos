@@ -19,6 +19,8 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from . import RutosConfigEntry
 from .api import RutosConnectionError, RutosError
 from .const import (
+    CHANNEL_LATEST,
+    DEFAULT_FIRMWARE_CHANNEL,
     DOMAIN,
     EP_FW_FOTA_DOWNLOAD,
     EP_FW_PROGRESS,
@@ -63,6 +65,27 @@ class RutosFirmwareUpdate(CoordinatorEntity[FirmwareCoordinator], UpdateEntity):
         return f"{WIKI_URL}/Firmware_Downloads"
 
     @property
+    def title(self) -> str:
+        """Firmware name including the selected channel."""
+        return f"RutOS ({self._channel})"
+
+    @property
+    def release_summary(self) -> str | None:
+        """Warn when the unvetted latest channel is selected."""
+        if self._channel == CHANNEL_LATEST:
+            return (
+                "Latest channel: this firmware has only passed Teltonika's internal "
+                "testing, not wide deployment. Use the stable channel for "
+                "production routers (integration options)."
+            )
+        return None
+
+    @property
+    def _channel(self) -> str:
+        data = self.coordinator.data
+        return data.channel if data else DEFAULT_FIRMWARE_CHANNEL
+
+    @property
     def installed_version(self) -> str | None:
         """Running firmware."""
         return self.coordinator.data.installed if self.coordinator.data else None
@@ -88,7 +111,8 @@ class RutosFirmwareUpdate(CoordinatorEntity[FirmwareCoordinator], UpdateEntity):
         self.async_write_ha_state()
         try:
             try:
-                await api.post(EP_FW_FOTA_DOWNLOAD)
+                # Payload per Teltonika: {"data": {"type": "stable"}}.
+                await api.post(EP_FW_FOTA_DOWNLOAD, {"data": {"type": self._channel}})
             except RutosError as err:
                 raise HomeAssistantError(
                     translation_domain=DOMAIN,

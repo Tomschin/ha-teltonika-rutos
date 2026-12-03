@@ -18,6 +18,8 @@ from .api import (
     RutosPermissionError,
 )
 from .const import (
+    CONF_FIRMWARE_CHANNEL,
+    DEFAULT_FIRMWARE_CHANNEL,
     EP_DATA_USAGE_MONTH,
     EP_FW_DEVICE,
     EP_FW_UPDATES,
@@ -69,6 +71,7 @@ class FirmwareState:
 
     installed: str | None = None
     latest: str | None = None
+    channel: str = DEFAULT_FIRMWARE_CHANNEL
 
 
 class _BaseCoordinator[T](DataUpdateCoordinator[T]):
@@ -168,8 +171,10 @@ class FirmwareCoordinator(_BaseCoordinator[FirmwareState]):
         if not installed and self.config_entry.runtime_data.coordinator.data:
             installed = self.config_entry.runtime_data.coordinator.data.device.firmware
 
-        latest = parse_available_firmware(updates)
+        channel = self.config_entry.options.get(CONF_FIRMWARE_CHANNEL, DEFAULT_FIRMWARE_CHANNEL)
+        latest = parse_available_firmware(updates, channel)
         return FirmwareState(
             installed=str(installed) if installed else None,
             latest=latest or (str(installed) if installed else None),
+            channel=channel,
         )

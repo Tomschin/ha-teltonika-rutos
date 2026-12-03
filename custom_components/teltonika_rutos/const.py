@@ -15,6 +15,14 @@ DEFAULT_SCAN_INTERVAL = 30  # seconds
 MIN_SCAN_INTERVAL = 10
 FIRMWARE_CHECK_INTERVAL = timedelta(hours=6)
 
+# Firmware channel offered by the update entity. Teltonika recommends
+# "stable" for production; "latest" has only passed internal testing.
+CONF_FIRMWARE_CHANNEL = "firmware_channel"
+CHANNEL_STABLE = "stable"
+CHANNEL_LATEST = "latest"
+FIRMWARE_CHANNELS = [CHANNEL_STABLE, CHANNEL_LATEST]
+DEFAULT_FIRMWARE_CHANNEL = CHANNEL_STABLE
+
 # Time budget for a FOTA download before we give up waiting on progress.
 FOTA_DOWNLOAD_TIMEOUT = 15 * 60  # seconds
 FOTA_POLL_INTERVAL = 3  # seconds
