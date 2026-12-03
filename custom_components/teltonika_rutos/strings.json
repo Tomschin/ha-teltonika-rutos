@@ -100,6 +100,29 @@
   "options": {
     "step": {
       "init": {
+        "title": "What do you want to do?",
+        "menu_options": {
+          "settings": "Settings (value groups, polling, firmware)",
+          "add_value": "Add a value"
+        }
+      },
+      "add_value": {
+        "title": "Add a value",
+        "description": "All values your router delivers right now, as endpoint › path = current value. Personal data (addresses, IDs, location) is not listed. Type in the field to search.",
+        "data": {
+          "value": "Value"
+        }
+      },
+      "value_details": {
+        "title": "Value details",
+        "description": "Endpoint: {endpoint}\nPath: {path}\nCurrent value: {value}\n\nThe value becomes a sensor. You can change or delete it later on the integration page under Custom values.",
+        "data": {
+          "name": "Name",
+          "value_type": "Type",
+          "unit": "Unit (optional)"
+        }
+      },
+      "settings": {
         "sections": {
           "values": {
             "name": "Values",
@@ -133,6 +156,15 @@
           }
         }
       }
+    },
+    "abort": {
+      "value_added": "Value added. The sensor appears after a moment.",
+      "not_loaded": "The integration must be loaded to add values.",
+      "cannot_connect": "Could not reach the router.",
+      "no_values": "The router delivered no values that can be offered."
+    },
+    "error": {
+      "not_a_number": "The value \"{value}\" is not a number. Choose \"Text\"."
     }
   },
   "selector": {

@@ -51,8 +51,15 @@ Copy `custom_components/teltonika_rutos` into your `config/custom_components/` a
 
 ## Custom values
 
-Missing a value the router has? Add it yourself, no update needed:
-*Settings → Devices & services → Teltonika RutOS → Add custom value*.
+Missing a value the router has? Add it yourself, no update needed.
+
+**Easiest:** *Settings → Devices & services → Teltonika RutOS → Configure → Add a value*.
+You get a searchable list of all values your router delivers right now
+(personal data such as addresses, IDs and location is left out). Pick one, give it a name and
+unit, done.
+
+**By hand** (for endpoints not in the list): *Add custom value* on the integration page.
+Changing and deleting custom values also works there.
 
 | Field | Example | Meaning |
 | --- | --- | --- |

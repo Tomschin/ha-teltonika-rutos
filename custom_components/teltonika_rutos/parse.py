@@ -11,6 +11,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from .redact import is_sensitive
+
 _MISSING_STRINGS = {"", "n/a", "na", "-", "none", "null", "unknown"}
 _VERSION_RE = re.compile(r"(\d+(?:\.\d+){1,4})")
 
@@ -625,3 +627,27 @@ def _children(node: Any) -> list[str]:
     if isinstance(node, list):
         return [str(i) for i in range(len(node))]
     return []
+
+
+def list_values(data: Any, max_items: int = 300) -> list[tuple[str, Any]]:
+    """All single values in an API response as ``(path, value)``, for the
+    value picker. Values under personal keys (see ``redact``) are left out,
+    and so are empty ones."""
+    found: list[tuple[str, Any]] = []
+
+    def walk(node: Any, path: str) -> None:
+        if len(found) >= max_items:
+            return
+        if isinstance(node, dict):
+            for key, val in node.items():
+                if isinstance(key, str) and is_sensitive(key):
+                    continue
+                walk(val, f"{path}.{key}" if path else str(key))
+        elif isinstance(node, list):
+            for idx, val in enumerate(node):
+                walk(val, f"{path}.{idx}" if path else str(idx))
+        elif not _is_missing(node):
+            found.append((path, node))
+
+    walk(data, "")
+    return found

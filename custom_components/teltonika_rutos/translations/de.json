@@ -100,6 +100,29 @@
   "options": {
     "step": {
       "init": {
+        "title": "Was möchtest du tun?",
+        "menu_options": {
+          "settings": "Einstellungen (Wertegruppen, Abfrage, Firmware)",
+          "add_value": "Wert hinzufügen"
+        }
+      },
+      "add_value": {
+        "title": "Wert hinzufügen",
+        "description": "Alle Werte, die dein Router gerade liefert, als Endpunkt › Pfad = aktueller Wert. Persönliche Daten (Adressen, Kennungen, Standort) werden nicht angezeigt. Tippe ins Feld, um zu suchen.",
+        "data": {
+          "value": "Wert"
+        }
+      },
+      "value_details": {
+        "title": "Details zum Wert",
+        "description": "Endpunkt: {endpoint}\nPfad: {path}\nAktueller Wert: {value}\n\nDer Wert wird als Sensor angelegt. Ändern oder löschen kannst du ihn später auf der Integrationsseite unter Eigene Werte.",
+        "data": {
+          "name": "Name",
+          "value_type": "Typ",
+          "unit": "Einheit (optional)"
+        }
+      },
+      "settings": {
         "sections": {
           "values": {
             "name": "Werte",
@@ -133,6 +156,15 @@
           }
         }
       }
+    },
+    "abort": {
+      "value_added": "Wert hinzugefügt. Der Sensor erscheint in einem Moment.",
+      "not_loaded": "Die Integration muss geladen sein, um Werte anzulegen.",
+      "cannot_connect": "Der Router ist nicht erreichbar.",
+      "no_values": "Der Router hat keine Werte geliefert, die angeboten werden können."
+    },
+    "error": {
+      "not_a_number": "Der Wert „{value}“ ist keine Zahl. Wähle „Text“."
     }
   },
   "selector": {

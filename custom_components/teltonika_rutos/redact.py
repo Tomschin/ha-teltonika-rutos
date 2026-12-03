@@ -38,6 +38,7 @@ EXACT = frozenset(
         # network layout
         "ip",
         "wan_ip",
+        "default_ip",
         "route",
         "apn",
         "dns-search",
