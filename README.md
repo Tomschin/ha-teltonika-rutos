@@ -15,7 +15,7 @@ without GPS simply gets no tracker.
 
 | Platform | Entities |
 |---|---|
-| `update` | **Firmware**: checks Teltonika's FOTA server every 6 h and installs updates (keeps settings) with progress |
+| `update` | **Firmware**: checks Teltonika's FOTA server every 6 h and installs updates (keeps settings) with progress. Offers the *stable* channel by default; *latest* can be chosen in the integration options |
 | `device_tracker` | **Location** from the built-in GNSS receiver |
 | `sensor` | Router: last boot, WAN IP, WAN interface, WAN type, mobile data today / this month; GPS: speed, altitude, course, satellites |
 | `sensor` (per modem) | Operator, network type, band, RSSI, RSRP, RSRQ, SINR, signal quality, modem temperature, modem/SIM state, network registration, active SIM, cell ID, ICCID, IMEI |
@@ -27,10 +27,12 @@ sub-device per modem.
 
 ## Installation
 
+Requires Home Assistant 2026.8 or newer.
+
 ### Marketplace / HACS (custom repository)
 1. Add `https://github.com/Tomschin/ha-teltonika-rutos` as a custom repository, category *Integration*:
    - Home Assistant 2026.11+: *Settings → Marketplace → Add from link*.
-   - Older versions with HACS: HACS → ⋮ → *Custom repositories*.
+   - Home Assistant 2026.8–2026.10 with HACS: HACS → ⋮ → *Custom repositories*.
 2. Install **Teltonika RutOS**, restart Home Assistant.
 3. *Settings → Devices & services → Add integration → Teltonika RutOS*.
 

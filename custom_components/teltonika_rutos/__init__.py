@@ -15,11 +15,13 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import RutosApi, RutosAuthError, RutosError
 from .const import CONF_SCHEME, DEFAULT_SCAN_INTERVAL
 from .coordinator import FirmwareCoordinator, RutosCoordinator
+from .entity import router_device_info
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
@@ -37,6 +39,8 @@ class RutosRuntimeData:
     api: RutosApi
     coordinator: RutosCoordinator
     firmware: FirmwareCoordinator
+    # Registry id of the router device; parent of modem sub-devices.
+    router_device_id: str | None = None
 
 
 type RutosConfigEntry = ConfigEntry[RutosRuntimeData]
@@ -69,6 +73,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: RutosConfigEntry) -> boo
     # Firmware check talks to Teltonika's FOTA server via the router; a failure
     # there must not block setup.
     await firmware.async_refresh()
+
+    # Register the router device up front so modem sub-devices can reference
+    # it by registry id (DeviceInfo.via_device is deprecated, removed in 2027.8).
+    router = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, **router_device_info(coordinator)
+    )
+    entry.runtime_data.router_device_id = router.id
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload_on_options))

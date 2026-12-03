@@ -66,8 +66,10 @@ class RutosModemEntity(RutosEntity):
                 model=modem.get("model"),
                 sw_version=modem.get("firmware"),
                 name=f"{entry.title} Modem {modem_id}",
-                via_device=(DOMAIN, base),
             )
+            router_id = entry.runtime_data.router_device_id
+            if router_id:
+                self._attr_device_info["via_device_id"] = router_id
 
     @property
     def modem(self) -> Modem | None:
