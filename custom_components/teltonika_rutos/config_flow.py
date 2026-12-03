@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from types import MappingProxyType
 from typing import Any
 
 import voluptuous as vol
@@ -12,7 +11,6 @@ from homeassistant.config_entries import (
     ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
-    ConfigSubentry,
     ConfigSubentryFlow,
     OptionsFlow,
     SubentryFlowResult,
@@ -48,12 +46,13 @@ from .api import (
 from .catalog import (
     GROUP_KEYS as GROUPS,
 )
-from .catalog import SELECTABLE, STATUS_ERROR, STATUS_OK
+from .catalog import GROUPS_BY_KEY, SELECTABLE, STATUS_ERROR, STATUS_OK
 from .const import (
     CONF_ENDPOINT,
     CONF_FIRMWARE_CHANNEL,
     CONF_GROUPS,
     CONF_GROUPS_OFFERED,
+    CONF_INTERVAL_PREFIX,
     CONF_PATH,
     CONF_SCHEME,
     CONF_UNIT,
@@ -62,21 +61,15 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_USERNAME,
     DOMAIN,
-    EP_GPS_POSITION,
-    EP_INTERFACES,
-    EP_IO,
-    EP_MODEMS,
     EP_SYSTEM_DEVICE,
     FIRMWARE_CHANNELS,
     LOGGER,
     MIN_SCAN_INTERVAL,
     SUBENTRY_CUSTOM_VALUE,
     VALUE_TYPE_NUMBER,
-    VALUE_TYPE_TEXT,
     VALUE_TYPES,
 )
 from .parse import (
-    list_values,
     normalize_endpoint,
     normalize_path,
     parse_device,
@@ -233,127 +226,14 @@ SECTION_POLLING = "router_polling"
 SECTION_FIRMWARE = "firmware_updates"
 
 
-# Endpoints the value picker looks through (read-only).
-PICKER_ENDPOINTS = (
-    EP_MODEMS,
-    EP_GPS_POSITION,
-    EP_INTERFACES,
-    EP_IO,
-    EP_SYSTEM_DEVICE,
-)
-CONF_VALUE = "value"
-
-
 class RutosOptionsFlow(OptionsFlow):
-    """Settings (value groups, polling, firmware) and the value picker."""
-
-    def __init__(self) -> None:
-        self._picked: tuple[str, str, Any] | None = None
+    """Value groups, polling intervals and firmware channel."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Menu: change settings or add a value."""
-        return self.async_show_menu(step_id="init", menu_options=["settings", "add_value"])
-
-    async def async_step_add_value(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Pick one of the values the router delivers right now."""
-        entry = self.config_entry
-        if entry.state is not ConfigEntryState.LOADED:
-            return self.async_abort(reason="not_loaded")
-        api = entry.runtime_data.api
-        choices: dict[str, tuple[str, str, Any]] = {}
-        for endpoint in PICKER_ENDPOINTS:
-            try:
-                data = await api.get(endpoint)
-            except (RutosPermissionError, RutosNotSupported):
-                continue
-            except RutosError:
-                return self.async_abort(reason="cannot_connect")
-            for path, value in list_values(data):
-                choices[f"{endpoint}|{path}"] = (endpoint, path, value)
-        if not choices:
-            return self.async_abort(reason="no_values")
-
-        if user_input is not None and user_input[CONF_VALUE] in choices:
-            self._picked = choices[user_input[CONF_VALUE]]
-            return await self.async_step_value_details()
-
-        options = [
-            {"value": key, "label": f"{ep} › {path} = {str(val)[:40]}"}
-            for key, (ep, path, val) in choices.items()
-        ]
-        return self.async_show_form(
-            step_id="add_value",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_VALUE): SelectSelector(
-                        SelectSelectorConfig(options=options, mode=SelectSelectorMode.DROPDOWN)
-                    )
-                }
-            ),
-        )
-
-    async def async_step_value_details(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Name, type and unit for the picked value; then create it."""
-        assert self._picked is not None
-        endpoint, path, value = self._picked
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            if user_input[CONF_VALUE_TYPE] == VALUE_TYPE_NUMBER and to_float(value) is None:
-                errors[CONF_VALUE_TYPE] = "not_a_number"
-            else:
-                self.hass.config_entries.async_add_subentry(
-                    self.config_entry,
-                    ConfigSubentry(
-                        data=MappingProxyType(
-                            {
-                                CONF_ENDPOINT: endpoint,
-                                CONF_PATH: path,
-                                CONF_VALUE_TYPE: user_input[CONF_VALUE_TYPE],
-                                CONF_UNIT: (user_input.get(CONF_UNIT) or "").strip(),
-                            }
-                        ),
-                        subentry_type=SUBENTRY_CUSTOM_VALUE,
-                        title=user_input[CONF_NAME].strip(),
-                        unique_id=None,
-                    ),
-                )
-                return self.async_abort(reason="value_added")
-        default_type = VALUE_TYPE_NUMBER if to_float(value) is not None else VALUE_TYPE_TEXT
-        defaults = {
-            CONF_NAME: path.rsplit(".", 1)[-1].replace("_", " ").capitalize(),
-            CONF_VALUE_TYPE: default_type,
-        }
-        return self.async_show_form(
-            step_id="value_details",
-            data_schema=self.add_suggested_values_to_schema(
-                vol.Schema(
-                    {
-                        vol.Required(CONF_NAME): str,
-                        vol.Required(CONF_VALUE_TYPE): SelectSelector(
-                            SelectSelectorConfig(
-                                options=VALUE_TYPES,
-                                mode=SelectSelectorMode.LIST,
-                                translation_key=CONF_VALUE_TYPE,
-                            )
-                        ),
-                        vol.Optional(CONF_UNIT): str,
-                    }
-                ),
-                user_input or defaults,
-            ),
-            errors=errors,
-            description_placeholders={
-                "endpoint": endpoint,
-                "path": path,
-                "value": str(value)[:60],
-            },
-        )
+        """Open the settings form directly."""
+        return await self.async_step_settings(user_input)
 
     async def async_step_settings(
         self, user_input: dict[str, Any] | None = None
@@ -373,6 +253,12 @@ class RutosOptionsFlow(OptionsFlow):
             ]
             if not blocked:
                 options[CONF_GROUPS_OFFERED] = list(GROUPS)
+                # Keep only intervals that differ from the default.
+                scan = options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+                for key in [k for k in options if k.startswith(CONF_INTERVAL_PREFIX)]:
+                    group = GROUPS_BY_KEY.get(key.removeprefix(CONF_INTERVAL_PREFIX))
+                    if group is None or options[key] == (group.interval or scan):
+                        del options[key]
                 return self.async_create_entry(data=options)
             errors["base"] = "group_unavailable"
 
@@ -398,6 +284,17 @@ class RutosOptionsFlow(OptionsFlow):
             if state not in (STATUS_OK, STATUS_ERROR):
                 label += f" ({tr.get(f'{prefix}.group_status.options.{state}', state)})"
             group_options.append(SelectOptionDict(value=key, label=label))
+        # One interval per selected group.
+        scan = current.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+        interval_fields = {
+            vol.Required(
+                f"{CONF_INTERVAL_PREFIX}{key}",
+                default=current.get(
+                    f"{CONF_INTERVAL_PREFIX}{key}", GROUPS_BY_KEY[key].interval or scan
+                ),
+            ): vol.All(vol.Coerce(int), vol.Range(min=MIN_SCAN_INTERVAL, max=86400))
+            for key in selected
+        }
         return self.async_show_form(
             errors=errors,
             step_id="settings",
@@ -427,6 +324,7 @@ class RutosOptionsFlow(OptionsFlow):
                                     vol.Coerce(int),
                                     vol.Range(min=MIN_SCAN_INTERVAL, max=3600),
                                 ),
+                                **interval_fields,
                             }
                         ),
                         {"collapsed": False},

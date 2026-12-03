@@ -15,6 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
 
+from .parse import MODEM_FIELDS
 from .redact import is_sensitive, looks_like_address
 
 # Group status after probing the router.
@@ -45,17 +46,31 @@ class Group:
 
     key: str
     endpoints: tuple[str, ...]
-    # Minimum seconds between two reads (the general poll interval applies too).
-    interval: int = 60
+    # Seconds between two reads; None = the general poll interval.
+    # Users can override it per group in the options (interval_<key>).
+    interval: int | None = None
     # Switched on for new installations.
     default: bool = True
     # Hardware flag from parse_hardware() that must not be False.
     hardware: str | None = None
-    # Entities are hand-made in the platforms; no generic sensors.
+    # Main entities are hand-made in the platforms.
     curated: bool = False
+    # Curated groups: also add every other value as a (disabled) generic sensor.
+    extras: bool = True
+    # Curated groups: field names already covered by hand-made entities.
+    covered: frozenset[str] = frozenset()
     # Generic values enabled by default, as fnmatch patterns on "endpoint:path".
     enabled: tuple[str, ...] = ()
     meta: tuple[FieldMeta, ...] = field(default=())
+
+    @property
+    def generic(self) -> bool:
+        """Does this group get generic sensors?"""
+        return not self.curated or self.extras
+
+    def is_covered(self, path: str) -> bool:
+        """Value already shown by a hand-made entity?"""
+        return path.rsplit(".", 1)[-1] in self.covered
 
     def is_enabled_field(self, endpoint: str, path: str) -> bool:
         """Should the generic sensor for this value be enabled by default?"""
@@ -77,14 +92,40 @@ GROUP_PACKAGES = "packages"
 
 EP_PACKAGES = "package_manager/all_packages/status"
 
+# Raw modem fields behind the hand-made modem sensors (see parse.MODEM_FIELDS).
+_MODEM_COVERED = {
+    name for names in MODEM_FIELDS.values() for name in names
+}
+
 CATALOG: tuple[Group, ...] = (
     # --- hand-made entities (existing groups) ---
-    Group(GROUP_MOBILE, ("modems/status",), hardware="mobile", curated=True),
-    Group(GROUP_GNSS, ("gps/position/status",), hardware="gnss", curated=True),
+    Group(
+        GROUP_MOBILE,
+        ("modems/status",),
+        hardware="mobile",
+        curated=True,
+        covered=frozenset(_MODEM_COVERED),
+    ),
+    Group(
+        GROUP_GNSS,
+        ("gps/position/status",),
+        hardware="gnss",
+        curated=True,
+        covered=frozenset(
+            {"fix_status", "altitude", "speed", "angle", "satellites", "accuracy", "timestamp"}
+        ),
+    ),
     Group(GROUP_WAN, ("interfaces/status",), curated=True),
-    Group(GROUP_DATA_USAGE, ("data_usage/month/status",), curated=True),
-    Group(GROUP_IO, ("io/status",), hardware="io", curated=True),
-    Group(GROUP_PACKAGES, (EP_PACKAGES,), interval=6 * 3600, curated=True),
+    # Time series (one row per day) - no single values to show.
+    Group(GROUP_DATA_USAGE, ("data_usage/month/status",), curated=True, extras=False),
+    Group(
+        GROUP_IO,
+        ("io/status",),
+        hardware="io",
+        curated=True,
+        covered=frozenset({"value", "hr_state", "io_name", "direction", "custom_name"}),
+    ),
+    Group(GROUP_PACKAGES, (EP_PACKAGES,), interval=6 * 3600, curated=True, extras=False),
     # --- generic sensors ---
     Group(
         "internet_connection",

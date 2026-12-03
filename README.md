@@ -60,11 +60,16 @@ If a group you selected loses its permission, a notice appears under
 router, reload the integration.
 
 Every value of a group becomes an entity. Groups with hand-made entities have
-proper names and units; for the others each value becomes a sensor named after
-the router's field, and only the useful ones are enabled. Enable more under
+proper names and units, and all their other values are added as disabled
+sensors. For the other groups each value becomes a sensor named after the
+router's field, and only the useful ones are enabled. Enable more under
 *Device → Entities*.
 
-| Group | On by default | Read every | RutOS read right needed (tested, group "user") |
+Each selected group has its own read interval in the options (*Router
+polling*); the defaults are in the table below. "poll interval" means the
+general interval.
+
+| Group | On by default | Default read interval | RutOS read right needed (tested, group "user") |
 |---|---|---|---|
 | Mobile, GPS/GNSS, WAN, Data usage, Digital I/O | yes | poll interval | default "user" group is enough |
 | Packages (update entity per installed package) | yes | 6 h | *System → Package Manager* |
@@ -85,17 +90,13 @@ the router's field, and only the useful ones are enabled. Enable more under
 The router's own answers decide: a group with no permission is reported, not
 guessed. The table above was measured on a RUTC50 with RutOS 7.24.
 
-## Custom values
+## Advanced: raw API values
 
-Missing a value the router has? Add it yourself, no update needed.
-
-**Easiest:** *Settings → Devices & services → Teltonika RutOS → Configure → Add a value*.
-You get a searchable list of all values your router delivers right now
-(personal data such as addresses, IDs and location is left out). Pick one, give it a name and
-unit, done.
-
-**By hand** (for endpoints not in the list): *Add custom value* on the integration page.
-Changing and deleting custom values also works there.
+Normally not needed: every value of a supported group is already an entity
+(enable it under *Device → Entities*). For endpoints the integration does not
+support, *Advanced: add raw API value* on the integration page turns any read
+endpoint + path into a sensor. If you find a useful endpoint, please open an
+issue and help testing, so it can become a proper group.
 
 | Field | Example | Meaning |
 | --- | --- | --- |

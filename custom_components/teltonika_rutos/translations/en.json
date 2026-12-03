@@ -48,10 +48,10 @@
   "config_subentries": {
     "custom_value": {
       "initiate_flow": {
-        "user": "Add custom value",
+        "user": "Advanced: add raw API value",
         "reconfigure": "Change custom value"
       },
-      "entry_type": "Custom value",
+      "entry_type": "Raw API value (advanced)",
       "step": {
         "user": {
           "title": "Custom value",
@@ -99,29 +99,6 @@
   },
   "options": {
     "step": {
-      "init": {
-        "title": "What do you want to do?",
-        "menu_options": {
-          "settings": "Settings (value groups, polling, firmware)",
-          "add_value": "Add a value"
-        }
-      },
-      "add_value": {
-        "title": "Add a value",
-        "description": "All values your router delivers right now, as endpoint › path = current value. Personal data (addresses, IDs, location) is not listed. Type in the field to search.",
-        "data": {
-          "value": "Value"
-        }
-      },
-      "value_details": {
-        "title": "Value details",
-        "description": "Endpoint: {endpoint}\nPath: {path}\nCurrent value: {value}\n\nThe value becomes a sensor. You can change or delete it later on the integration page under Custom values.",
-        "data": {
-          "name": "Name",
-          "value_type": "Type",
-          "unit": "Unit (optional)"
-        }
-      },
       "settings": {
         "sections": {
           "values": {
@@ -136,9 +113,30 @@
           },
           "router_polling": {
             "name": "Router polling",
-            "description": "How often Home Assistant reads status values (signal, WAN, GPS, data usage) from the router over your local network. This uses no mobile data.",
+            "description": "How often Home Assistant reads values from the router over your local network (no mobile data). The general interval applies to the router itself and to every group without its own interval. Below it, each selected group has its own interval in seconds; shown after the group is selected and saved.",
             "data": {
-              "scan_interval": "Interval (seconds)"
+              "scan_interval": "General interval (seconds)",
+              "interval_mobile": "Mobile",
+              "interval_gnss": "GPS/GNSS",
+              "interval_wan": "WAN",
+              "interval_data_usage": "Data usage",
+              "interval_io": "Digital I/O",
+              "interval_packages": "Packages",
+              "interval_internet_connection": "Internet connection",
+              "interval_failover": "Failover",
+              "interval_sim_cards": "SIM cards",
+              "interval_sim_switch": "SIM switch",
+              "interval_impulse_counter": "Impulse counter",
+              "interval_io_scheduler": "I/O scheduler",
+              "interval_speedtest": "Speed test",
+              "interval_data_limit": "Mobile data limit",
+              "interval_tailscale": "Tailscale",
+              "interval_starlink": "Starlink",
+              "interval_vpn": "VPN",
+              "interval_wireless": "Wi-Fi radios",
+              "interval_modem_firmware": "Modem firmware",
+              "interval_services": "Services",
+              "interval_profiles": "Configuration profile"
             },
             "data_description": {
               "scan_interval": "Default 60. Shorter intervals give fresher values but more database entries and router load. Shortest allowed interval: 10 seconds."
@@ -158,10 +156,8 @@
       }
     },
     "abort": {
-      "value_added": "Value added. The sensor appears after a moment.",
       "not_loaded": "The integration must be loaded to add values.",
-      "cannot_connect": "Could not reach the router.",
-      "no_values": "The router delivered no values that can be offered."
+      "cannot_connect": "Could not reach the router."
     },
     "error": {
       "group_unavailable": "Some selected groups cannot be read from the router: missing permission of the router user, or the package is not installed. Deselect them, or grant the permission / install the package on the router and reload the integration.",

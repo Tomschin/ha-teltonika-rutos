@@ -46,6 +46,7 @@ from .const import (
     CONF_FIRMWARE_CHANNEL,
     CONF_GROUPS,
     CONF_GROUPS_OFFERED,
+    CONF_INTERVAL_PREFIX,
     DEFAULT_FIRMWARE_CHANNEL,
     EP_FW_DEVICE,
     EP_FW_UPDATES,
@@ -162,6 +163,7 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
         self, hass: HomeAssistant, entry: RutosConfigEntry, api: RutosApi, interval: int
     ) -> None:
         super().__init__(hass, entry, api, "teltonika_rutos", timedelta(seconds=interval))
+        self._base_interval = timedelta(seconds=interval)
         self._failed_polls = 0
         # Hardware the router reports (None = unknown), filled on first poll.
         self.hardware: dict[str, bool | None] = {}
@@ -188,6 +190,15 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
         offered = options.get(CONF_GROUPS_OFFERED, LEGACY_GROUPS)
         # Groups added in a later version start with their catalog default.
         return set(selected) | (set(DEFAULT_GROUPS) - set(offered))
+
+    def group_interval(self, group: Group) -> int:
+        """Seconds between reads of a group (option, else catalog, else general)."""
+        custom = self.config_entry.options.get(f"{CONF_INTERVAL_PREFIX}{group.key}")
+        if custom:
+            return int(custom)
+        if group.interval:
+            return group.interval
+        return int(self._base_interval.total_seconds())
 
     def active_groups(self) -> list[Group]:
         """Selected groups the router can deliver."""
@@ -274,11 +285,18 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
                 await self._discover()
 
             now = time.monotonic()
-            scan = self.update_interval.total_seconds() if self.update_interval else 0
-            for group in self.active_groups():
+            active = self.active_groups()
+            # Tick as often as the fastest selected group needs.
+            self.update_interval = timedelta(
+                seconds=min(
+                    [self._base_interval.total_seconds()]
+                    + [self.group_interval(g) for g in active]
+                )
+            )
+            for group in active:
                 last = self._last_read.get(group.key)
                 # Small tolerance so a 60 s group is not skipped on a 59.9 s tick.
-                if last is not None and now - last < max(group.interval, scan) - 5:
+                if last is not None and now - last < self.group_interval(group) - 5:
                     continue
                 for endpoint in group.endpoints:
                     status, data = await self._read(endpoint)
@@ -330,7 +348,7 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
             flat={
                 endpoint: flatten(raw[endpoint])
                 for g in self.active_groups()
-                if not g.curated
+                if g.generic
                 for endpoint in g.endpoints
                 if endpoint in raw
             },

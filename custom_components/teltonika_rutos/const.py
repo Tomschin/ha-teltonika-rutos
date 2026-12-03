@@ -38,6 +38,8 @@ MANUFACTURER = "Teltonika"
 CONF_GROUPS = "groups"
 # Groups the user saw when saving the options; groups added later use their default.
 CONF_GROUPS_OFFERED = "groups_offered"
+# Per-group read interval in the options: interval_<group key>.
+CONF_INTERVAL_PREFIX = "interval_"
 
 # Custom values: config subentries that turn any read endpoint + JSON path
 # into a sensor, for values the integration does not know (yet).

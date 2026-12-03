@@ -48,10 +48,10 @@
   "config_subentries": {
     "custom_value": {
       "initiate_flow": {
-        "user": "Eigenen Wert hinzufügen",
+        "user": "Fortgeschritten: API-Rohwert hinzufügen",
         "reconfigure": "Eigenen Wert ändern"
       },
-      "entry_type": "Eigener Wert",
+      "entry_type": "API-Rohwert (fortgeschritten)",
       "step": {
         "user": {
           "title": "Eigener Wert",
@@ -99,29 +99,6 @@
   },
   "options": {
     "step": {
-      "init": {
-        "title": "Was möchtest du tun?",
-        "menu_options": {
-          "settings": "Einstellungen (Wertegruppen, Abfrage, Firmware)",
-          "add_value": "Wert hinzufügen"
-        }
-      },
-      "add_value": {
-        "title": "Wert hinzufügen",
-        "description": "Alle Werte, die dein Router gerade liefert, als Endpunkt › Pfad = aktueller Wert. Persönliche Daten (Adressen, Kennungen, Standort) werden nicht angezeigt. Tippe ins Feld, um zu suchen.",
-        "data": {
-          "value": "Wert"
-        }
-      },
-      "value_details": {
-        "title": "Details zum Wert",
-        "description": "Endpunkt: {endpoint}\nPfad: {path}\nAktueller Wert: {value}\n\nDer Wert wird als Sensor angelegt. Ändern oder löschen kannst du ihn später auf der Integrationsseite unter Eigene Werte.",
-        "data": {
-          "name": "Name",
-          "value_type": "Typ",
-          "unit": "Einheit (optional)"
-        }
-      },
       "settings": {
         "sections": {
           "values": {
@@ -136,9 +113,30 @@
           },
           "router_polling": {
             "name": "Router-Abfrage",
-            "description": "Wie oft Home Assistant Statuswerte (Signal, WAN, GPS, Datenverbrauch) über dein lokales Netz vom Router abfragt. Dabei wird kein mobiles Datenvolumen verbraucht.",
+            "description": "Wie oft Home Assistant Werte über dein lokales Netz vom Router liest (kein mobiles Datenvolumen). Das allgemeine Intervall gilt für den Router selbst und für jede Gruppe ohne eigenes Intervall. Darunter hat jede gewählte Gruppe ihr eigenes Intervall in Sekunden; es erscheint, sobald die Gruppe gewählt und gespeichert ist.",
             "data": {
-              "scan_interval": "Intervall (Sekunden)"
+              "scan_interval": "Allgemeines Intervall (Sekunden)",
+              "interval_mobile": "Mobilfunk",
+              "interval_gnss": "GPS/GNSS",
+              "interval_wan": "WAN",
+              "interval_data_usage": "Datenverbrauch",
+              "interval_io": "Digitale Ein-/Ausgänge",
+              "interval_packages": "Pakete",
+              "interval_internet_connection": "Internetverbindung",
+              "interval_failover": "Failover",
+              "interval_sim_cards": "SIM-Karten",
+              "interval_sim_switch": "SIM-Wechsel",
+              "interval_impulse_counter": "Impulszähler",
+              "interval_io_scheduler": "I/O-Zeitsteuerung",
+              "interval_speedtest": "Speedtest",
+              "interval_data_limit": "Mobilfunk-Datenlimit",
+              "interval_tailscale": "Tailscale",
+              "interval_starlink": "Starlink",
+              "interval_vpn": "VPN",
+              "interval_wireless": "WLAN-Funkmodule",
+              "interval_modem_firmware": "Modem-Firmware",
+              "interval_services": "Dienste",
+              "interval_profiles": "Konfigurationsprofil"
             },
             "data_description": {
               "scan_interval": "Standard 60. Kürzere Intervalle liefern frischere Werte, aber mehr Datenbank-Einträge und Last auf dem Router. Kürzestes erlaubtes Intervall: 10 Sekunden."
@@ -158,10 +156,8 @@
       }
     },
     "abort": {
-      "value_added": "Wert hinzugefügt. Der Sensor erscheint in einem Moment.",
       "not_loaded": "Die Integration muss geladen sein, um Werte anzulegen.",
-      "cannot_connect": "Der Router ist nicht erreichbar.",
-      "no_values": "Der Router hat keine Werte geliefert, die angeboten werden können."
+      "cannot_connect": "Der Router ist nicht erreichbar."
     },
     "error": {
       "group_unavailable": "Einige gewählte Gruppen kann der Router nicht liefern: Dem Router-Benutzer fehlt das Recht, oder das Paket ist nicht installiert. Wähle sie ab, oder gib das Recht frei bzw. installiere das Paket am Router und lade die Integration neu.",

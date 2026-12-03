@@ -432,12 +432,13 @@ async def async_setup_entry(
             if modem.get(desc.key) is not None
         )
     for group in coordinator.active_groups():
-        if group.curated:
+        if not group.generic:
             continue
         for endpoint in group.endpoints:
             entities.extend(
                 RutosGenericSensor(coordinator, group, endpoint, path)
                 for path in data.flat.get(endpoint, {})
+                if not (group.curated and group.is_covered(path))
             )
     async_add_entities(entities)
 
