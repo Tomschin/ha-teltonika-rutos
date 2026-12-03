@@ -28,6 +28,7 @@ from .catalog import (
     GROUP_MOBILE,
     GROUP_PACKAGES,
     GROUP_WAN,
+    GROUPS_BY_KEY,
     STATUS_NO_PERMISSION,
     STATUS_NOT_INSTALLED,
 )
@@ -101,7 +102,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: RutosConfigEntry) -> boo
     )
     entry.runtime_data.router_device_id = router.id
 
-    _remove_switched_off_entities(hass, entry, coordinator.enabled_groups())
+    _remove_switched_off_entities(hass, entry, coordinator)
     _update_permission_issue(hass, entry, coordinator)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -133,20 +134,34 @@ def _entity_group(key: str) -> str | None:
     return None
 
 
+def _generic_value(key: str, group: str) -> tuple[str, str] | None:
+    """(endpoint, path) of a generic sensor key ``g_<group>_<endpoint>:<path>``."""
+    rest = key.removeprefix(f"g_{group}_")
+    if rest == key or ":" not in rest:
+        return None
+    endpoint, path = rest.split(":", 1)
+    return endpoint, path
+
+
 @callback
 def _remove_switched_off_entities(
-    hass: HomeAssistant, entry: RutosConfigEntry, enabled: set[str]
+    hass: HomeAssistant, entry: RutosConfigEntry, coordinator: RutosCoordinator
 ) -> None:
-    """Drop entities (and emptied modem sub-devices) of groups switched off in the options."""
-    off = set(GROUPS) - enabled
-    if not off:
-        return
+    """Drop entities of groups switched off in the options, extra values whose
+    group has "all values" off, and emptied modem sub-devices."""
+    off = set(GROUPS) - coordinator.enabled_groups()
     ent_reg = er.async_get(hass)
     prefix = f"{entry.unique_id or entry.entry_id}_"
     for ent in er.async_entries_for_config_entry(ent_reg, entry.entry_id):
         if not ent.unique_id.startswith(prefix):
             continue
-        if _entity_group(ent.unique_id.removeprefix(prefix)) in off:
+        key = ent.unique_id.removeprefix(prefix)
+        group = _entity_group(key)
+        if group in off:
+            ent_reg.async_remove(ent.entity_id)
+            continue
+        value = _generic_value(key, group) if group else None
+        if value and not coordinator.wants_value(GROUPS_BY_KEY[group], *value):
             ent_reg.async_remove(ent.entity_id)
     if GROUP_MOBILE in off:
         dev_reg = dr.async_get(hass)

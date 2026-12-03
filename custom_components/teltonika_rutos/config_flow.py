@@ -28,6 +28,10 @@ from homeassistant.data_entry_flow import section
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.selector import (
+    BooleanSelector,
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -48,6 +52,7 @@ from .catalog import (
 )
 from .catalog import GROUPS_BY_KEY, SELECTABLE, STATUS_ERROR, STATUS_OK
 from .const import (
+    CONF_ALL_VALUES_PREFIX,
     CONF_ENDPOINT,
     CONF_FIRMWARE_CHANNEL,
     CONF_GROUPS,
@@ -221,6 +226,9 @@ class RutosConfigFlow(ConfigFlow, domain=DOMAIN):
         return RutosOptionsFlow()
 
 
+CONF_GROUP = "group"
+CONF_INTERVAL = "interval"
+CONF_ALL_VALUES = "all_values"
 SECTION_VALUES = "values"
 SECTION_POLLING = "router_polling"
 SECTION_FIRMWARE = "firmware_updates"
@@ -229,11 +237,105 @@ SECTION_FIRMWARE = "firmware_updates"
 class RutosOptionsFlow(OptionsFlow):
     """Value groups, polling intervals and firmware channel."""
 
+    def __init__(self) -> None:
+        self._group: str | None = None
+
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Open the settings form directly."""
-        return await self.async_step_settings(user_input)
+        """Menu: general settings or one group's settings."""
+        return self.async_show_menu(step_id="init", menu_options=["settings", "group"])
+
+    async def _group_labels(self, keys: list[str]) -> list[SelectOptionDict]:
+        """Translated group names, with the router status where it matters."""
+        runtime = getattr(self.config_entry, "runtime_data", None)
+        status: dict[str, str] = runtime.coordinator.group_status if runtime else {}
+        tr = await async_get_translations(
+            self.hass, self.hass.config.language, "selector", {DOMAIN}
+        )
+        prefix = f"component.{DOMAIN}.selector"
+        labels = []
+        for key in keys:
+            label = tr.get(f"{prefix}.groups.options.{key}", key)
+            state = status.get(key, STATUS_OK)
+            if state not in (STATUS_OK, STATUS_ERROR):
+                label += f" ({tr.get(f'{prefix}.group_status.options.{state}', state)})"
+            labels.append(SelectOptionDict(value=key, label=label))
+        return labels
+
+    async def async_step_group(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Pick a selected group to edit."""
+        runtime = getattr(self.config_entry, "runtime_data", None)
+        if runtime is None:
+            return self.async_abort(reason="not_loaded")
+        keys = [g.key for g in runtime.coordinator.active_groups()]
+        if user_input is not None and user_input.get(CONF_GROUP) in keys:
+            self._group = user_input[CONF_GROUP]
+            return await self.async_step_group_edit()
+        return self.async_show_form(
+            step_id="group",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_GROUP): SelectSelector(
+                        SelectSelectorConfig(
+                            options=await self._group_labels(keys),
+                            mode=SelectSelectorMode.LIST,
+                        )
+                    )
+                }
+            ),
+        )
+
+    async def async_step_group_edit(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Read interval and 'all values' switch of one group."""
+        assert self._group is not None
+        group = GROUPS_BY_KEY[self._group]
+        options = dict(self.config_entry.options)
+        scan = options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+        default_interval = group.interval or scan
+        interval_key = f"{CONF_INTERVAL_PREFIX}{group.key}"
+        all_key = f"{CONF_ALL_VALUES_PREFIX}{group.key}"
+        if user_input is not None:
+            interval = int(user_input[CONF_INTERVAL])
+            if interval == default_interval:
+                options.pop(interval_key, None)
+            else:
+                options[interval_key] = interval
+            if user_input.get(CONF_ALL_VALUES):
+                options[all_key] = True
+            else:
+                options.pop(all_key, None)
+            return self.async_create_entry(data=options)
+        schema: dict[Any, Any] = {
+            vol.Required(
+                CONF_INTERVAL, default=options.get(interval_key, default_interval)
+            ): NumberSelector(
+                NumberSelectorConfig(
+                    min=MIN_SCAN_INTERVAL,
+                    max=86400,
+                    step=1,
+                    mode=NumberSelectorMode.BOX,
+                    unit_of_measurement="s",
+                )
+            ),
+        }
+        if group.generic:
+            schema[vol.Required(CONF_ALL_VALUES, default=bool(options.get(all_key)))] = (
+                BooleanSelector()
+            )
+        labels = await self._group_labels([group.key])
+        return self.async_show_form(
+            step_id="group_edit",
+            data_schema=vol.Schema(schema),
+            description_placeholders={
+                "group": labels[0]["label"],
+                "default": str(default_interval),
+            },
+        )
 
     async def async_step_settings(
         self, user_input: dict[str, Any] | None = None
@@ -244,7 +346,7 @@ class RutosOptionsFlow(OptionsFlow):
         errors: dict[str, str] = {}
         if user_input is not None:
             # Sections only group the form; options stay flat.
-            options: dict[str, Any] = {}
+            options: dict[str, Any] = dict(self.config_entry.options)
             for value in user_input.values():
                 if isinstance(value, dict):
                     options.update(value)
@@ -253,12 +355,6 @@ class RutosOptionsFlow(OptionsFlow):
             ]
             if not blocked:
                 options[CONF_GROUPS_OFFERED] = list(GROUPS)
-                # Keep only intervals that differ from the default.
-                scan = options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
-                for key in [k for k in options if k.startswith(CONF_INTERVAL_PREFIX)]:
-                    group = GROUPS_BY_KEY.get(key.removeprefix(CONF_INTERVAL_PREFIX))
-                    if group is None or options[key] == (group.interval or scan):
-                        del options[key]
                 return self.async_create_entry(data=options)
             errors["base"] = "group_unavailable"
 
@@ -273,28 +369,7 @@ class RutosOptionsFlow(OptionsFlow):
         ]
         if user_input is not None:
             selected = user_input.get(SECTION_VALUES, {}).get(CONF_GROUPS, selected)
-        tr = await async_get_translations(
-            self.hass, self.hass.config.language, "selector", {DOMAIN}
-        )
-        prefix = f"component.{DOMAIN}.selector"
-        group_options = []
-        for key in available:
-            label = tr.get(f"{prefix}.groups.options.{key}", key)
-            state = status.get(key, STATUS_OK)
-            if state not in (STATUS_OK, STATUS_ERROR):
-                label += f" ({tr.get(f'{prefix}.group_status.options.{state}', state)})"
-            group_options.append(SelectOptionDict(value=key, label=label))
-        # One interval per selected group.
-        scan = current.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
-        interval_fields = {
-            vol.Required(
-                f"{CONF_INTERVAL_PREFIX}{key}",
-                default=current.get(
-                    f"{CONF_INTERVAL_PREFIX}{key}", GROUPS_BY_KEY[key].interval or scan
-                ),
-            ): vol.All(vol.Coerce(int), vol.Range(min=MIN_SCAN_INTERVAL, max=86400))
-            for key in selected
-        }
+        group_options = await self._group_labels(available)
         return self.async_show_form(
             errors=errors,
             step_id="settings",
@@ -324,7 +399,6 @@ class RutosOptionsFlow(OptionsFlow):
                                     vol.Coerce(int),
                                     vol.Range(min=MIN_SCAN_INTERVAL, max=3600),
                                 ),
-                                **interval_fields,
                             }
                         ),
                         {"collapsed": False},

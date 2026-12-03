@@ -59,15 +59,16 @@ If a group you selected loses its permission, a notice appears under
 *Settings → Repairs*. After changing rights or installing packages on the
 router, reload the integration.
 
-Every value of a group becomes an entity. Groups with hand-made entities have
-proper names and units, and all their other values are added as disabled
-sensors. For the other groups each value becomes a sensor named after the
-router's field, and only the useful ones are enabled. Enable more under
-*Device → Entities*.
+Groups with hand-made entities have proper names and units. For the other
+groups the useful values become sensors named after the router's field.
 
-Each selected group has its own read interval in the options (*Router
-polling*); the defaults are in the table below. "poll interval" means the
-general interval.
+*Configure → Edit a value group* has two settings per group:
+
+* **Read interval** in seconds (defaults in the table below; "poll interval"
+  means the general interval from *Settings*).
+* **Create sensors for all values**: off by default. When on, every value the
+  router delivers in that group becomes a sensor (new ones start disabled, enable
+  them under *Device → Entities*). Turning it off removes them again.
 
 | Group | On by default | Default read interval | RutOS read right needed (tested, group "user") |
 |---|---|---|---|

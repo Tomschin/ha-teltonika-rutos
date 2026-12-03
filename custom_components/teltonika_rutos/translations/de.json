@@ -99,6 +99,32 @@
   },
   "options": {
     "step": {
+      "init": {
+        "title": "Was möchtest du ändern?",
+        "menu_options": {
+          "settings": "Einstellungen (Wertegruppen, allgemeines Intervall, Firmware)",
+          "group": "Wertegruppe bearbeiten (Intervall, alle Werte)"
+        }
+      },
+      "group": {
+        "title": "Wertegruppe bearbeiten",
+        "description": "Aufgelistet sind nur gewählte Gruppen, die der Router liefern kann.",
+        "data": {
+          "group": "Wertegruppe"
+        }
+      },
+      "group_edit": {
+        "title": "{group}",
+        "description": "Einstellungen dieser Wertegruppe.",
+        "data": {
+          "interval": "Abfrage-Intervall",
+          "all_values": "Sensoren für alle Werte anlegen"
+        },
+        "data_description": {
+          "interval": "Sekunden zwischen zwei Abfragen dieser Gruppe. Standard: {default} s.",
+          "all_values": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router in dieser Gruppe liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+        }
+      },
       "settings": {
         "sections": {
           "values": {
@@ -113,30 +139,9 @@
           },
           "router_polling": {
             "name": "Router-Abfrage",
-            "description": "Wie oft Home Assistant Werte über dein lokales Netz vom Router liest (kein mobiles Datenvolumen). Das allgemeine Intervall gilt für den Router selbst und für jede Gruppe ohne eigenes Intervall. Darunter hat jede gewählte Gruppe ihr eigenes Intervall in Sekunden; es erscheint, sobald die Gruppe gewählt und gespeichert ist.",
+            "description": "Wie oft Home Assistant Werte über dein lokales Netz vom Router liest (kein mobiles Datenvolumen). Das allgemeine Intervall gilt für den Router selbst und für jede Wertegruppe ohne eigenes Intervall (Konfigurieren → Wertegruppe bearbeiten).",
             "data": {
-              "scan_interval": "Allgemeines Intervall (Sekunden)",
-              "interval_mobile": "Mobilfunk",
-              "interval_gnss": "GPS/GNSS",
-              "interval_wan": "WAN",
-              "interval_data_usage": "Datenverbrauch",
-              "interval_io": "Digitale Ein-/Ausgänge",
-              "interval_packages": "Pakete",
-              "interval_internet_connection": "Internetverbindung",
-              "interval_failover": "Failover",
-              "interval_sim_cards": "SIM-Karten",
-              "interval_sim_switch": "SIM-Wechsel",
-              "interval_impulse_counter": "Impulszähler",
-              "interval_io_scheduler": "I/O-Zeitsteuerung",
-              "interval_speedtest": "Speedtest",
-              "interval_data_limit": "Mobilfunk-Datenlimit",
-              "interval_tailscale": "Tailscale",
-              "interval_starlink": "Starlink",
-              "interval_vpn": "VPN",
-              "interval_wireless": "WLAN-Funkmodule",
-              "interval_modem_firmware": "Modem-Firmware",
-              "interval_services": "Dienste",
-              "interval_profiles": "Konfigurationsprofil"
+              "scan_interval": "Allgemeines Intervall (Sekunden)"
             },
             "data_description": {
               "scan_interval": "Standard 60. Kürzere Intervalle liefern frischere Werte, aber mehr Datenbank-Einträge und Last auf dem Router. Kürzestes erlaubtes Intervall: 10 Sekunden."

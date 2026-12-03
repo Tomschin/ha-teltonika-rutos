@@ -99,6 +99,32 @@
   },
   "options": {
     "step": {
+      "init": {
+        "title": "What do you want to change?",
+        "menu_options": {
+          "settings": "Settings (value groups, general interval, firmware)",
+          "group": "Edit a value group (interval, all values)"
+        }
+      },
+      "group": {
+        "title": "Edit a value group",
+        "description": "Only selected groups the router can deliver are listed.",
+        "data": {
+          "group": "Value group"
+        }
+      },
+      "group_edit": {
+        "title": "{group}",
+        "description": "Settings of this value group.",
+        "data": {
+          "interval": "Read interval",
+          "all_values": "Create sensors for all values"
+        },
+        "data_description": {
+          "interval": "Seconds between two reads of this group. Default: {default} s.",
+          "all_values": "Off: only the useful values become sensors. On: every value the router delivers in this group becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
+        }
+      },
       "settings": {
         "sections": {
           "values": {
@@ -113,30 +139,9 @@
           },
           "router_polling": {
             "name": "Router polling",
-            "description": "How often Home Assistant reads values from the router over your local network (no mobile data). The general interval applies to the router itself and to every group without its own interval. Below it, each selected group has its own interval in seconds; shown after the group is selected and saved.",
+            "description": "How often Home Assistant reads values from the router over your local network (no mobile data). The general interval applies to the router itself and to every value group without its own interval (Configure → Edit a value group).",
             "data": {
-              "scan_interval": "General interval (seconds)",
-              "interval_mobile": "Mobile",
-              "interval_gnss": "GPS/GNSS",
-              "interval_wan": "WAN",
-              "interval_data_usage": "Data usage",
-              "interval_io": "Digital I/O",
-              "interval_packages": "Packages",
-              "interval_internet_connection": "Internet connection",
-              "interval_failover": "Failover",
-              "interval_sim_cards": "SIM cards",
-              "interval_sim_switch": "SIM switch",
-              "interval_impulse_counter": "Impulse counter",
-              "interval_io_scheduler": "I/O scheduler",
-              "interval_speedtest": "Speed test",
-              "interval_data_limit": "Mobile data limit",
-              "interval_tailscale": "Tailscale",
-              "interval_starlink": "Starlink",
-              "interval_vpn": "VPN",
-              "interval_wireless": "Wi-Fi radios",
-              "interval_modem_firmware": "Modem firmware",
-              "interval_services": "Services",
-              "interval_profiles": "Configuration profile"
+              "scan_interval": "General interval (seconds)"
             },
             "data_description": {
               "scan_interval": "Default 60. Shorter intervals give fresher values but more database entries and router load. Shortest allowed interval: 10 seconds."

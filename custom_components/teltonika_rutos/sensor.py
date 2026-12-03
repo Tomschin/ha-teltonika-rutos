@@ -438,7 +438,7 @@ async def async_setup_entry(
             entities.extend(
                 RutosGenericSensor(coordinator, group, endpoint, path)
                 for path in data.flat.get(endpoint, {})
-                if not (group.curated and group.is_covered(path))
+                if coordinator.wants_value(group, endpoint, path)
             )
     async_add_entities(entities)
 

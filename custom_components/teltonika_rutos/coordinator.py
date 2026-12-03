@@ -42,6 +42,7 @@ from .catalog import (
     flatten,
 )
 from .const import (
+    CONF_ALL_VALUES_PREFIX,
     CONF_ENDPOINT,
     CONF_FIRMWARE_CHANNEL,
     CONF_GROUPS,
@@ -199,6 +200,16 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
         if group.interval:
             return group.interval
         return int(self._base_interval.total_seconds())
+
+    def all_values(self, group: Group) -> bool:
+        """Create sensors for every value of this group (option, default off)?"""
+        return bool(self.config_entry.options.get(f"{CONF_ALL_VALUES_PREFIX}{group.key}"))
+
+    def wants_value(self, group: Group, endpoint: str, path: str) -> bool:
+        """Is there a sensor for this value of a generic group?"""
+        if group.curated and group.is_covered(path):
+            return False
+        return group.is_enabled_field(endpoint, path) or self.all_values(group)
 
     def active_groups(self) -> list[Group]:
         """Selected groups the router can deliver."""

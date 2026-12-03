@@ -40,6 +40,8 @@ CONF_GROUPS = "groups"
 CONF_GROUPS_OFFERED = "groups_offered"
 # Per-group read interval in the options: interval_<group key>.
 CONF_INTERVAL_PREFIX = "interval_"
+# Per-group switch: create sensors for every value (all_values_<group key>).
+CONF_ALL_VALUES_PREFIX = "all_values_"
 
 # Custom values: config subentries that turn any read endpoint + JSON path
 # into a sensor, for values the integration does not know (yet).
