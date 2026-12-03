@@ -159,6 +159,28 @@ def parse_device(system: Any) -> DeviceInfo:
     )
 
 
+def parse_hardware(system: Any) -> dict[str, bool | None]:
+    """Which optional hardware the router reports in ``board``.
+
+    ``None`` means "unknown" (older firmware or stripped response): the
+    integration then falls back to probing the endpoint.
+    Example (RUTC50): ``board.hwinfo.{gps,mobile,wifi,...}``, ``board.modems[]``.
+    """
+    hwinfo = dig(system, "board.hwinfo")
+    modems = dig(system, "board.modems")
+    has_modem: bool | None = None
+    if isinstance(modems, list):
+        has_modem = bool(modems)
+    elif isinstance(hwinfo, dict) and "mobile" in hwinfo:
+        has_modem = to_bool(hwinfo.get("mobile"))
+    has_gps: bool | None = None
+    if isinstance(hwinfo, dict) and "gps" in hwinfo:
+        has_gps = to_bool(hwinfo.get("gps"))
+    elif isinstance(modems, list):
+        has_gps = any(to_bool(m.get("gps")) for m in modems if isinstance(m, dict))
+    return {"mobile": has_modem, "gnss": has_gps}
+
+
 def parse_uptime(interfaces: Any) -> float | None:
     """System uptime ~= uptime of the loopback interface (up since boot)."""
     if not isinstance(interfaces, list):

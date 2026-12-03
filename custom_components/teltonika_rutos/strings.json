@@ -49,6 +49,16 @@
     "step": {
       "init": {
         "sections": {
+          "values": {
+            "name": "Values",
+            "description": "Which value groups Home Assistant reads from the router. Only groups your router has are offered. Deselected groups are no longer polled and their entities are removed. You can also enable or disable single entities under Device → Entities.",
+            "data": {
+              "groups": "Value groups"
+            },
+            "data_description": {
+              "groups": "Default: all. Fewer groups mean fewer requests and less load on the router."
+            }
+          },
           "router_polling": {
             "name": "Router polling",
             "description": "How often Home Assistant reads status values (signal, WAN, GPS, data usage) from the router over your local network. This uses no mobile data.",
@@ -74,6 +84,14 @@
     }
   },
   "selector": {
+    "groups": {
+      "options": {
+        "mobile": "Mobile (signal, operator, band, SIM, modem buttons)",
+        "gnss": "GPS/GNSS (location, speed, satellites)",
+        "wan": "WAN (connection, IP, interface, last boot)",
+        "data_usage": "Data usage (today, month)"
+      }
+    },
     "firmware_channel": {
       "options": {
         "stable": "Stable (recommended)",

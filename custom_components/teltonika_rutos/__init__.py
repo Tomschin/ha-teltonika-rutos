@@ -13,13 +13,22 @@ from homeassistant.const import (
     CONF_VERIFY_SSL,
     Platform,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import RutosApi, RutosAuthError, RutosError
-from .const import CONF_SCHEME, DEFAULT_SCAN_INTERVAL
+from .const import (
+    CONF_SCHEME,
+    DEFAULT_SCAN_INTERVAL,
+    GROUP_DATA_USAGE,
+    GROUP_GNSS,
+    GROUP_MOBILE,
+    GROUP_WAN,
+    GROUPS,
+)
 from .coordinator import FirmwareCoordinator, RutosCoordinator
 from .entity import router_device_info
 
@@ -81,9 +90,48 @@ async def async_setup_entry(hass: HomeAssistant, entry: RutosConfigEntry) -> boo
     )
     entry.runtime_data.router_device_id = router.id
 
+    _remove_switched_off_entities(hass, entry, coordinator.enabled_groups())
+
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload_on_options))
     return True
+
+
+def _entity_group(key: str) -> str | None:
+    """Value group of an entity, from the key part of its unique id."""
+    if key.startswith("modem_"):
+        return GROUP_MOBILE
+    if key == "gps" or key.startswith("gps_"):
+        return GROUP_GNSS
+    # last_boot falls back to the loopback uptime from interfaces/status.
+    if key.startswith("wan_") or key == "last_boot":
+        return GROUP_WAN
+    if key.startswith("data_"):
+        return GROUP_DATA_USAGE
+    return None
+
+
+@callback
+def _remove_switched_off_entities(
+    hass: HomeAssistant, entry: RutosConfigEntry, enabled: set[str]
+) -> None:
+    """Drop entities (and emptied modem sub-devices) of groups switched off in the options."""
+    off = set(GROUPS) - enabled
+    if not off:
+        return
+    ent_reg = er.async_get(hass)
+    prefix = f"{entry.unique_id or entry.entry_id}_"
+    for ent in er.async_entries_for_config_entry(ent_reg, entry.entry_id):
+        if not ent.unique_id.startswith(prefix):
+            continue
+        if _entity_group(ent.unique_id.removeprefix(prefix)) in off:
+            ent_reg.async_remove(ent.entity_id)
+    if GROUP_MOBILE in off:
+        dev_reg = dr.async_get(hass)
+        modem_prefix = f"{prefix}modem_"
+        for device in dr.async_entries_for_config_entry(dev_reg, entry.entry_id):
+            if any(i[1].startswith(modem_prefix) for i in device.identifiers):
+                dev_reg.async_remove_device(device.id)
 
 
 async def _async_reload_on_options(hass: HomeAssistant, entry: RutosConfigEntry) -> None:

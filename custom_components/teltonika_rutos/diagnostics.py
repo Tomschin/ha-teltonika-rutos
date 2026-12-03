@@ -4,57 +4,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.diagnostics import async_redact_data
-from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 
 from . import RutosConfigEntry
 from .api import RutosError
 from .const import DIAGNOSTIC_ENDPOINTS
-
-TO_REDACT = {
-    CONF_PASSWORD,
-    CONF_USERNAME,
-    CONF_HOST,
-    "token",
-    "serial",
-    "sn",
-    "mac",
-    "mac_eth",
-    "mac_wifi",
-    "imei",
-    "imsi",
-    "iccid",
-    "latitude",
-    "longitude",
-    "lat",
-    "lon",
-    "address",
-    "ipaddr",
-    "ip",
-    "wan_ip",
-    "gateway",
-    "dns",
-    "cellid",
-    "cell_id",
-    "ci",
-    "lac",
-    "tac",
-    "phone",
-    "number",
-    "apn",
-    "macEth",
-    "macaddr",
-    "sim1_boot_iccid",
-    "sim2_boot_iccid",
-    "sim3_boot_iccid",
-    "ipaddrs",
-    "ip6addrs",
-    "ip6prefix",
-    "dnsaddrs",
-    "dns-server",
-    "local-address",
-}
+from .redact import redact
 
 
 async def async_get_config_entry_diagnostics(
@@ -69,7 +24,7 @@ async def async_get_config_entry_diagnostics(
         except RutosError as err:
             raw[path] = {"error": type(err).__name__, "detail": str(err)}
     return {
-        "entry": async_redact_data(dict(entry.data), TO_REDACT),
+        "entry": redact(dict(entry.data)),
         "options": dict(entry.options),
         "unsupported_endpoints": sorted(
             runtime.coordinator.unsupported | runtime.firmware.unsupported
@@ -78,5 +33,5 @@ async def async_get_config_entry_diagnostics(
             "installed": runtime.firmware.data.installed if runtime.firmware.data else None,
             "latest": runtime.firmware.data.latest if runtime.firmware.data else None,
         },
-        "raw": async_redact_data(raw, TO_REDACT),
+        "raw": redact(raw),
     }

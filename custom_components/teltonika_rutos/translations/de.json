@@ -49,6 +49,16 @@
     "step": {
       "init": {
         "sections": {
+          "values": {
+            "name": "Werte",
+            "description": "Welche Wertegruppen Home Assistant vom Router abfragt. Es werden nur Gruppen angeboten, die dein Router hat. Abgewählte Gruppen werden nicht mehr abgefragt, ihre Entitäten werden entfernt. Einzelne Entitäten kannst du zusätzlich unter Gerät → Entitäten aktivieren oder deaktivieren.",
+            "data": {
+              "groups": "Wertegruppen"
+            },
+            "data_description": {
+              "groups": "Standard: alle. Weniger Gruppen bedeuten weniger Abfragen und weniger Last auf dem Router."
+            }
+          },
           "router_polling": {
             "name": "Router-Abfrage",
             "description": "Wie oft Home Assistant Statuswerte (Signal, WAN, GPS, Datenverbrauch) über dein lokales Netz vom Router abfragt. Dabei wird kein mobiles Datenvolumen verbraucht.",
@@ -74,6 +84,14 @@
     }
   },
   "selector": {
+    "groups": {
+      "options": {
+        "mobile": "Mobilfunk (Signal, Betreiber, Band, SIM, Modem-Tasten)",
+        "gnss": "GPS/GNSS (Standort, Geschwindigkeit, Satelliten)",
+        "wan": "WAN (Verbindung, IP, Schnittstelle, letzter Start)",
+        "data_usage": "Datenverbrauch (heute, Monat)"
+      }
+    },
     "firmware_channel": {
       "options": {
         "stable": "Stable (empfohlen)",

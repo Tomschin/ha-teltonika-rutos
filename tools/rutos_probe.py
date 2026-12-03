@@ -8,6 +8,9 @@ integration, or attach the (redacted) output to an issue.
     python rutos_probe.py 192.168.1.1 admin --raw      # no redaction
 
 Only GET requests are sent; nothing on the router is changed.
+Redaction uses custom_components/teltonika_rutos/redact.py (same rules as the
+HA diagnostics download), so run it from a checkout of the repository.
+Check the output before you share it.
 Standard library only, Python 3.9+.
 """
 
@@ -36,27 +39,21 @@ ENDPOINTS = [
     "data_usage/month/status",
 ]
 
-REDACT = {
-    "token", "serial", "sn", "imei", "imsi",
-    "latitude", "longitude", "lat", "lon", "address", "ipaddr", "ip", "gateway",
-    "cellid", "cell_id", "ci", "lac", "tac", "phone", "number", "apn",
-    "ipaddrs", "ip6addrs", "ip6prefix", "dnsaddrs", "dns-server", "local-address",
-}
-# Keys containing one of these substrings are redacted as well.
-REDACT_PARTS = ("iccid", "mac", "imei", "imsi", "serial")
+def _load_redact():
+    """Use the integration's redaction rules, so probe and diagnostics match."""
+    import importlib.util
+    from pathlib import Path
 
-
-def _sensitive(key: str) -> bool:
-    low = key.lower()
-    return low in REDACT or any(part in low for part in REDACT_PARTS)
-
-
-def redact(obj):
-    if isinstance(obj, dict):
-        return {k: ("**REDACTED**" if _sensitive(k) else redact(v)) for k, v in obj.items()}
-    if isinstance(obj, list):
-        return [redact(v) for v in obj]
-    return obj
+    path = (
+        Path(__file__).resolve().parent.parent
+        / "custom_components" / "teltonika_rutos" / "redact.py"
+    )
+    if not path.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("rutos_redact", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.redact
 
 
 def call(base, method, path, ctx, token=None, body=None):
@@ -86,6 +83,15 @@ def main() -> int:
     ap.add_argument("-o", "--output", default="rutos_probe.json")
     args = ap.parse_args()
 
+    redact = None if args.raw else _load_redact()
+    if not args.raw and redact is None:
+        print(
+            "Redaction rules not found (custom_components/teltonika_rutos/redact.py). "
+            "Run this script from a full checkout of the repository.",
+            file=sys.stderr,
+        )
+        return 1
+
     password = getpass.getpass(f"Password for {args.username}@{args.host}: ")
     base = f"{'http' if args.http else 'https'}://{args.host}/api"
     ctx = ssl.create_default_context()
@@ -106,7 +112,7 @@ def main() -> int:
         result[path] = {"http": status, "body": body}
 
     call(base, "POST", "logout", ctx, token=token)
-    if not args.raw:
+    if redact is not None:
         result = redact(result)
     with open(args.output, "w", encoding="utf-8") as fh:
         json.dump(result, fh, indent=2, ensure_ascii=False)

@@ -29,6 +29,16 @@ FOTA_POLL_INTERVAL = 3  # seconds
 
 MANUFACTURER = "Teltonika"
 
+# Value groups the user can switch on/off in the options. A group that is off
+# is not polled and its entities are removed. Groups the hardware lacks are
+# not offered at all.
+CONF_GROUPS = "groups"
+GROUP_MOBILE = "mobile"
+GROUP_GNSS = "gnss"
+GROUP_WAN = "wan"
+GROUP_DATA_USAGE = "data_usage"
+GROUPS = [GROUP_MOBILE, GROUP_GNSS, GROUP_WAN, GROUP_DATA_USAGE]
+
 # RutOS Web API endpoints (relative to https://<host>/api)
 EP_LOGIN = "login"
 EP_LOGOUT = "logout"

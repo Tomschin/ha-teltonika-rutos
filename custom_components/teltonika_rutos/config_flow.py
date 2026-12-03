@@ -32,6 +32,7 @@ from homeassistant.helpers.selector import (
 from .api import RutosApi, RutosAuthError, RutosConnectionError, RutosError
 from .const import (
     CONF_FIRMWARE_CHANNEL,
+    CONF_GROUPS,
     CONF_SCHEME,
     DEFAULT_FIRMWARE_CHANNEL,
     DEFAULT_SCAN_INTERVAL,
@@ -39,6 +40,7 @@ from .const import (
     DOMAIN,
     EP_SYSTEM_DEVICE,
     FIRMWARE_CHANNELS,
+    GROUPS,
     LOGGER,
     MIN_SCAN_INTERVAL,
 )
@@ -180,12 +182,13 @@ class RutosConfigFlow(ConfigFlow, domain=DOMAIN):
         return RutosOptionsFlow()
 
 
+SECTION_VALUES = "values"
 SECTION_POLLING = "router_polling"
 SECTION_FIRMWARE = "firmware_updates"
 
 
 class RutosOptionsFlow(OptionsFlow):
-    """Router polling interval and firmware channel, shown in two sections."""
+    """Value groups, router polling interval and firmware channel, in sections."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -200,10 +203,31 @@ class RutosOptionsFlow(OptionsFlow):
             return self.async_create_entry(data=options)
 
         current = self.config_entry.options
+        # Offer only groups this router can deliver (detected on setup).
+        available = list(GROUPS)
+        runtime = getattr(self.config_entry, "runtime_data", None)
+        if runtime is not None:
+            available = runtime.coordinator.available_groups()
+        selected = [g for g in current.get(CONF_GROUPS, GROUPS) if g in available]
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
                 {
+                    vol.Required(SECTION_VALUES): section(
+                        vol.Schema(
+                            {
+                                vol.Optional(CONF_GROUPS, default=selected): SelectSelector(
+                                    SelectSelectorConfig(
+                                        options=available,
+                                        multiple=True,
+                                        mode=SelectSelectorMode.LIST,
+                                        translation_key=CONF_GROUPS,
+                                    )
+                                ),
+                            }
+                        ),
+                        {"collapsed": False},
+                    ),
                     vol.Required(SECTION_POLLING): section(
                         vol.Schema(
                             {

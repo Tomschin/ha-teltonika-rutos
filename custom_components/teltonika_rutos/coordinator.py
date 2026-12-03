@@ -19,6 +19,7 @@ from .api import (
 )
 from .const import (
     CONF_FIRMWARE_CHANNEL,
+    CONF_GROUPS,
     DEFAULT_FIRMWARE_CHANNEL,
     EP_DATA_USAGE_MONTH,
     EP_FW_DEVICE,
@@ -28,6 +29,11 @@ from .const import (
     EP_MODEMS,
     EP_SYSTEM_DEVICE,
     FIRMWARE_CHECK_INTERVAL,
+    GROUP_DATA_USAGE,
+    GROUP_GNSS,
+    GROUP_MOBILE,
+    GROUP_WAN,
+    GROUPS,
     LOGGER,
 )
 from .parse import (
@@ -41,6 +47,7 @@ from .parse import (
     parse_available_firmware,
     parse_device,
     parse_gps,
+    parse_hardware,
     parse_modems,
     parse_uptime,
     parse_usage_month,
@@ -114,6 +121,14 @@ class _BaseCoordinator[T](DataUpdateCoordinator[T]):
         return None
 
 
+_GROUP_ENDPOINT = {
+    GROUP_MOBILE: EP_MODEMS,
+    GROUP_GNSS: EP_GPS_POSITION,
+    GROUP_WAN: EP_INTERFACES,
+    GROUP_DATA_USAGE: EP_DATA_USAGE_MONTH,
+}
+
+
 class RutosCoordinator(_BaseCoordinator[RutosState]):
     """Fast poll: system, modems, GPS, WAN."""
 
@@ -121,14 +136,41 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
         self, hass: HomeAssistant, entry: RutosConfigEntry, api: RutosApi, interval: int
     ) -> None:
         super().__init__(hass, entry, api, "teltonika_rutos", timedelta(seconds=interval))
+        # Hardware the router reports (None = unknown), filled on first poll.
+        self.hardware: dict[str, bool | None] = {}
+
+    def available_groups(self) -> list[str]:
+        """Value groups this router can deliver (for the options form)."""
+        groups = []
+        for group in GROUPS:
+            if self.hardware.get(group) is False:
+                continue
+            if _GROUP_ENDPOINT[group] in self.unsupported:
+                continue
+            groups.append(group)
+        return groups
+
+    def enabled_groups(self) -> set[str]:
+        """Groups selected in the options; all by default."""
+        selected = self.config_entry.options.get(CONF_GROUPS)
+        return set(GROUPS if selected is None else selected)
+
+    async def _group(self, group: str) -> Any:
+        """GET the endpoint of a group, unless switched off or absent."""
+        if group not in self.enabled_groups() or self.hardware.get(group) is False:
+            return None
+        return await self._optional(_GROUP_ENDPOINT[group])
 
     async def _async_update_data(self) -> RutosState:
         try:
             system = await self.api.get(EP_SYSTEM_DEVICE)
-            modems = await self._optional(EP_MODEMS)
-            gps = await self._optional(EP_GPS_POSITION)
-            interfaces = await self._optional(EP_INTERFACES)
-            usage = await self._optional(EP_DATA_USAGE_MONTH)
+            if not self.hardware:
+                self.hardware = parse_hardware(system)
+                LOGGER.debug("Detected hardware: %s", self.hardware)
+            modems = await self._group(GROUP_MOBILE)
+            gps = await self._group(GROUP_GNSS)
+            interfaces = await self._group(GROUP_WAN)
+            usage = await self._group(GROUP_DATA_USAGE)
         except RutosAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except RutosError as err:
