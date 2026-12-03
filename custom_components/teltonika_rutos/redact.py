@@ -69,6 +69,7 @@ PARTS = (
     "prefix",  # ip6prefix, ipv6-prefix, ipv6-prefix-assignment
     "neighbor",
     "track_ip",
+    "_ip",  # src_ip, external_ip, wan_ip, default_ip, ..._ipv4/_ipv6
     "ssid",
     "passw",
     "psk",
