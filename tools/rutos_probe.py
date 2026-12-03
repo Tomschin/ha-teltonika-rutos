@@ -39,6 +39,56 @@ ENDPOINTS = [
     "data_usage/month/status",
     "io/status",
 ]
+# --all: further read endpoints from the RutOS API reference (RUTC50 7.24,
+# API v1.16). Endpoints that list other people's devices (DHCP leases,
+# connected clients, sessions, connections) are left out on purpose.
+EXTRA_ENDPOINTS = [
+    "io/config",
+    "io/scheduler/global",
+    "io/scheduler/config",
+    "impulse_counter/global",
+    "impulse_counter/status",
+    "impulse_counter/config",
+    "impulse_counter/historic/status",
+    "sim_cards/status",
+    "sim_switch/status",
+    "esim/status",
+    "modem_control/status",
+    "modems/apns/status",
+    "firmware/modem/status",
+    "firmware/modem/updates/status",
+    "internet_connection/global",
+    "internet_connection/status",
+    "network_usage/global",
+    "network_usage/metrics/day/status",
+    "network_usage/metrics/week/status",
+    "network_usage/metrics/month/status",
+    "network_usage/metrics/total/status",
+    "data_limit/status",
+    "services/status",
+    "integrity/status",
+    "troubleshoot/system/status",
+    "wireless/interfaces/status",
+    "wireless/devices/status",
+    "network/devices/status",
+    "gps/global",
+    "gps/nmea/status",
+    "gps/avl/status",
+    "openvpn/status",
+    "ipsec/status",
+    "tailscale/status",
+    "zerotier/status",
+    "starlink/status",
+    "speedtest/status",
+    "topology/status",
+    "vrrp/status",
+    "ntrip/status",
+    "profiles/status",
+    "usb_tools/memory_expansion/status",
+    "docker/containers/status",
+    "package_manager/all_packages/status",
+]
+
 
 def _load_redact():
     """Use the integration's redaction rules, so probe and diagnostics match."""
@@ -81,6 +131,7 @@ def main() -> int:
     ap.add_argument("username")
     ap.add_argument("--http", action="store_true", help="use plain HTTP")
     ap.add_argument("--raw", action="store_true", help="do not redact personal data")
+    ap.add_argument("--all", action="store_true", help="also try many more read endpoints")
     ap.add_argument("-o", "--output", default="rutos_probe.json")
     args = ap.parse_args()
 
@@ -106,7 +157,7 @@ def main() -> int:
     token = body["data"]["token"]
     result = {"login": {k: v for k, v in body["data"].items() if k != "token"}}
 
-    for path in ENDPOINTS:
+    for path in ENDPOINTS + (EXTRA_ENDPOINTS if args.all else []):
         status, body = call(base, "GET", path, ctx, token=token)
         ok = isinstance(body, dict) and body.get("success")
         print(f"{'OK ' if ok else 'ERR'} {status} {path}")
