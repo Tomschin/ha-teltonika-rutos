@@ -13,13 +13,14 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import RutosConfigEntry
-from .api import RutosConnectionError, RutosError
+from .api import RutosConnectionError, RutosError, RutosPermissionError
 from .const import (
     DOMAIN,
     EP_MODEM_REBOOT,
     EP_MODEM_RESTART_CONN,
     EP_MODEM_SWITCH_SIM,
     EP_SYSTEM_REBOOT,
+    LOGGER,
 )
 from .coordinator import RutosCoordinator
 from .entity import RutosEntity, RutosModemEntity
@@ -37,6 +38,12 @@ async def _post(coordinator: RutosCoordinator, path: str, *, expect_disconnect: 
             translation_domain=DOMAIN,
             translation_key="action_failed",
             translation_placeholders={"error": str(err)},
+        ) from err
+    except RutosPermissionError as err:
+        LOGGER.debug("Permission denied for %s: %s", path, err)
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="action_permission_denied",
         ) from err
     except RutosError as err:
         raise HomeAssistantError(

@@ -126,6 +126,8 @@
     "upgrade_failed": { "message": "Firmware upgrade could not be started: {error}" },
     "progress_unknown": { "message": "The router did not report download progress. Finish the update in the router's web UI (System > Firmware)." },
     "fota_timeout": { "message": "Firmware download did not finish in time." },
-    "action_failed": { "message": "Router action failed: {error}" }
+    "action_failed": { "message": "Router action failed: {error}" },
+    "firmware_permission_denied": { "message": "The router user is not allowed to update the firmware. In RutOS, give its group write access to System > Firmware (System > Administration > User Settings), then try again." },
+    "action_permission_denied": { "message": "The router user is not allowed to do this. In RutOS, give its group write access to the matching page (System > Administration > User Settings), then try again." }
   }
 }

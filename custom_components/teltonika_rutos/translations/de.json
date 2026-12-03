@@ -126,6 +126,8 @@
     "upgrade_failed": { "message": "Firmware-Update konnte nicht gestartet werden: {error}" },
     "progress_unknown": { "message": "Der Router meldet keinen Download-Fortschritt. Bitte das Update in der Weboberfläche abschließen (System > Firmware)." },
     "fota_timeout": { "message": "Firmware-Download wurde nicht rechtzeitig fertig." },
-    "action_failed": { "message": "Router-Aktion fehlgeschlagen: {error}" }
+    "action_failed": { "message": "Router-Aktion fehlgeschlagen: {error}" },
+    "firmware_permission_denied": { "message": "Der Router-Benutzer darf die Firmware nicht aktualisieren. Gib seiner Gruppe in RutOS Schreibrechte auf System > Firmware (System > Administration > User Settings) und versuche es erneut." },
+    "action_permission_denied": { "message": "Der Router-Benutzer darf das nicht. Gib seiner Gruppe in RutOS Schreibrechte auf die passende Seite (System > Administration > User Settings) und versuche es erneut." }
   }
 }

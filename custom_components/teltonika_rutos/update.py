@@ -17,7 +17,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import RutosConfigEntry
-from .api import RutosConnectionError, RutosError
+from .api import RutosConnectionError, RutosError, RutosPermissionError
 from .const import (
     CHANNEL_LATEST,
     DEFAULT_FIRMWARE_CHANNEL,
@@ -113,6 +113,12 @@ class RutosFirmwareUpdate(CoordinatorEntity[FirmwareCoordinator], UpdateEntity):
             try:
                 # Payload per Teltonika: {"data": {"type": "stable"}}.
                 await api.post(EP_FW_FOTA_DOWNLOAD, {"data": {"type": self._channel}})
+            except RutosPermissionError as err:
+                LOGGER.debug("FOTA download refused: %s", err)
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="firmware_permission_denied",
+                ) from err
             except RutosError as err:
                 raise HomeAssistantError(
                     translation_domain=DOMAIN,
@@ -127,6 +133,12 @@ class RutosFirmwareUpdate(CoordinatorEntity[FirmwareCoordinator], UpdateEntity):
             except RutosConnectionError:
                 # Router dropped the connection because it started flashing.
                 LOGGER.debug("Connection closed after upgrade request (expected)")
+            except RutosPermissionError as err:
+                LOGGER.debug("Upgrade refused: %s", err)
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="firmware_permission_denied",
+                ) from err
             except RutosError as err:
                 raise HomeAssistantError(
                     translation_domain=DOMAIN,
