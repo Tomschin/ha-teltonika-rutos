@@ -22,6 +22,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import RutosApi, RutosAuthError, RutosError
 from .catalog import (
+    CATALOG,
     GROUP_DATA_USAGE,
     GROUP_GNSS,
     GROUP_IO,
@@ -29,8 +30,10 @@ from .catalog import (
     GROUP_PACKAGES,
     GROUP_WAN,
     GROUPS_BY_KEY,
+    STATUS_NO_DATA,
     STATUS_NO_PERMISSION,
     STATUS_NOT_INSTALLED,
+    STATUS_OK,
 )
 from .catalog import (
     GROUP_KEYS as GROUPS,
@@ -104,6 +107,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: RutosConfigEntry) -> boo
 
     _remove_switched_off_entities(hass, entry, coordinator)
     _update_permission_issue(hass, entry, coordinator)
+    _update_packages_issue(hass, entry, coordinator)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload_on_options))
@@ -197,6 +201,32 @@ def _update_permission_issue(
             "no_permission": ", ".join(blocked[STATUS_NO_PERMISSION]) or "-",
             "not_installed": ", ".join(blocked[STATUS_NOT_INSTALLED]) or "-",
         },
+    )
+
+
+@callback
+def _update_packages_issue(
+    hass: HomeAssistant, entry: RutosConfigEntry, coordinator: RutosCoordinator
+) -> None:
+    """Repairs entry when packages are installed but their updates cannot be watched."""
+    issue_id = f"packages_unwatched_{entry.entry_id}"
+    installed = sorted(
+        g.key
+        for g in CATALOG
+        if g.package
+        and coordinator.group_status.get(g.key) in (STATUS_OK, STATUS_NO_DATA)
+    )
+    if not installed or coordinator.group_status.get(GROUP_PACKAGES) != STATUS_NO_PERMISSION:
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+        return
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="packages_unwatched",
+        translation_placeholders={"router": entry.title, "packages": ", ".join(installed)},
     )
 
 

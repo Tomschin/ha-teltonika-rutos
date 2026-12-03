@@ -287,7 +287,7 @@ class RutosOptionsFlow(OptionsFlow):
             if status.get(user_input[CONF_GROUP], STATUS_OK) in SELECTABLE:
                 self._group = user_input[CONF_GROUP]
                 return await self.async_step_group_edit()
-            errors["base"] = "group_unavailable"
+            errors["base"] = "group_blocked"
         return self.async_show_form(
             step_id="group",
             errors=errors,

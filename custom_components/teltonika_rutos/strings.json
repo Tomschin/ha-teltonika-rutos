@@ -165,6 +165,7 @@
       "cannot_connect": "Could not reach the router."
     },
     "error": {
+      "group_blocked": "This group cannot be read by the router user (missing permission or package not installed). Grant the permission or install the package on the router and reload the integration.",
       "group_unavailable": "Some selected groups cannot be read from the router: missing permission of the router user, or the package is not installed. Deselect them, or grant the permission / install the package on the router and reload the integration.",
       "not_a_number": "The value \"{value}\" is not a number. Choose \"Text\"."
     }
@@ -285,6 +286,10 @@
     "action_permission_denied": { "message": "The router user is not allowed to do this. In RutOS, give its group write access to the matching page (System > Administration > User Settings), then try again." }
   },
   "issues": {
+    "packages_unwatched": {
+      "title": "Package updates of {router} are not watched",
+      "description": "Packages are installed on the router ({packages}), but the router user may not read the Package Manager. Home Assistant therefore cannot tell you about package updates, which may include security fixes.\n\nGrant read access to System → Package Manager for the router user (router web UI: System → Administration → User Settings) and reload the integration. You can ignore this notice if you check for package updates yourself."
+    },
     "group_unavailable": {
       "title": "Value groups of {router} cannot be read",
       "description": "Home Assistant cannot read some value groups you selected.\n\nNo permission: {no_permission}\nPackage not installed: {not_installed}\n\nGrant read access for these groups to the router user (router web UI: System → Administration → User Settings) or install the package (System → Package Manager). Then reload the integration. Or deselect the groups in the integration options."

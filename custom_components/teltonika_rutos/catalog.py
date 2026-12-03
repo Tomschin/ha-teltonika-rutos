@@ -59,6 +59,8 @@ class Group:
     extras: bool = True
     # Curated groups: field names already covered by hand-made entities.
     covered: frozenset[str] = frozenset()
+    # Group comes from an optional router package (Package Manager).
+    package: bool = False
     # Generic values enabled by default, as fnmatch patterns on "endpoint:path".
     enabled: tuple[str, ...] = ()
     meta: tuple[FieldMeta, ...] = field(default=())
@@ -187,9 +189,10 @@ CATALOG: tuple[Group, ...] = (
         "tailscale",
         ("tailscale/status",),
         interval=300,
+        package=True,
         enabled=("*.status", "*.message"),
     ),
-    Group("starlink", ("starlink/status",), enabled=("*",)),
+    Group("starlink", ("starlink/status",), package=True, enabled=("*",)),
     Group(
         "vpn",
         ("openvpn/status", "ipsec/status"),

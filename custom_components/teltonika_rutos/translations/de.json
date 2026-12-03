@@ -165,6 +165,7 @@
       "cannot_connect": "Der Router ist nicht erreichbar."
     },
     "error": {
+      "group_blocked": "Diese Gruppe kann der Router-Benutzer nicht lesen (fehlendes Recht oder Paket nicht installiert). Gib das Recht frei oder installiere das Paket am Router und lade die Integration neu.",
       "group_unavailable": "Einige gewählte Gruppen kann der Router nicht liefern: Dem Router-Benutzer fehlt das Recht, oder das Paket ist nicht installiert. Wähle sie ab, oder gib das Recht frei bzw. installiere das Paket am Router und lade die Integration neu.",
       "not_a_number": "Der Wert „{value}“ ist keine Zahl. Wähle „Text“."
     }
@@ -285,6 +286,10 @@
     "action_permission_denied": { "message": "Der Router-Benutzer darf das nicht. Gib seiner Gruppe in RutOS Schreibrechte auf die passende Seite (System > Administration > User Settings) und versuche es erneut." }
   },
   "issues": {
+    "packages_unwatched": {
+      "title": "Paket-Updates von {router} werden nicht überwacht",
+      "description": "Auf dem Router sind Pakete installiert ({packages}), aber der Router-Benutzer darf den Paketmanager nicht lesen. Home Assistant kann dich daher nicht über Paket-Updates informieren, die auch Sicherheitskorrekturen enthalten können.\n\nGib dem Router-Benutzer das Leserecht für System → Package Manager (Router-Weboberfläche: System → Administration → User Settings) und lade die Integration neu. Du kannst diesen Hinweis ignorieren, wenn du selbst nach Paket-Updates schaust."
+    },
     "group_unavailable": {
       "title": "Wertegruppen von {router} nicht lesbar",
       "description": "Home Assistant kann einige gewählte Wertegruppen nicht lesen.\n\nKeine Berechtigung: {no_permission}\nPaket nicht installiert: {not_installed}\n\nGib dem Router-Benutzer das Leserecht für diese Gruppen (Router-Weboberfläche: System → Administration → User Settings) oder installiere das Paket (System → Package Manager). Lade danach die Integration neu. Oder wähle die Gruppen in den Optionen der Integration ab."
