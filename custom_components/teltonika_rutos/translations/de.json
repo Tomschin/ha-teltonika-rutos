@@ -179,7 +179,8 @@
         "mobile": "Mobilfunk (Signal, Betreiber, Band, SIM, Modem-Tasten)",
         "gnss": "GPS/GNSS (Standort, Geschwindigkeit, Satelliten)",
         "wan": "WAN (Verbindung, IP, Schnittstelle, letzter Start)",
-        "data_usage": "Datenverbrauch (heute, Monat)"
+        "data_usage": "Datenverbrauch (heute, Monat)",
+        "io": "Digitale Ein-/Ausgänge (Pins am Stromstecker)"
       }
     },
     "firmware_channel": {

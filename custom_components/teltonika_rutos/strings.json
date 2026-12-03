@@ -179,7 +179,8 @@
         "mobile": "Mobile (signal, operator, band, SIM, modem buttons)",
         "gnss": "GPS/GNSS (location, speed, satellites)",
         "wan": "WAN (connection, IP, interface, last boot)",
-        "data_usage": "Data usage (today, month)"
+        "data_usage": "Data usage (today, month)",
+        "io": "Digital I/O (input and output pins on the power connector)"
       }
     },
     "firmware_channel": {

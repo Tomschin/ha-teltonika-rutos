@@ -40,7 +40,11 @@ GROUP_MOBILE = "mobile"
 GROUP_GNSS = "gnss"
 GROUP_WAN = "wan"
 GROUP_DATA_USAGE = "data_usage"
-GROUPS = [GROUP_MOBILE, GROUP_GNSS, GROUP_WAN, GROUP_DATA_USAGE]
+GROUP_IO = "io"
+GROUPS = [GROUP_MOBILE, GROUP_GNSS, GROUP_WAN, GROUP_DATA_USAGE, GROUP_IO]
+# Groups the user saw when saving the options; groups added later start on.
+CONF_GROUPS_OFFERED = "groups_offered"
+GROUPS_BEFORE_IO = [GROUP_MOBILE, GROUP_GNSS, GROUP_WAN, GROUP_DATA_USAGE]
 
 # Custom values: config subentries that turn any read endpoint + JSON path
 # into a sensor, for values the integration does not know (yet).

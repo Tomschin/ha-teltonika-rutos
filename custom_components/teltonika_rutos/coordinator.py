@@ -22,20 +22,24 @@ from .const import (
     CONF_ENDPOINT,
     CONF_FIRMWARE_CHANNEL,
     CONF_GROUPS,
+    CONF_GROUPS_OFFERED,
     DEFAULT_FIRMWARE_CHANNEL,
     EP_DATA_USAGE_MONTH,
     EP_FW_DEVICE,
     EP_FW_UPDATES,
     EP_GPS_POSITION,
     EP_INTERFACES,
+    EP_IO,
     EP_MODEMS,
     EP_SYSTEM_DEVICE,
     FIRMWARE_CHECK_INTERVAL,
     GROUP_DATA_USAGE,
     GROUP_GNSS,
+    GROUP_IO,
     GROUP_MOBILE,
     GROUP_WAN,
     GROUPS,
+    GROUPS_BEFORE_IO,
     LOGGER,
     MAX_STALE_POLLS,
     SUBENTRY_CUSTOM_VALUE,
@@ -44,6 +48,7 @@ from .parse import (
     DataUsage,
     DeviceInfo,
     GpsFix,
+    IoPin,
     Modem,
     WanState,
     dig,
@@ -52,6 +57,7 @@ from .parse import (
     parse_device,
     parse_gps,
     parse_hardware,
+    parse_io,
     parse_modems,
     parse_uptime,
     parse_usage_month,
@@ -74,6 +80,7 @@ class RutosState:
     wan: WanState | None = None
     usage_today: DataUsage | None = None
     usage_month: DataUsage | None = None
+    io: dict[str, IoPin] = field(default_factory=dict)
     # When these values were read from the router (UTC).
     fetched: datetime | None = None
     # Raw responses of endpoints used by custom values, keyed by endpoint.
@@ -134,6 +141,7 @@ _GROUP_ENDPOINT = {
     GROUP_GNSS: EP_GPS_POSITION,
     GROUP_WAN: EP_INTERFACES,
     GROUP_DATA_USAGE: EP_DATA_USAGE_MONTH,
+    GROUP_IO: EP_IO,
 }
 
 
@@ -161,8 +169,13 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
 
     def enabled_groups(self) -> set[str]:
         """Groups selected in the options; all by default."""
-        selected = self.config_entry.options.get(CONF_GROUPS)
-        return set(GROUPS if selected is None else selected)
+        options = self.config_entry.options
+        selected = options.get(CONF_GROUPS)
+        if selected is None:
+            return set(GROUPS)
+        offered = options.get(CONF_GROUPS_OFFERED, GROUPS_BEFORE_IO)
+        # Groups added in a later version are on until the user decides.
+        return set(selected) | (set(GROUPS) - set(offered))
 
     def custom_endpoints(self) -> set[str]:
         """Endpoints read for custom values (config subentries)."""
@@ -207,12 +220,14 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
             gps = await self._group(GROUP_GNSS)
             interfaces = await self._group(GROUP_WAN)
             usage = await self._group(GROUP_DATA_USAGE)
+            io = await self._group(GROUP_IO)
             fetched = {
                 EP_SYSTEM_DEVICE: system,
                 EP_MODEMS: modems,
                 EP_GPS_POSITION: gps,
                 EP_INTERFACES: interfaces,
                 EP_DATA_USAGE_MONTH: usage,
+                EP_IO: io,
             }
             raw: dict[str, Any] = {}
             for endpoint in self.custom_endpoints():
@@ -235,6 +250,7 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
             wan=parse_wan(interfaces),
             usage_today=today_month[0] if today_month else None,
             usage_month=today_month[1] if today_month else None,
+            io=parse_io(io),
             fetched=dt_util.utcnow(),
             raw=raw,
         )

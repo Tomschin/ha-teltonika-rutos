@@ -45,6 +45,7 @@ EXACT = frozenset(
         # names the user chose for the router (can identify a person/place)
         "device_name",
         "hostname",
+        "custom_name",
     }
 )
 

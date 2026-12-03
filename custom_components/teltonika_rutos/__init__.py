@@ -25,6 +25,7 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     GROUP_DATA_USAGE,
     GROUP_GNSS,
+    GROUP_IO,
     GROUP_MOBILE,
     GROUP_WAN,
     GROUPS,
@@ -108,6 +109,8 @@ def _entity_group(key: str) -> str | None:
         return GROUP_WAN
     if key.startswith("data_"):
         return GROUP_DATA_USAGE
+    if key.startswith("io_"):
+        return GROUP_IO
     return None
 
 

@@ -185,7 +185,42 @@ def parse_hardware(system: Any) -> dict[str, bool | None]:
         has_gps = to_bool(hwinfo.get("gps"))
     elif isinstance(modems, list):
         has_gps = any(to_bool(m.get("gps")) for m in modems if isinstance(m, dict))
-    return {"mobile": has_modem, "gnss": has_gps}
+    has_io: bool | None = None
+    if isinstance(hwinfo, dict) and ("ios" in hwinfo or "io" in hwinfo):
+        has_io = bool(to_bool(hwinfo.get("ios")) or to_bool(hwinfo.get("io")))
+    return {"mobile": has_modem, "gnss": has_gps, "io": has_io}
+
+
+@dataclass(slots=True)
+class IoPin:
+    """One input/output pin from ``io/status``."""
+
+    id: str
+    name: str
+    direction: str | None
+    state: bool | None
+    state_text: str | None
+
+
+def parse_io(data: Any) -> dict[str, IoPin]:
+    """``io/status``: list of pins, e.g. ``{"id": "din1", "direction": "in",
+    "value": 0, "io_name": "Input", "custom_name": ..., "hr_state": ...}``."""
+    pins: dict[str, IoPin] = {}
+    if not isinstance(data, list):
+        return pins
+    for item in data:
+        if not isinstance(item, dict) or not item.get("id"):
+            continue
+        pin_id = str(item["id"])
+        name = item.get("custom_name") or item.get("io_name") or pin_id
+        pins[pin_id] = IoPin(
+            id=pin_id,
+            name=str(name),
+            direction=item.get("direction"),
+            state=to_bool(item.get("value")),
+            state_text=item.get("hr_state"),
+        )
+    return pins
 
 
 def parse_uptime(interfaces: Any) -> float | None:

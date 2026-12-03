@@ -47,6 +47,7 @@ from .const import (
     CONF_ENDPOINT,
     CONF_FIRMWARE_CHANNEL,
     CONF_GROUPS,
+    CONF_GROUPS_OFFERED,
     CONF_PATH,
     CONF_SCHEME,
     CONF_UNIT,
@@ -359,6 +360,7 @@ class RutosOptionsFlow(OptionsFlow):
             for value in user_input.values():
                 if isinstance(value, dict):
                     options.update(value)
+            options[CONF_GROUPS_OFFERED] = list(GROUPS)
             return self.async_create_entry(data=options)
 
         current = self.config_entry.options
@@ -367,7 +369,10 @@ class RutosOptionsFlow(OptionsFlow):
         runtime = getattr(self.config_entry, "runtime_data", None)
         if runtime is not None:
             available = runtime.coordinator.available_groups()
-        selected = [g for g in current.get(CONF_GROUPS, GROUPS) if g in available]
+        enabled = set(GROUPS)
+        if runtime is not None:
+            enabled = runtime.coordinator.enabled_groups()
+        selected = [g for g in GROUPS if g in available and g in enabled]
         return self.async_show_form(
             step_id="settings",
             data_schema=vol.Schema(

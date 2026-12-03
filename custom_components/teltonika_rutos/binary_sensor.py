@@ -17,7 +17,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import RutosConfigEntry
 from .coordinator import RutosCoordinator, RutosState
 from .entity import RutosEntity, RutosModemEntity
-from .parse import to_bool
+from .parse import IoPin, to_bool
 
 PARALLEL_UPDATES = 0
 
@@ -86,6 +86,42 @@ class RutosModemBinary(RutosModemEntity, BinarySensorEntity):
         return to_bool(modem.get(self.entity_description.key))
 
 
+class RutosIoBinary(RutosEntity, BinarySensorEntity):
+    """State of one input/output pin (outputs read-only for now)."""
+
+    def __init__(self, coordinator: RutosCoordinator, pin_id: str) -> None:
+        super().__init__(coordinator, f"io_{pin_id}")
+        self.pin_id = pin_id
+
+    @property
+    def pin(self) -> IoPin | None:
+        """Current data of this pin."""
+        return self.coordinator.data.io.get(self.pin_id)
+
+    @property
+    def name(self) -> str:
+        """Pin name as set on the router (custom name, else Input/Output)."""
+        return self.pin.name if self.pin else self.pin_id
+
+    @property
+    def available(self) -> bool:
+        """Pin still reported?"""
+        return super().available and self.pin is not None
+
+    @property
+    def is_on(self) -> bool | None:
+        """High level / enabled."""
+        return self.pin.state if self.pin else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, str | None]:
+        """Pin id, direction and the router's own state text."""
+        pin = self.pin
+        if pin is None:
+            return {}
+        return {"pin": pin.id, "direction": pin.direction, "router_state": pin.state_text}
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: RutosConfigEntry,
@@ -105,4 +141,5 @@ async def async_setup_entry(
             for desc in MODEM_BINARY
             if to_bool(modem.get(desc.key)) is not None
         )
+    entities.extend(RutosIoBinary(coordinator, pin_id) for pin_id in data.io)
     async_add_entities(entities)
