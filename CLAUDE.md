@@ -34,6 +34,8 @@ who use the integration, not for developers. Structure:
 3. Last line: requirements (minimum Home Assistant version, router rights)
    and how to update ("Update through the Marketplace and restart Home
    Assistant.").
+4. Very last line: `**Full Changelog**: https://github.com/Tomschin/ha-teltonika-rutos/compare/<previous tag>...<this tag>`
+   (previous tag = the release directly before, pre-releases included).
 
 No commit hashes, file names or internal terms. Pre-releases: `vX.Y.ZbN`,
 "Set as a pre-release" ticked.

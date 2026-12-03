@@ -246,8 +246,13 @@ class RutosOptionsFlow(OptionsFlow):
         """Menu: general settings or one group's settings."""
         return self.async_show_menu(step_id="init", menu_options=["settings", "group"])
 
-    async def _group_labels(self, keys: list[str]) -> list[SelectOptionDict]:
-        """Translated group names, with the router status where it matters."""
+    async def _group_labels(
+        self, keys: list[str], details: bool = False
+    ) -> list[SelectOptionDict]:
+        """Translated group names, with the router status where it matters.
+
+        ``details`` adds the read interval and "all values" if switched on.
+        """
         runtime = getattr(self.config_entry, "runtime_data", None)
         status: dict[str, str] = runtime.coordinator.group_status if runtime else {}
         tr = await async_get_translations(
@@ -260,6 +265,11 @@ class RutosOptionsFlow(OptionsFlow):
             state = status.get(key, STATUS_OK)
             if state not in (STATUS_OK, STATUS_ERROR):
                 label += f" ({tr.get(f'{prefix}.group_status.options.{state}', state)})"
+            elif details and runtime is not None:
+                group = GROUPS_BY_KEY[key]
+                label += f" · {runtime.coordinator.group_interval(group)} s"
+                if group.generic and runtime.coordinator.all_values(group):
+                    label += f" · {tr.get(f'{prefix}.group_status.options.all_values', 'all')}"
             labels.append(SelectOptionDict(value=key, label=label))
         return labels
 
@@ -270,17 +280,22 @@ class RutosOptionsFlow(OptionsFlow):
         runtime = getattr(self.config_entry, "runtime_data", None)
         if runtime is None:
             return self.async_abort(reason="not_loaded")
-        keys = [g.key for g in runtime.coordinator.active_groups()]
+        status = runtime.coordinator.group_status
+        keys = runtime.coordinator.available_groups()
+        errors: dict[str, str] = {}
         if user_input is not None and user_input.get(CONF_GROUP) in keys:
-            self._group = user_input[CONF_GROUP]
-            return await self.async_step_group_edit()
+            if status.get(user_input[CONF_GROUP], STATUS_OK) in SELECTABLE:
+                self._group = user_input[CONF_GROUP]
+                return await self.async_step_group_edit()
+            errors["base"] = "group_unavailable"
         return self.async_show_form(
             step_id="group",
+            errors=errors,
             data_schema=vol.Schema(
                 {
                     vol.Required(CONF_GROUP): SelectSelector(
                         SelectSelectorConfig(
-                            options=await self._group_labels(keys),
+                            options=await self._group_labels(keys, details=True),
                             mode=SelectSelectorMode.LIST,
                         )
                     )

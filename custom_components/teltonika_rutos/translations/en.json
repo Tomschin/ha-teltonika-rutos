@@ -108,7 +108,7 @@
       },
       "group": {
         "title": "Edit a value group",
-        "description": "Only selected groups the router can deliver are listed.",
+        "description": "All value groups your router has. Shown: read interval, and \"all values\" if every value becomes a sensor. Groups marked in brackets cannot be read by the router user and cannot be edited.",
         "data": {
           "group": "Value group"
         }
@@ -203,6 +203,7 @@
     },
     "group_status": {
       "options": {
+        "all_values": "all values",
         "no_permission": "no permission",
         "not_installed": "package not installed",
         "no_data": "no device found",

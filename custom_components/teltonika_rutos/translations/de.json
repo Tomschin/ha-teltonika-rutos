@@ -108,7 +108,7 @@
       },
       "group": {
         "title": "Wertegruppe bearbeiten",
-        "description": "Aufgelistet sind nur gewählte Gruppen, die der Router liefern kann.",
+        "description": "Alle Wertegruppen deines Routers. Angezeigt: Abfrage-Intervall und „alle Werte“, wenn jeder Wert ein Sensor wird. In Klammern markierte Gruppen kann der Router-Benutzer nicht lesen; sie lassen sich nicht bearbeiten.",
         "data": {
           "group": "Wertegruppe"
         }
@@ -203,6 +203,7 @@
     },
     "group_status": {
       "options": {
+        "all_values": "alle Werte",
         "no_permission": "keine Berechtigung",
         "not_installed": "Paket nicht installiert",
         "no_data": "kein Gerät gefunden",
