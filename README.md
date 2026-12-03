@@ -46,7 +46,7 @@ Copy `custom_components/teltonika_rutos` into your `config/custom_components/` a
 | Section | Option | Default | Meaning |
 | --- | --- | --- | --- |
 | Router polling | Interval (seconds) | 60 | How often status values are read from the router over the local network (no mobile data). Shortest allowed interval: 10 s. |
-| Firmware updates | Firmware channel | Stable | Which firmware is offered as an update. Home Assistant asks the router every 6 hours whether Teltonika offers new firmware, regardless of this option. |
+| Firmware updates | Firmware channel | Stable | Which firmware is offered as an update. The integration asks the router every 6 hours whether Teltonika offers new firmware (fixed; independent of this option and of the router's own FOTA settings). |
 
 ## Router setup (recommended)
 

@@ -61,7 +61,7 @@
           },
           "firmware_updates": {
             "name": "Firmware-Updates",
-            "description": "Home Assistant fragt den Router alle 6 Stunden, ob Teltonika neue Firmware anbietet. Hier wählst du, welche Firmware als Update angeboten wird.",
+            "description": "Diese Integration fragt den Router alle 6 Stunden, ob Teltonika neue Firmware anbietet (festes Intervall, unabhängig von den FOTA-Einstellungen im Router). Hier wählst du, welche Firmware als Update angeboten wird.",
             "data": {
               "firmware_channel": "Firmware-Kanal"
             },

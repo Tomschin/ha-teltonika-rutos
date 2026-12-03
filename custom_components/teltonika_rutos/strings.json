@@ -61,7 +61,7 @@
           },
           "firmware_updates": {
             "name": "Firmware updates",
-            "description": "Every 6 hours Home Assistant asks the router whether Teltonika offers new firmware. Choose which firmware is offered as an update.",
+            "description": "This integration asks the router every 6 hours whether Teltonika offers new firmware (fixed interval, independent of the router's own FOTA settings). Choose which firmware is offered as an update.",
             "data": {
               "firmware_channel": "Firmware channel"
             },
