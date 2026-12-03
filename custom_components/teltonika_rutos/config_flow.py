@@ -30,10 +30,12 @@ from homeassistant.data_entry_flow import section
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.selector import (
+    SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
 )
+from homeassistant.helpers.translation import async_get_translations
 
 from .api import (
     RutosApi,
@@ -43,6 +45,10 @@ from .api import (
     RutosNotSupported,
     RutosPermissionError,
 )
+from .catalog import (
+    GROUP_KEYS as GROUPS,
+)
+from .catalog import SELECTABLE, STATUS_ERROR, STATUS_OK
 from .const import (
     CONF_ENDPOINT,
     CONF_FIRMWARE_CHANNEL,
@@ -62,7 +68,6 @@ from .const import (
     EP_MODEMS,
     EP_SYSTEM_DEVICE,
     FIRMWARE_CHANNELS,
-    GROUPS,
     LOGGER,
     MIN_SCAN_INTERVAL,
     SUBENTRY_CUSTOM_VALUE,
@@ -354,26 +359,47 @@ class RutosOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Value groups, polling interval, firmware channel."""
+        runtime = getattr(self.config_entry, "runtime_data", None)
+        status: dict[str, str] = runtime.coordinator.group_status if runtime else {}
+        errors: dict[str, str] = {}
         if user_input is not None:
             # Sections only group the form; options stay flat.
             options: dict[str, Any] = {}
             for value in user_input.values():
                 if isinstance(value, dict):
                     options.update(value)
-            options[CONF_GROUPS_OFFERED] = list(GROUPS)
-            return self.async_create_entry(data=options)
+            blocked = [
+                g for g in options.get(CONF_GROUPS, []) if status.get(g, STATUS_OK) not in SELECTABLE
+            ]
+            if not blocked:
+                options[CONF_GROUPS_OFFERED] = list(GROUPS)
+                return self.async_create_entry(data=options)
+            errors["base"] = "group_unavailable"
 
         current = self.config_entry.options
-        # Offer only groups this router can deliver (detected on setup).
-        available = list(GROUPS)
-        runtime = getattr(self.config_entry, "runtime_data", None)
-        if runtime is not None:
-            available = runtime.coordinator.available_groups()
-        enabled = set(GROUPS)
-        if runtime is not None:
-            enabled = runtime.coordinator.enabled_groups()
-        selected = [g for g in GROUPS if g in available and g in enabled]
+        # Offer every group the router has; ones it cannot deliver are marked.
+        available = runtime.coordinator.available_groups() if runtime else list(GROUPS)
+        enabled = runtime.coordinator.enabled_groups() if runtime else set(GROUPS)
+        selected = [
+            g
+            for g in available
+            if g in enabled and status.get(g, STATUS_OK) in SELECTABLE
+        ]
+        if user_input is not None:
+            selected = user_input.get(SECTION_VALUES, {}).get(CONF_GROUPS, selected)
+        tr = await async_get_translations(
+            self.hass, self.hass.config.language, "selector", {DOMAIN}
+        )
+        prefix = f"component.{DOMAIN}.selector"
+        group_options = []
+        for key in available:
+            label = tr.get(f"{prefix}.groups.options.{key}", key)
+            state = status.get(key, STATUS_OK)
+            if state not in (STATUS_OK, STATUS_ERROR):
+                label += f" ({tr.get(f'{prefix}.group_status.options.{state}', state)})"
+            group_options.append(SelectOptionDict(value=key, label=label))
         return self.async_show_form(
+            errors=errors,
             step_id="settings",
             data_schema=vol.Schema(
                 {
@@ -382,10 +408,9 @@ class RutosOptionsFlow(OptionsFlow):
                             {
                                 vol.Optional(CONF_GROUPS, default=selected): SelectSelector(
                                     SelectSelectorConfig(
-                                        options=available,
+                                        options=group_options,
                                         multiple=True,
                                         mode=SelectSelectorMode.LIST,
-                                        translation_key=CONF_GROUPS,
                                     )
                                 ),
                             }

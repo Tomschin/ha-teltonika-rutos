@@ -45,9 +45,45 @@ Copy `custom_components/teltonika_rutos` into your `config/custom_components/` a
 
 | Section | Option | Default | Meaning |
 | --- | --- | --- | --- |
-| Values | Value groups | all | Which groups are read: mobile, GPS/GNSS, WAN, data usage. Deselected groups are not polled and their entities are removed. Groups your router's hardware lacks are not offered. |
+| Values | Value groups | see below | Which groups are read. Deselected groups are not polled and their entities are removed. |
 | Router polling | Interval (seconds) | 60 | How often status values are read from the router over the local network (no mobile data). Shortest allowed interval: 10 s. |
 | Firmware updates | Firmware channel | Stable | Which firmware is offered as an update. The integration asks the router every 6 hours whether Teltonika offers new firmware (fixed; independent of this option and of the router's own FOTA settings). |
+
+## Value groups
+
+On setup the integration asks the router once for every group it knows and
+offers what the router answers. Groups the router cannot deliver stay visible
+in the options, marked *(no permission)*, *(package not installed)* or
+*(no device found)*. Groups your hardware lacks (e.g. GPS) are not shown.
+If a group you selected loses its permission, a notice appears under
+*Settings → Repairs*. After changing rights or installing packages on the
+router, reload the integration.
+
+Every value of a group becomes an entity. Groups with hand-made entities have
+proper names and units; for the others each value becomes a sensor named after
+the router's field, and only the useful ones are enabled. Enable more under
+*Device → Entities*.
+
+| Group | On by default | Read every | RutOS read right needed (tested, group "user") |
+|---|---|---|---|
+| Mobile, GPS/GNSS, WAN, Data usage, Digital I/O | yes | poll interval | default "user" group is enough |
+| Packages (update entity per installed package) | yes | 6 h | *System → Package Manager* |
+| Internet connection | yes | poll interval | default |
+| Failover | yes | poll interval | *Network* |
+| SIM cards | yes | 5 min | default |
+| SIM switch | yes | 5 min | *Network* |
+| Impulse counter | yes | poll interval | default |
+| I/O scheduler | no | 5 min | default |
+| Speed test | no | 15 min | default |
+| Mobile data limit | no | 5 min | default |
+| Tailscale, Starlink | yes | 5 min / poll | default; the package must be installed |
+| VPN (OpenVPN, IPsec) | yes | 5 min | default |
+| Wi-Fi radios | no | 5 min | *Network* |
+| Modem firmware | no | 6 h | default |
+| Services, Configuration profile | no | 1 h | default |
+
+The router's own answers decide: a group with no permission is reported, not
+guessed. The table above was measured on a RUTC50 with RutOS 7.24.
 
 ## Custom values
 

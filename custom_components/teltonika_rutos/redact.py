@@ -11,6 +11,7 @@ replaced, including nested lists/dicts (e.g. ``route``, ``ipv4-address``).
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 REDACTED = "**REDACTED**"
@@ -77,6 +78,20 @@ PARTS = (
 )
 
 
+# Values that are addresses whatever key they sit under (e.g. topology "ipv6").
+_ADDRESS_RE = re.compile(
+    r"^(\d{1,3}(\.\d{1,3}){3}(/\d{1,2})?"  # IPv4, optional prefix
+    r"|[0-9a-fA-F]{0,4}(:[0-9a-fA-F]{0,4}){3,7}(/\d{1,3})?"  # IPv6 (4+ groups)
+    r"|[0-9a-fA-F:]*::[0-9a-fA-F:]*(/\d{1,3})?"  # IPv6 with ::
+    r"|[0-9a-fA-F]{2}([:-][0-9a-fA-F]{2}){5})$"  # MAC
+)
+
+
+def looks_like_address(value: Any) -> bool:
+    """IP/MAC address in a string value?"""
+    return isinstance(value, str) and bool(_ADDRESS_RE.match(value.strip()))
+
+
 def is_sensitive(key: str) -> bool:
     """Should the value under this key be hidden?"""
     low = key.lower()
@@ -92,4 +107,6 @@ def redact(obj: Any) -> Any:
         }
     if isinstance(obj, list):
         return [redact(v) for v in obj]
+    if looks_like_address(obj):
+        return REDACTED
     return obj

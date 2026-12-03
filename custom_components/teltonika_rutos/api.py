@@ -45,7 +45,11 @@ class RutosPermissionError(RutosError):
 
 
 class RutosNotSupported(RutosError):
-    """Endpoint is not available on this device/firmware."""
+    """Endpoint is not available on this device/firmware (or package missing)."""
+
+
+class RutosNoData(RutosError):
+    """Endpoint exists but has nothing to report now (HTTP 422, e.g. no Starlink dish)."""
 
 
 class RutosApi:
@@ -185,6 +189,8 @@ class RutosApi:
             raise RutosAuthError(f"{method} {path}: HTTP {status} {_errors(body)}")
         if status == 404:
             raise RutosNotSupported(f"{method} {path}: HTTP 404")
+        if status == 422:
+            raise RutosNoData(f"{method} {path}: HTTP 422 {_errors(body)}")
         if not isinstance(body, dict):
             raise RutosError(f"{method} {path}: HTTP {status}, unexpected body")
 

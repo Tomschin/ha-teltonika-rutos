@@ -18,6 +18,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import RutosConfigEntry
 from .api import RutosConnectionError, RutosError, RutosPermissionError
+from .catalog import EP_PACKAGES, GROUP_PACKAGES
 from .const import (
     CHANNEL_LATEST,
     DEFAULT_FIRMWARE_CHANNEL,
@@ -30,7 +31,7 @@ from .const import (
     LOGGER,
 )
 from .coordinator import FirmwareCoordinator, RutosCoordinator
-from .entity import router_device_info
+from .entity import RutosEntity, router_device_info
 from .parse import parse_progress, version_tuple
 
 PARALLEL_UPDATES = 1
@@ -208,13 +209,72 @@ class RutosFirmwareUpdate(CoordinatorEntity[FirmwareCoordinator], UpdateEntity):
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="fota_timeout")
 
 
+def _installed_packages(coordinator: RutosCoordinator) -> dict[str, dict[str, Any]]:
+    """Installed packages from package_manager/all_packages/status, by name."""
+    data = coordinator.data.raw.get(EP_PACKAGES) if coordinator.data else None
+    if not isinstance(data, list) or GROUP_PACKAGES not in {
+        g.key for g in coordinator.active_groups()
+    }:
+        return {}
+    return {
+        str(p["package"]): p
+        for p in data
+        if isinstance(p, dict) and p.get("package") and p.get("installed_version")
+    }
+
+
+class RutosPackageUpdate(RutosEntity, UpdateEntity):
+    """An installed RutOS package (Package Manager); shows available updates.
+
+    Installing is done in the router's web UI for now.
+    """
+
+    def __init__(self, coordinator: RutosCoordinator, package: str) -> None:
+        super().__init__(coordinator, f"pkg_{package}")
+        self._package = package
+        info = _installed_packages(coordinator).get(package, {})
+        self._attr_name = str(info.get("tlt_name") or package)
+
+    @property
+    def _info(self) -> dict[str, Any] | None:
+        return _installed_packages(self.coordinator).get(self._package)
+
+    @property
+    def available(self) -> bool:
+        """Package still installed and readable?"""
+        return super().available and self._info is not None
+
+    @property
+    def installed_version(self) -> str | None:
+        """Version on the router."""
+        info = self._info
+        return str(info["installed_version"]) if info else None
+
+    @property
+    def latest_version(self) -> str | None:
+        """Version the package manager offers."""
+        info = self._info
+        if not info:
+            return None
+        return str(info.get("version") or info["installed_version"])
+
+    @property
+    def title(self) -> str | None:
+        """Package name as shown in the router."""
+        return self._attr_name
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: RutosConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Add the firmware update entity if FOTA is reachable."""
+    """Add the firmware update entity (if FOTA is reachable) and package updates."""
     runtime = entry.runtime_data
+    async_add_entities(
+        RutosPackageUpdate(runtime.coordinator, name)
+        for name in _installed_packages(runtime.coordinator)
+    )
     if runtime.firmware.data is None or runtime.firmware.data.installed is None:
         LOGGER.info("Firmware endpoints unavailable; no update entity created")
         return

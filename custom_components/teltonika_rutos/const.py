@@ -36,15 +36,8 @@ MANUFACTURER = "Teltonika"
 # is not polled and its entities are removed. Groups the hardware lacks are
 # not offered at all.
 CONF_GROUPS = "groups"
-GROUP_MOBILE = "mobile"
-GROUP_GNSS = "gnss"
-GROUP_WAN = "wan"
-GROUP_DATA_USAGE = "data_usage"
-GROUP_IO = "io"
-GROUPS = [GROUP_MOBILE, GROUP_GNSS, GROUP_WAN, GROUP_DATA_USAGE, GROUP_IO]
-# Groups the user saw when saving the options; groups added later start on.
+# Groups the user saw when saving the options; groups added later use their default.
 CONF_GROUPS_OFFERED = "groups_offered"
-GROUPS_BEFORE_IO = [GROUP_MOBILE, GROUP_GNSS, GROUP_WAN, GROUP_DATA_USAGE]
 
 # Custom values: config subentries that turn any read endpoint + JSON path
 # into a sensor, for values the integration does not know (yet).

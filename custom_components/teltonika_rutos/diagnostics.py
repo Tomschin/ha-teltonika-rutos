@@ -29,9 +29,14 @@ async def async_get_config_entry_diagnostics(
         "unsupported_endpoints": sorted(
             runtime.coordinator.unsupported | runtime.firmware.unsupported
         ),
+        "hardware": runtime.coordinator.hardware,
+        "group_status": runtime.coordinator.group_status,
         "firmware": {
             "installed": runtime.firmware.data.installed if runtime.firmware.data else None,
             "latest": runtime.firmware.data.latest if runtime.firmware.data else None,
         },
         "raw": redact(raw),
+        "value_groups_raw": redact(
+            runtime.coordinator.data.raw if runtime.coordinator.data else {}
+        ),
     }

@@ -164,6 +164,7 @@
       "no_values": "The router delivered no values that can be offered."
     },
     "error": {
+      "group_unavailable": "Some selected groups cannot be read from the router: missing permission of the router user, or the package is not installed. Deselect them, or grant the permission / install the package on the router and reload the integration.",
       "not_a_number": "The value \"{value}\" is not a number. Choose \"Text\"."
     }
   },
@@ -180,7 +181,33 @@
         "gnss": "GPS/GNSS (location, speed, satellites)",
         "wan": "WAN (connection, IP, interface, last boot)",
         "data_usage": "Data usage (today, month)",
-        "io": "Digital I/O (input and output pins on the power connector)"
+        "io": "Digital I/O (input and output pins on the power connector)",
+        "packages": "Packages (update notice for installed packages)",
+        "internet_connection": "Internet connection (IPv4, IPv6, DNS online)",
+        "failover": "Failover (which WAN is online)",
+        "sim_cards": "SIM cards (primary SIM, PIN lock)",
+        "sim_switch": "SIM switch (rule fail counters)",
+        "impulse_counter": "Impulse counter (digital input)",
+        "io_scheduler": "I/O scheduler",
+        "speedtest": "Speed test (last result)",
+        "data_limit": "Mobile data limit",
+        "tailscale": "Tailscale",
+        "starlink": "Starlink",
+        "vpn": "VPN (OpenVPN, IPsec)",
+        "wireless": "Wi-Fi radios",
+        "modem_firmware": "Modem firmware",
+        "services": "Services (status of all router services)",
+        "profiles": "Configuration profile"
+      }
+    },
+    "group_status": {
+      "options": {
+        "no_permission": "no permission",
+        "not_installed": "package not installed",
+        "no_data": "no device found",
+        "no_hardware": "not available",
+        "ok": "available",
+        "error": "error"
       }
     },
     "firmware_channel": {
@@ -254,5 +281,11 @@
     "action_failed": { "message": "Router action failed: {error}" },
     "firmware_permission_denied": { "message": "The router user is not allowed to update the firmware. In RutOS, give its group write access to System > Firmware (System > Administration > User Settings), then try again." },
     "action_permission_denied": { "message": "The router user is not allowed to do this. In RutOS, give its group write access to the matching page (System > Administration > User Settings), then try again." }
+  },
+  "issues": {
+    "group_unavailable": {
+      "title": "Value groups of {router} cannot be read",
+      "description": "Home Assistant cannot read some value groups you selected.\n\nNo permission: {no_permission}\nPackage not installed: {not_installed}\n\nGrant read access for these groups to the router user (router web UI: System → Administration → User Settings) or install the package (System → Package Manager). Then reload the integration. Or deselect the groups in the integration options."
+    }
   }
 }

@@ -17,18 +17,28 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import RutosApi, RutosAuthError, RutosError
-from .const import (
-    CONF_SCHEME,
-    DEFAULT_SCAN_INTERVAL,
+from .catalog import (
     GROUP_DATA_USAGE,
     GROUP_GNSS,
     GROUP_IO,
     GROUP_MOBILE,
+    GROUP_PACKAGES,
     GROUP_WAN,
-    GROUPS,
+    STATUS_NO_PERMISSION,
+    STATUS_NOT_INSTALLED,
+)
+from .catalog import (
+    GROUP_KEYS as GROUPS,
+)
+from .const import (
+    CONF_GROUPS,
+    CONF_SCHEME,
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
 )
 from .coordinator import FirmwareCoordinator, RutosCoordinator
 from .entity import router_device_info
@@ -92,6 +102,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: RutosConfigEntry) -> boo
     entry.runtime_data.router_device_id = router.id
 
     _remove_switched_off_entities(hass, entry, coordinator.enabled_groups())
+    _update_permission_issue(hass, entry, coordinator)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload_on_options))
@@ -100,6 +111,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: RutosConfigEntry) -> boo
 
 def _entity_group(key: str) -> str | None:
     """Value group of an entity, from the key part of its unique id."""
+    if key.startswith("g_"):
+        # Generic sensor: g_<group>_<endpoint>:<path>
+        rest = key[2:]
+        # Longest key first: "io_scheduler" must not match "io".
+        groups = sorted(GROUPS, key=len, reverse=True)
+        return next((g for g in groups if rest.startswith(f"{g}_")), None)
+    if key.startswith("pkg_"):
+        return GROUP_PACKAGES
     if key.startswith("modem_"):
         return GROUP_MOBILE
     if key == "gps" or key.startswith("gps_"):
@@ -135,6 +154,35 @@ def _remove_switched_off_entities(
         for device in dr.async_entries_for_config_entry(dev_reg, entry.entry_id):
             if any(i[1].startswith(modem_prefix) for i in device.identifiers):
                 dev_reg.async_remove_device(device.id)
+
+
+@callback
+def _update_permission_issue(
+    hass: HomeAssistant, entry: RutosConfigEntry, coordinator: RutosCoordinator
+) -> None:
+    """Repairs entry when a group the user selected cannot be read."""
+    issue_id = f"group_unavailable_{entry.entry_id}"
+    selected = entry.options.get(CONF_GROUPS) or []
+    blocked = {
+        status: sorted(g for g in selected if coordinator.group_status.get(g) == status)
+        for status in (STATUS_NO_PERMISSION, STATUS_NOT_INSTALLED)
+    }
+    if not any(blocked.values()):
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+        return
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="group_unavailable",
+        translation_placeholders={
+            "router": entry.title,
+            "no_permission": ", ".join(blocked[STATUS_NO_PERMISSION]) or "-",
+            "not_installed": ", ".join(blocked[STATUS_NOT_INSTALLED]) or "-",
+        },
+    )
 
 
 async def _async_reload_on_options(hass: HomeAssistant, entry: RutosConfigEntry) -> None:

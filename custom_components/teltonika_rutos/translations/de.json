@@ -164,6 +164,7 @@
       "no_values": "Der Router hat keine Werte geliefert, die angeboten werden können."
     },
     "error": {
+      "group_unavailable": "Einige gewählte Gruppen kann der Router nicht liefern: Dem Router-Benutzer fehlt das Recht, oder das Paket ist nicht installiert. Wähle sie ab, oder gib das Recht frei bzw. installiere das Paket am Router und lade die Integration neu.",
       "not_a_number": "Der Wert „{value}“ ist keine Zahl. Wähle „Text“."
     }
   },
@@ -176,11 +177,37 @@
     },
     "groups": {
       "options": {
-        "mobile": "Mobilfunk (Signal, Betreiber, Band, SIM, Modem-Tasten)",
-        "gnss": "GPS/GNSS (Standort, Geschwindigkeit, Satelliten)",
+        "mobile": "Mobilfunk (Signal, Betreiber, Band, SIM, Modem-Knöpfe)",
+        "gnss": "GPS/GNSS (Position, Geschwindigkeit, Satelliten)",
         "wan": "WAN (Verbindung, IP, Schnittstelle, letzter Start)",
         "data_usage": "Datenverbrauch (heute, Monat)",
-        "io": "Digitale Ein-/Ausgänge (Pins am Stromstecker)"
+        "io": "Digitale Ein-/Ausgänge (Pins am Stromstecker)",
+        "packages": "Pakete (Update-Hinweis für installierte Pakete)",
+        "internet_connection": "Internetverbindung (IPv4, IPv6, DNS online)",
+        "failover": "Failover (welches WAN online ist)",
+        "sim_cards": "SIM-Karten (primäre SIM, PIN-Sperre)",
+        "sim_switch": "SIM-Wechsel (Fehlzähler der Regeln)",
+        "impulse_counter": "Impulszähler (digitaler Eingang)",
+        "io_scheduler": "I/O-Zeitsteuerung",
+        "speedtest": "Speedtest (letztes Ergebnis)",
+        "data_limit": "Mobilfunk-Datenlimit",
+        "tailscale": "Tailscale",
+        "starlink": "Starlink",
+        "vpn": "VPN (OpenVPN, IPsec)",
+        "wireless": "WLAN-Funkmodule",
+        "modem_firmware": "Modem-Firmware",
+        "services": "Dienste (Status aller Router-Dienste)",
+        "profiles": "Konfigurationsprofil"
+      }
+    },
+    "group_status": {
+      "options": {
+        "no_permission": "keine Berechtigung",
+        "not_installed": "Paket nicht installiert",
+        "no_data": "kein Gerät gefunden",
+        "no_hardware": "nicht vorhanden",
+        "ok": "verfügbar",
+        "error": "Fehler"
       }
     },
     "firmware_channel": {
@@ -254,5 +281,11 @@
     "action_failed": { "message": "Router-Aktion fehlgeschlagen: {error}" },
     "firmware_permission_denied": { "message": "Der Router-Benutzer darf die Firmware nicht aktualisieren. Gib seiner Gruppe in RutOS Schreibrechte auf System > Firmware (System > Administration > User Settings) und versuche es erneut." },
     "action_permission_denied": { "message": "Der Router-Benutzer darf das nicht. Gib seiner Gruppe in RutOS Schreibrechte auf die passende Seite (System > Administration > User Settings) und versuche es erneut." }
+  },
+  "issues": {
+    "group_unavailable": {
+      "title": "Wertegruppen von {router} nicht lesbar",
+      "description": "Home Assistant kann einige gewählte Wertegruppen nicht lesen.\n\nKeine Berechtigung: {no_permission}\nPaket nicht installiert: {not_installed}\n\nGib dem Router-Benutzer das Leserecht für diese Gruppen (Router-Weboberfläche: System → Administration → User Settings) oder installiere das Paket (System → Package Manager). Lade danach die Integration neu. Oder wähle die Gruppen in den Optionen der Integration ab."
+    }
   }
 }

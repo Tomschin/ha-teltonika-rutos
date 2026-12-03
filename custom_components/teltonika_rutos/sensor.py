@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -29,6 +30,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import RutosConfigEntry
+from .catalog import Group
 from .const import (
     CONF_ENDPOINT,
     CONF_PATH,
@@ -349,6 +351,60 @@ class RutosCustomSensor(RutosEntity, SensorEntity):
         return {"endpoint": self._endpoint, "path": self._path}
 
 
+def generic_name(endpoint: str, path: str) -> str:
+    """Readable name: ``speedtest/status`` + ``avgDownloadSpeed`` ->
+    "Speedtest avg download speed"."""
+    words: list[str] = []
+    parts = [endpoint.split("/")[0], *path.split(".")]
+    for part in parts:
+        part = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", part).replace("_", " ").replace("-", " ")
+        for word in part.split():
+            word = word if word.isupper() and len(word) > 1 else word.lower()
+            if not words or words[-1].lower() != word.lower():
+                words.append(word)
+    text = " ".join(words)
+    return text[:1].upper() + text[1:]
+
+
+class RutosGenericSensor(RutosEntity, SensorEntity):
+    """One value of a generic value group (see catalog.py)."""
+
+    def __init__(
+        self, coordinator: RutosCoordinator, group: Group, endpoint: str, path: str
+    ) -> None:
+        super().__init__(coordinator, f"g_{group.key}_{endpoint}:{path}")
+        self._endpoint = endpoint
+        self._path = path
+        self._attr_name = generic_name(endpoint, path)
+        self._attr_entity_registry_enabled_default = group.is_enabled_field(endpoint, path)
+        self._meta = group.field_meta(path)
+        if self._meta:
+            self._attr_native_unit_of_measurement = self._meta.unit
+            if self._meta.device_class:
+                self._attr_device_class = SensorDeviceClass(self._meta.device_class)
+            if self._meta.state_class:
+                self._attr_state_class = SensorStateClass(self._meta.state_class)
+            self._attr_suggested_display_precision = 1
+
+    @property
+    def native_value(self) -> Any:
+        """Current value; None while the router omits it."""
+        value = self.coordinator.data.flat.get(self._endpoint, {}).get(self._path)
+        if value is None:
+            return None
+        if self._meta:
+            number = to_float(value)
+            return None if number is None else number * self._meta.scale
+        if isinstance(value, bool):
+            return str(value).lower()
+        return str(value)[:255]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Where the value comes from (handy for custom values / issues)."""
+        return {"endpoint": self._endpoint, "path": self._path}
+
+
 # --------------------------------------------------------------------------- #
 # Setup                                                                       #
 # --------------------------------------------------------------------------- #
@@ -375,6 +431,14 @@ async def async_setup_entry(
             for desc in MODEM_SENSORS
             if modem.get(desc.key) is not None
         )
+    for group in coordinator.active_groups():
+        if group.curated:
+            continue
+        for endpoint in group.endpoints:
+            entities.extend(
+                RutosGenericSensor(coordinator, group, endpoint, path)
+                for path in data.flat.get(endpoint, {})
+            )
     async_add_entities(entities)
 
     for subentry_id, subentry in entry.subentries.items():

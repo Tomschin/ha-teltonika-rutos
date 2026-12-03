@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from .redact import is_sensitive
+from .redact import is_sensitive, looks_like_address
 
 _MISSING_STRINGS = {"", "n/a", "na", "-", "none", "null", "unknown"}
 _VERSION_RE = re.compile(r"(\d+(?:\.\d+){1,4})")
@@ -188,7 +188,10 @@ def parse_hardware(system: Any) -> dict[str, bool | None]:
     has_io: bool | None = None
     if isinstance(hwinfo, dict) and ("ios" in hwinfo or "io" in hwinfo):
         has_io = bool(to_bool(hwinfo.get("ios")) or to_bool(hwinfo.get("io")))
-    return {"mobile": has_modem, "gnss": has_gps, "io": has_io}
+    has_wifi: bool | None = None
+    if isinstance(hwinfo, dict) and "wifi" in hwinfo:
+        has_wifi = to_bool(hwinfo.get("wifi"))
+    return {"mobile": has_modem, "gnss": has_gps, "io": has_io, "wifi": has_wifi}
 
 
 @dataclass(slots=True)
@@ -681,7 +684,7 @@ def list_values(data: Any, max_items: int = 300) -> list[tuple[str, Any]]:
         elif isinstance(node, list):
             for idx, val in enumerate(node):
                 walk(val, f"{path}.{idx}" if path else str(idx))
-        elif not _is_missing(node):
+        elif not _is_missing(node) and not looks_like_address(node):
             found.append((path, node))
 
     walk(data, "")

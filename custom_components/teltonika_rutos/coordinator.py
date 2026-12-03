@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
@@ -15,8 +17,29 @@ from .api import (
     RutosAuthError,
     RutosConnectionError,
     RutosError,
+    RutosNoData,
     RutosNotSupported,
     RutosPermissionError,
+)
+from .catalog import (
+    CATALOG,
+    DEFAULT_GROUPS,
+    GROUP_DATA_USAGE,
+    GROUP_GNSS,
+    GROUP_IO,
+    GROUP_MOBILE,
+    GROUP_WAN,
+    GROUPS_BY_KEY,
+    LEGACY_GROUPS,
+    SELECTABLE,
+    STATUS_ERROR,
+    STATUS_NO_DATA,
+    STATUS_NO_HARDWARE,
+    STATUS_NO_PERMISSION,
+    STATUS_NOT_INSTALLED,
+    STATUS_OK,
+    Group,
+    flatten,
 )
 from .const import (
     CONF_ENDPOINT,
@@ -24,22 +47,10 @@ from .const import (
     CONF_GROUPS,
     CONF_GROUPS_OFFERED,
     DEFAULT_FIRMWARE_CHANNEL,
-    EP_DATA_USAGE_MONTH,
     EP_FW_DEVICE,
     EP_FW_UPDATES,
-    EP_GPS_POSITION,
-    EP_INTERFACES,
-    EP_IO,
-    EP_MODEMS,
     EP_SYSTEM_DEVICE,
     FIRMWARE_CHECK_INTERVAL,
-    GROUP_DATA_USAGE,
-    GROUP_GNSS,
-    GROUP_IO,
-    GROUP_MOBILE,
-    GROUP_WAN,
-    GROUPS,
-    GROUPS_BEFORE_IO,
     LOGGER,
     MAX_STALE_POLLS,
     SUBENTRY_CUSTOM_VALUE,
@@ -83,8 +94,10 @@ class RutosState:
     io: dict[str, IoPin] = field(default_factory=dict)
     # When these values were read from the router (UTC).
     fetched: datetime | None = None
-    # Raw responses of endpoints used by custom values, keyed by endpoint.
+    # Latest raw response per endpoint (value groups and custom values).
     raw: dict[str, Any] = field(default_factory=dict)
+    # Generic groups: flattened values per endpoint (see catalog.flatten).
+    flat: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
 @dataclass(slots=True)
@@ -136,17 +149,14 @@ class _BaseCoordinator[T](DataUpdateCoordinator[T]):
         return None
 
 
-_GROUP_ENDPOINT = {
-    GROUP_MOBILE: EP_MODEMS,
-    GROUP_GNSS: EP_GPS_POSITION,
-    GROUP_WAN: EP_INTERFACES,
-    GROUP_DATA_USAGE: EP_DATA_USAGE_MONTH,
-    GROUP_IO: EP_IO,
-}
-
-
 class RutosCoordinator(_BaseCoordinator[RutosState]):
-    """Fast poll: system, modems, GPS, WAN."""
+    """Polls the router: system info always, value groups as selected.
+
+    On the first poll every catalog group is probed once; the router's answer
+    sets the group status (data / no permission / package missing / no data).
+    Each group is read at most every ``Group.interval`` seconds; responses are
+    kept between reads.
+    """
 
     def __init__(
         self, hass: HomeAssistant, entry: RutosConfigEntry, api: RutosApi, interval: int
@@ -155,27 +165,38 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
         self._failed_polls = 0
         # Hardware the router reports (None = unknown), filled on first poll.
         self.hardware: dict[str, bool | None] = {}
+        # Group key -> STATUS_*, filled on first poll.
+        self.group_status: dict[str, str] = {}
+        # Latest response per endpoint, and when each group was last read.
+        self._responses: dict[str, Any] = {}
+        self._last_read: dict[str, float] = {}
 
     def available_groups(self) -> list[str]:
-        """Value groups this router can deliver (for the options form)."""
-        groups = []
-        for group in GROUPS:
-            if self.hardware.get(group) is False:
-                continue
-            if _GROUP_ENDPOINT[group] in self.unsupported:
-                continue
-            groups.append(group)
-        return groups
+        """Groups this router has (any status except missing hardware)."""
+        return [
+            g.key
+            for g in CATALOG
+            if self.group_status.get(g.key, STATUS_OK) != STATUS_NO_HARDWARE
+        ]
 
     def enabled_groups(self) -> set[str]:
-        """Groups selected in the options; all by default."""
+        """Groups selected in the options (catalog defaults if never saved)."""
         options = self.config_entry.options
         selected = options.get(CONF_GROUPS)
         if selected is None:
-            return set(GROUPS)
-        offered = options.get(CONF_GROUPS_OFFERED, GROUPS_BEFORE_IO)
-        # Groups added in a later version are on until the user decides.
-        return set(selected) | (set(GROUPS) - set(offered))
+            return set(DEFAULT_GROUPS)
+        offered = options.get(CONF_GROUPS_OFFERED, LEGACY_GROUPS)
+        # Groups added in a later version start with their catalog default.
+        return set(selected) | (set(DEFAULT_GROUPS) - set(offered))
+
+    def active_groups(self) -> list[Group]:
+        """Selected groups the router can deliver."""
+        enabled = self.enabled_groups()
+        return [
+            g
+            for g in CATALOG
+            if g.key in enabled and self.group_status.get(g.key) in SELECTABLE
+        ]
 
     def custom_endpoints(self) -> set[str]:
         """Endpoints read for custom values (config subentries)."""
@@ -184,12 +205,6 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
             for sub in self.config_entry.subentries.values()
             if sub.subentry_type == SUBENTRY_CUSTOM_VALUE
         }
-
-    async def _group(self, group: str) -> Any:
-        """GET the endpoint of a group, unless switched off or absent."""
-        if group not in self.enabled_groups() or self.hardware.get(group) is False:
-            return None
-        return await self._optional(_GROUP_ENDPOINT[group])
 
     async def _async_update_data(self) -> RutosState:
         try:
@@ -210,35 +225,94 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
         self._failed_polls = 0
         return state
 
+    async def _read(self, endpoint: str) -> tuple[str, Any]:
+        """GET one endpoint; returns (status, data)."""
+        try:
+            return STATUS_OK, await self.api.get(endpoint)
+        except RutosPermissionError:
+            return STATUS_NO_PERMISSION, None
+        except RutosNotSupported:
+            return STATUS_NOT_INSTALLED, None
+        except RutosNoData:
+            return STATUS_NO_DATA, None
+        except (RutosConnectionError, RutosAuthError):
+            raise
+        except RutosError as err:
+            LOGGER.debug("Endpoint %s failed: %s", endpoint, err)
+            return STATUS_ERROR, None
+
+    async def _discover(self) -> None:
+        """Probe every catalog group once (a few requests in parallel)."""
+        sem = asyncio.Semaphore(4)
+        now = time.monotonic()
+        found: dict[str, str] = {}
+
+        async def probe(group: Group) -> None:
+            if group.hardware and self.hardware.get(group.hardware) is False:
+                found[group.key] = STATUS_NO_HARDWARE
+                return
+            async with sem:
+                status, data = await self._read(group.endpoints[0])
+            found[group.key] = status
+            if status == STATUS_OK:
+                self._responses[group.endpoints[0]] = data
+                if len(group.endpoints) == 1:
+                    self._last_read[group.key] = now
+
+        # A connection error aborts the whole probe; it is repeated next poll.
+        await asyncio.gather(*(probe(g) for g in CATALOG))
+        self.group_status = found
+        LOGGER.debug("Value groups: %s", found)
+
     async def _fetch(self) -> RutosState:
         try:
             system = await self.api.get(EP_SYSTEM_DEVICE)
             if not self.hardware:
                 self.hardware = parse_hardware(system)
                 LOGGER.debug("Detected hardware: %s", self.hardware)
-            modems = await self._group(GROUP_MOBILE)
-            gps = await self._group(GROUP_GNSS)
-            interfaces = await self._group(GROUP_WAN)
-            usage = await self._group(GROUP_DATA_USAGE)
-            io = await self._group(GROUP_IO)
-            fetched = {
-                EP_SYSTEM_DEVICE: system,
-                EP_MODEMS: modems,
-                EP_GPS_POSITION: gps,
-                EP_INTERFACES: interfaces,
-                EP_DATA_USAGE_MONTH: usage,
-                EP_IO: io,
+            if not self.group_status:
+                await self._discover()
+
+            now = time.monotonic()
+            scan = self.update_interval.total_seconds() if self.update_interval else 0
+            for group in self.active_groups():
+                last = self._last_read.get(group.key)
+                # Small tolerance so a 60 s group is not skipped on a 59.9 s tick.
+                if last is not None and now - last < max(group.interval, scan) - 5:
+                    continue
+                for endpoint in group.endpoints:
+                    status, data = await self._read(endpoint)
+                    if status == STATUS_OK:
+                        self._responses[endpoint] = data
+                    elif status == STATUS_NO_DATA:
+                        self._responses.pop(endpoint, None)
+                self._last_read[group.key] = now
+
+            # Only responses of selected groups; others may be stale.
+            raw: dict[str, Any] = {
+                endpoint: self._responses[endpoint]
+                for group in self.active_groups()
+                for endpoint in group.endpoints
+                if endpoint in self._responses
             }
-            raw: dict[str, Any] = {}
             for endpoint in self.custom_endpoints():
-                if fetched.get(endpoint) is None:
-                    fetched[endpoint] = await self._optional(endpoint)
-                raw[endpoint] = fetched[endpoint]
+                if endpoint not in raw:
+                    raw[endpoint] = await self._optional(endpoint)
         except RutosAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except RutosError as err:
             raise UpdateFailed(str(err)) from err
 
+        active = {g.key for g in self.active_groups()}
+
+        def group_data(key: str) -> Any:
+            if key not in active:
+                return None
+            return raw.get(GROUPS_BY_KEY[key].endpoints[0])
+
+        modems = group_data(GROUP_MOBILE)
+        interfaces = group_data(GROUP_WAN)
+        usage = group_data(GROUP_DATA_USAGE)
         device = parse_device(system)
         if device.uptime is None:
             device.uptime = parse_uptime(interfaces)
@@ -246,13 +320,20 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
         return RutosState(
             device=device,
             modems=parse_modems(modems) if modems is not None else {},
-            gps=parse_gps(gps),
+            gps=parse_gps(group_data(GROUP_GNSS)),
             wan=parse_wan(interfaces),
             usage_today=today_month[0] if today_month else None,
             usage_month=today_month[1] if today_month else None,
-            io=parse_io(io),
+            io=parse_io(group_data(GROUP_IO)),
             fetched=dt_util.utcnow(),
             raw=raw,
+            flat={
+                endpoint: flatten(raw[endpoint])
+                for g in self.active_groups()
+                if not g.curated
+                for endpoint in g.endpoints
+                if endpoint in raw
+            },
         )
 
 
