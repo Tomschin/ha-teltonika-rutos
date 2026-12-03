@@ -59,6 +59,14 @@ def _boot_time(state: RutosState) -> datetime | None:
 
 ROUTER_SENSORS: tuple[RutosSensorDescription, ...] = (
     RutosSensorDescription(
+        key="last_poll",
+        translation_key="last_poll",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        value_fn=lambda s: s.fetched,
+    ),
+    RutosSensorDescription(
         key="last_boot",
         translation_key="last_boot",
         device_class=SensorDeviceClass.TIMESTAMP,
@@ -145,6 +153,7 @@ ROUTER_SENSORS: tuple[RutosSensorDescription, ...] = (
         key="gps_satellites",
         translation_key="gps_satellites",
         state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda s: s.gps.satellites if s.gps else None,
     ),

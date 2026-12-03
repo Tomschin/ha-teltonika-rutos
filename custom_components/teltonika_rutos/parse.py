@@ -68,6 +68,11 @@ def to_float(value: Any) -> float | None:
     return None
 
 
+def _to_int(value: Any) -> int | None:
+    number = to_float(value)
+    return None if number is None else round(number)
+
+
 def to_bool(value: Any) -> bool | None:
     """Coerce RutOS booleans (``true``, ``"1"``, ``"yes"``)."""
     if value is None:
@@ -286,7 +291,7 @@ class GpsFix:
     altitude: float | None = None
     speed: float | None = None
     course: float | None = None
-    satellites: float | None = None
+    satellites: int | None = None
     accuracy: float | None = None
     fix: bool | None = None
     timestamp: Any = None
@@ -319,7 +324,7 @@ def parse_gps(data: Any) -> GpsFix | None:
         altitude=to_float(find_key(data, "altitude", "alt")),
         speed=to_float(find_key(data, "speed")),
         course=to_float(find_key(data, "angle", "course", "heading")),
-        satellites=to_float(find_key(data, "satellites", "sats", "satellite_count")),
+        satellites=_to_int(find_key(data, "satellites", "sats", "satellite_count")),
         accuracy=to_float(find_key(data, "accuracy", "hdop")),
         fix=fix,
         timestamp=find_key(data, "timestamp", "fix_time", "time"),

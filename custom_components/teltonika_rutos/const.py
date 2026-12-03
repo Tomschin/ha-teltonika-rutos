@@ -13,6 +13,9 @@ CONF_SCHEME = "scheme"
 DEFAULT_USERNAME = "admin"
 DEFAULT_SCAN_INTERVAL = 60  # seconds, local router polling
 MIN_SCAN_INTERVAL = 10
+# Failed polls in a row that keep the last values before entities go
+# unavailable (rides out a busy router or a lost request).
+MAX_STALE_POLLS = 3
 FIRMWARE_CHECK_INTERVAL = timedelta(hours=6)
 
 # Firmware channel offered by the update entity. Teltonika recommends

@@ -115,6 +115,7 @@
       "location": { "name": "Location" }
     },
     "sensor": {
+      "last_poll": { "name": "Last poll" },
       "last_boot": { "name": "Last boot" },
       "wan_ip": { "name": "WAN IP" },
       "wan_ipv6": { "name": "WAN IPv6" },

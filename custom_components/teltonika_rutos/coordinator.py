@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .api import (
     RutosApi,
@@ -35,6 +36,7 @@ from .const import (
     GROUP_WAN,
     GROUPS,
     LOGGER,
+    MAX_STALE_POLLS,
 )
 from .parse import (
     DataUsage,
@@ -70,6 +72,8 @@ class RutosState:
     wan: WanState | None = None
     usage_today: DataUsage | None = None
     usage_month: DataUsage | None = None
+    # When these values were read from the router (UTC).
+    fetched: datetime | None = None
 
 
 @dataclass(slots=True)
@@ -136,6 +140,7 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
         self, hass: HomeAssistant, entry: RutosConfigEntry, api: RutosApi, interval: int
     ) -> None:
         super().__init__(hass, entry, api, "teltonika_rutos", timedelta(seconds=interval))
+        self._failed_polls = 0
         # Hardware the router reports (None = unknown), filled on first poll.
         self.hardware: dict[str, bool | None] = {}
 
@@ -163,6 +168,25 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
 
     async def _async_update_data(self) -> RutosState:
         try:
+            state = await self._fetch()
+        except UpdateFailed as err:
+            self._failed_polls += 1
+            if self.data is not None and self._failed_polls < MAX_STALE_POLLS:
+                LOGGER.warning(
+                    "Router poll failed (%s/%s), keeping last values: %s",
+                    self._failed_polls,
+                    MAX_STALE_POLLS,
+                    err,
+                )
+                return self.data
+            raise
+        if self._failed_polls:
+            LOGGER.info("Router poll recovered after %s failure(s)", self._failed_polls)
+        self._failed_polls = 0
+        return state
+
+    async def _fetch(self) -> RutosState:
+        try:
             system = await self.api.get(EP_SYSTEM_DEVICE)
             if not self.hardware:
                 self.hardware = parse_hardware(system)
@@ -187,6 +211,7 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
             wan=parse_wan(interfaces),
             usage_today=today_month[0] if today_month else None,
             usage_month=today_month[1] if today_month else None,
+            fetched=dt_util.utcnow(),
         )
 
 
