@@ -57,6 +57,7 @@ from .const import (
     DOMAIN,
     EP_GPS_POSITION,
     EP_INTERFACES,
+    EP_IO,
     EP_MODEMS,
     EP_SYSTEM_DEVICE,
     FIRMWARE_CHANNELS,
@@ -231,6 +232,7 @@ PICKER_ENDPOINTS = (
     EP_MODEMS,
     EP_GPS_POSITION,
     EP_INTERFACES,
+    EP_IO,
     EP_SYSTEM_DEVICE,
 )
 CONF_VALUE = "value"

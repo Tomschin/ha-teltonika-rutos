@@ -37,6 +37,7 @@ ENDPOINTS = [
     "firmware/device/progress/status",
     "data_usage/day/status",
     "data_usage/month/status",
+    "io/status",
 ]
 
 def _load_redact():
