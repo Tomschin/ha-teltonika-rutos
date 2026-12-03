@@ -15,7 +15,7 @@ without GPS simply gets no tracker.
 
 | Platform | Entities |
 |---|---|
-| `update` | **Firmware**: checks Teltonika's FOTA server every 6 h and installs updates (keeps settings) with progress. Offers the *stable* channel by default; *latest* can be chosen in the integration options |
+| `update` | **Firmware**: asks the router every 6 h whether Teltonika's FOTA server offers new firmware and installs updates (keeps settings) with progress. Offers the *stable* channel by default; *latest* can be chosen in the integration options |
 | `device_tracker` | **Location** from the built-in GNSS receiver |
 | `sensor` | Router: last boot, WAN IP, WAN interface, WAN type, mobile data today / this month; GPS: speed, altitude, course, satellites |
 | `sensor` (per modem) | Operator, network type, band, RSSI, RSRP, RSRQ, SINR, signal quality, modem temperature, modem/SIM state, network registration, active SIM, cell ID, ICCID, IMEI |
@@ -45,8 +45,8 @@ Copy `custom_components/teltonika_rutos` into your `config/custom_components/` a
 
 | Section | Option | Default | Meaning |
 | --- | --- | --- | --- |
-| Router polling | Interval (seconds) | 60 | How often status values are read from the router over the local network (no mobile data). Minimum 10. |
-| Firmware updates | Firmware channel | Stable | Which firmware is offered as an update. The router checks Teltonika's update server every 6 hours regardless of this option. |
+| Router polling | Interval (seconds) | 60 | How often status values are read from the router over the local network (no mobile data). Shortest allowed interval: 10 s. |
+| Firmware updates | Firmware channel | Stable | Which firmware is offered as an update. Home Assistant asks the router every 6 hours whether Teltonika offers new firmware, regardless of this option. |
 
 ## Router setup (recommended)
 

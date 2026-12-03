@@ -56,12 +56,12 @@
               "scan_interval": "Interval (seconds)"
             },
             "data_description": {
-              "scan_interval": "Default 60. Shorter intervals give fresher values but more database entries and router load. Minimum 10."
+              "scan_interval": "Default 60. Shorter intervals give fresher values but more database entries and router load. Shortest allowed interval: 10 seconds."
             }
           },
           "firmware_updates": {
             "name": "Firmware updates",
-            "description": "The router checks Teltonika's update server every 6 hours. Choose which firmware is offered as an update.",
+            "description": "Every 6 hours Home Assistant asks the router whether Teltonika offers new firmware. Choose which firmware is offered as an update.",
             "data": {
               "firmware_channel": "Firmware channel"
             },

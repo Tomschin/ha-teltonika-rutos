@@ -149,7 +149,11 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
 
 
 class FirmwareCoordinator(_BaseCoordinator[FirmwareState]):
-    """Slow poll: asks the router to check Teltonika's FOTA server."""
+    """Slow poll (every 6 h): asks the router what Teltonika's FOTA server offers.
+
+    Whether the router queries the server live or answers from its own cached
+    FOTA check (System > Firmware > FOTA Settings) is not known yet.
+    """
 
     def __init__(self, hass: HomeAssistant, entry: RutosConfigEntry, api: RutosApi) -> None:
         super().__init__(hass, entry, api, "teltonika_rutos_firmware", FIRMWARE_CHECK_INTERVAL)
