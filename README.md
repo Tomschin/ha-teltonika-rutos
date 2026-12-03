@@ -39,6 +39,15 @@ Requires Home Assistant 2026.8 or newer.
 ### Manual
 Copy `custom_components/teltonika_rutos` into your `config/custom_components/` and restart.
 
+## Options
+
+*Settings → Devices & services → Teltonika RutOS → Configure*
+
+| Section | Option | Default | Meaning |
+| --- | --- | --- | --- |
+| Router polling | Interval (seconds) | 60 | How often status values are read from the router over the local network (no mobile data). Minimum 10. |
+| Firmware updates | Firmware channel | Stable | Which firmware is offered as an update. The router checks Teltonika's update server every 6 hours regardless of this option. |
+
 ## Router setup (recommended)
 
 Create a dedicated user in RutOS: *System → Administration → User settings*.

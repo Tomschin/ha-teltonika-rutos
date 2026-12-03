@@ -48,12 +48,27 @@
   "options": {
     "step": {
       "init": {
-        "data": {
-          "scan_interval": "Abfrageintervall (Sekunden)",
-          "firmware_channel": "Firmware-Kanal"
-        },
-        "data_description": {
-          "firmware_channel": "Welche Teltonika-Firmware die Update-Entität anbietet. Stable ist breit erprobt und empfohlen. Latest hat nur Teltonikas interne Tests durchlaufen – zum Testen, nicht für Router, auf die du dich verlässt."
+        "sections": {
+          "router_polling": {
+            "name": "Router-Abfrage",
+            "description": "Wie oft Home Assistant Statuswerte (Signal, WAN, GPS, Datenverbrauch) über dein lokales Netz vom Router abfragt. Dabei wird kein mobiles Datenvolumen verbraucht.",
+            "data": {
+              "scan_interval": "Intervall (Sekunden)"
+            },
+            "data_description": {
+              "scan_interval": "Standard 60. Kürzere Intervalle liefern frischere Werte, aber mehr Datenbank-Einträge und Last auf dem Router. Minimum 10."
+            }
+          },
+          "firmware_updates": {
+            "name": "Firmware-Updates",
+            "description": "Der Router prüft alle 6 Stunden den Update-Server von Teltonika. Hier wählst du, welche Firmware als Update angeboten wird.",
+            "data": {
+              "firmware_channel": "Firmware-Kanal"
+            },
+            "data_description": {
+              "firmware_channel": "Stable ist breit erprobt und empfohlen. Latest hat nur Teltonikas interne Tests durchlaufen – zum Testen, nicht für Router, auf die du dich verlässt."
+            }
+          }
         }
       }
     }

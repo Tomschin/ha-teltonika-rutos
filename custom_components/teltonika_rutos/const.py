@@ -11,7 +11,7 @@ LOGGER = logging.getLogger(__package__)
 CONF_SCHEME = "scheme"
 
 DEFAULT_USERNAME = "admin"
-DEFAULT_SCAN_INTERVAL = 30  # seconds
+DEFAULT_SCAN_INTERVAL = 60  # seconds, local router polling
 MIN_SCAN_INTERVAL = 10
 FIRMWARE_CHECK_INTERVAL = timedelta(hours=6)
 

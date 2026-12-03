@@ -20,6 +20,7 @@ from homeassistant.const import (
     CONF_VERIFY_SSL,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.selector import (
@@ -179,36 +180,62 @@ class RutosConfigFlow(ConfigFlow, domain=DOMAIN):
         return RutosOptionsFlow()
 
 
+SECTION_POLLING = "router_polling"
+SECTION_FIRMWARE = "firmware_updates"
+
+
 class RutosOptionsFlow(OptionsFlow):
-    """Polling interval and firmware channel."""
+    """Router polling interval and firmware channel, shown in two sections."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Manage options."""
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
+            # Sections only group the form; options stay flat.
+            options: dict[str, Any] = {}
+            for value in user_input.values():
+                if isinstance(value, dict):
+                    options.update(value)
+            return self.async_create_entry(data=options)
+
+        current = self.config_entry.options
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
                 {
-                    vol.Required(
-                        CONF_SCAN_INTERVAL,
-                        default=self.config_entry.options.get(
-                            CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
+                    vol.Required(SECTION_POLLING): section(
+                        vol.Schema(
+                            {
+                                vol.Required(
+                                    CONF_SCAN_INTERVAL,
+                                    default=current.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
+                                ): vol.All(
+                                    vol.Coerce(int),
+                                    vol.Range(min=MIN_SCAN_INTERVAL, max=3600),
+                                ),
+                            }
                         ),
-                    ): vol.All(vol.Coerce(int), vol.Range(min=MIN_SCAN_INTERVAL, max=3600)),
-                    vol.Required(
-                        CONF_FIRMWARE_CHANNEL,
-                        default=self.config_entry.options.get(
-                            CONF_FIRMWARE_CHANNEL, DEFAULT_FIRMWARE_CHANNEL
+                        {"collapsed": False},
+                    ),
+                    vol.Required(SECTION_FIRMWARE): section(
+                        vol.Schema(
+                            {
+                                vol.Required(
+                                    CONF_FIRMWARE_CHANNEL,
+                                    default=current.get(
+                                        CONF_FIRMWARE_CHANNEL, DEFAULT_FIRMWARE_CHANNEL
+                                    ),
+                                ): SelectSelector(
+                                    SelectSelectorConfig(
+                                        options=FIRMWARE_CHANNELS,
+                                        mode=SelectSelectorMode.LIST,
+                                        translation_key=CONF_FIRMWARE_CHANNEL,
+                                    )
+                                ),
+                            }
                         ),
-                    ): SelectSelector(
-                        SelectSelectorConfig(
-                            options=FIRMWARE_CHANNELS,
-                            mode=SelectSelectorMode.LIST,
-                            translation_key=CONF_FIRMWARE_CHANNEL,
-                        )
+                        {"collapsed": False},
                     ),
                 }
             ),
