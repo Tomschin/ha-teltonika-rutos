@@ -23,6 +23,21 @@ Domain: `teltonika_rutos`. Code lives in `custom_components/teltonika_rutos/`.
 - CI (`.github/workflows/validate.yml`) runs hassfest, the HACS action and ruff
   (default rule set). Run `ruff check custom_components tools` before pushing.
 
+## Release notes
+
+Every GitHub release gets user-facing notes in English, written for people
+who use the integration, not for developers. Structure:
+
+1. One or two sentences: what this release is about, in plain words.
+2. Bullets, each starting with a **bold short label**, then what changes for
+   the user and where to find it in Home Assistant.
+3. Last line: requirements (minimum Home Assistant version, router rights)
+   and how to update ("Update through the Marketplace and restart Home
+   Assistant.").
+
+No commit hashes, file names or internal terms. Pre-releases: `vX.Y.ZbN`,
+"Set as a pre-release" ticked.
+
 ## Personal data – never commit
 
 Raw dumps contain IMEI, serial numbers, IP addresses and GPS positions:
