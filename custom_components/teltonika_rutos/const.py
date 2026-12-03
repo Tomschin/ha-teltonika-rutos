@@ -42,6 +42,17 @@ GROUP_WAN = "wan"
 GROUP_DATA_USAGE = "data_usage"
 GROUPS = [GROUP_MOBILE, GROUP_GNSS, GROUP_WAN, GROUP_DATA_USAGE]
 
+# Custom values: config subentries that turn any read endpoint + JSON path
+# into a sensor, for values the integration does not know (yet).
+SUBENTRY_CUSTOM_VALUE = "custom_value"
+CONF_ENDPOINT = "endpoint"
+CONF_PATH = "path"
+CONF_VALUE_TYPE = "value_type"
+CONF_UNIT = "unit"
+VALUE_TYPE_NUMBER = "number"
+VALUE_TYPE_TEXT = "text"
+VALUE_TYPES = [VALUE_TYPE_NUMBER, VALUE_TYPE_TEXT]
+
 # RutOS Web API endpoints (relative to https://<host>/api)
 EP_LOGIN = "login"
 EP_LOGOUT = "logout"

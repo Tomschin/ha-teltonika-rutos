@@ -45,8 +45,27 @@ Copy `custom_components/teltonika_rutos` into your `config/custom_components/` a
 
 | Section | Option | Default | Meaning |
 | --- | --- | --- | --- |
+| Values | Value groups | all | Which groups are read: mobile, GPS/GNSS, WAN, data usage. Deselected groups are not polled and their entities are removed. Groups your router's hardware lacks are not offered. |
 | Router polling | Interval (seconds) | 60 | How often status values are read from the router over the local network (no mobile data). Shortest allowed interval: 10 s. |
 | Firmware updates | Firmware channel | Stable | Which firmware is offered as an update. The integration asks the router every 6 hours whether Teltonika offers new firmware (fixed; independent of this option and of the router's own FOTA settings). |
+
+## Custom values
+
+Missing a value the router has? Add it yourself, no update needed:
+*Settings → Devices & services → Teltonika RutOS → Add custom value*.
+
+| Field | Example | Meaning |
+| --- | --- | --- |
+| Name | Modem temperature | Sensor name in Home Assistant |
+| API endpoint | `modems/status` | Read endpoint, without `/api` |
+| Path to the value | `0.temperature` | Dots between levels, list entries by number from 0 |
+| Kind of value | Number | Number (graphs, statistics) or text |
+| Unit | °C | Optional, numbers only |
+
+The value is read once before saving, so a wrong path is reported right away
+together with the keys available at that point. To see what your router
+returns, download the diagnostics (see below) and look under `raw`. Only read
+endpoints are allowed; actions are refused.
 
 ## Router setup (recommended)
 
@@ -79,11 +98,16 @@ entity is missing or wrong:
 
 1. *Settings → Devices & services → Teltonika RutOS → ⋮ → Download diagnostics*.
    This contains the raw (redacted) API responses.
-2. Or run the stand-alone probe (Python 3.9+, read-only, no dependencies):
+2. Or run the probe from a copy of this repository (Python 3.9+, read-only,
+   standard library only; it needs the repository because it uses the same
+   redaction rules as the diagnostics):
    ```
    python tools/rutos_probe.py 192.168.1.1 admin
    ```
-3. Open an issue and attach the JSON together with your model and firmware version.
+3. **Look through the file before you share it.** Serial numbers, IMEI/ICCID,
+   MAC and IP addresses, GPS position, cell location and the router name are
+   redacted, but you decide what leaves your house.
+4. Open an issue with the *Missing or wrong value* template and attach the file.
 
 Debug logging:
 ```yaml

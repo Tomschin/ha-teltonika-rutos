@@ -29,9 +29,17 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import RutosConfigEntry
+from .const import (
+    CONF_ENDPOINT,
+    CONF_PATH,
+    CONF_UNIT,
+    CONF_VALUE_TYPE,
+    SUBENTRY_CUSTOM_VALUE,
+    VALUE_TYPE_NUMBER,
+)
 from .coordinator import RutosCoordinator, RutosState
 from .entity import RutosEntity, RutosModemEntity
-from .parse import to_float
+from .parse import resolve_path, to_float
 
 PARALLEL_UPDATES = 0
 
@@ -306,6 +314,42 @@ class RutosModemSensor(RutosModemEntity, SensorEntity):
 
 
 # --------------------------------------------------------------------------- #
+# Custom values                                                               #
+# --------------------------------------------------------------------------- #
+
+
+class RutosCustomSensor(RutosEntity, SensorEntity):
+    """A value the user picked by endpoint + path (config subentry)."""
+
+    def __init__(
+        self, coordinator: RutosCoordinator, subentry_id: str, title: str, data: dict
+    ) -> None:
+        super().__init__(coordinator, f"custom_{subentry_id}")
+        self._attr_name = title
+        self._endpoint: str = data[CONF_ENDPOINT]
+        self._path: str = data[CONF_PATH]
+        self._numeric = data.get(CONF_VALUE_TYPE) == VALUE_TYPE_NUMBER
+        if self._numeric:
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+            self._attr_native_unit_of_measurement = data.get(CONF_UNIT) or None
+
+    @property
+    def native_value(self) -> Any:
+        """Value at the configured path, None while the router omits it."""
+        value, _ = resolve_path(self.coordinator.data.raw.get(self._endpoint), self._path)
+        if value is None:
+            return None
+        if self._numeric:
+            return to_float(value)
+        return str(value)[:255]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Where the value comes from."""
+        return {"endpoint": self._endpoint, "path": self._path}
+
+
+# --------------------------------------------------------------------------- #
 # Setup                                                                       #
 # --------------------------------------------------------------------------- #
 
@@ -332,3 +376,15 @@ async def async_setup_entry(
             if modem.get(desc.key) is not None
         )
     async_add_entities(entities)
+
+    for subentry_id, subentry in entry.subentries.items():
+        if subentry.subentry_type != SUBENTRY_CUSTOM_VALUE:
+            continue
+        async_add_entities(
+            [
+                RutosCustomSensor(
+                    coordinator, subentry_id, subentry.title, dict(subentry.data)
+                )
+            ],
+            config_subentry_id=subentry_id,
+        )

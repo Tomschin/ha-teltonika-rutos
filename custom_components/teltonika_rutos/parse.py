@@ -572,3 +572,56 @@ def parse_progress(data: Any) -> tuple[float | None, str | None]:
             percent = done / total * 100
     state = find_key(data, "process", "state", "status", "stage")
     return percent, (str(state).lower() if state is not None else None)
+
+
+# --------------------------------------------------------------------------- #
+# Custom values (user-defined endpoint + path)                                #
+# --------------------------------------------------------------------------- #
+
+_ENDPOINT_RE = re.compile(r"^[a-z0-9_]+(/[a-z0-9_]+)*$")
+# Never offered for custom values: actions change things, login hands out tokens.
+_FORBIDDEN_SEGMENTS = {"actions", "login", "logout"}
+
+
+def normalize_endpoint(value: str) -> str | None:
+    """``/api/modems/status`` -> ``modems/status``; None if not a safe read path."""
+    endpoint = value.strip().lower().strip("/")
+    endpoint = endpoint.removeprefix("api/")
+    if not _ENDPOINT_RE.match(endpoint):
+        return None
+    if _FORBIDDEN_SEGMENTS & set(endpoint.split("/")):
+        return None
+    return endpoint
+
+
+def normalize_path(value: str) -> str:
+    """``data[0].temperature`` -> ``0.temperature`` (the API's ``data`` is implied)."""
+    path = re.sub(r"\[(\d+)\]", r".\1", value.strip()).strip(".")
+    if path == "data":
+        return ""
+    return path.removeprefix("data.")
+
+
+def resolve_path(data: Any, path: str) -> tuple[Any, list[str]]:
+    """Follow ``path``; return the value (None if missing) and, when it breaks
+    off, the keys/indices available at the last level reached (for hints)."""
+    cur = data
+    for part in [p for p in path.split(".") if p]:
+        if isinstance(cur, dict) and part in cur:
+            cur = cur[part]
+        elif isinstance(cur, list) and part.isdigit() and int(part) < len(cur):
+            cur = cur[int(part)]
+        else:
+            return None, _children(cur)
+    if isinstance(cur, (dict, list)):
+        # A whole object is not a sensor value; point at what is inside.
+        return None, _children(cur)
+    return (None if _is_missing(cur) else cur), []
+
+
+def _children(node: Any) -> list[str]:
+    if isinstance(node, dict):
+        return sorted(str(k) for k in node)
+    if isinstance(node, list):
+        return [str(i) for i in range(len(node))]
+    return []

@@ -45,6 +45,58 @@
       "wrong_device": "Das ist ein anderer Router als der eingerichtete."
     }
   },
+  "config_subentries": {
+    "custom_value": {
+      "initiate_flow": {
+        "user": "Eigenen Wert hinzufügen",
+        "reconfigure": "Eigenen Wert ändern"
+      },
+      "entry_type": "Eigener Wert",
+      "step": {
+        "user": {
+          "title": "Eigener Wert",
+          "description": "Macht aus einem beliebigen Wert der RutOS-API einen Sensor – für Werte, die die Integration (noch) nicht kennt. Welche Werte dein Router liefert, siehst du im Diagnose-Download (Integration → ⋮ → Diagnose herunterladen) unter „raw“.",
+          "data": {
+            "name": "Name",
+            "endpoint": "API-Endpunkt",
+            "path": "Pfad zum Wert",
+            "value_type": "Art des Werts",
+            "unit": "Einheit"
+          },
+          "data_description": {
+            "name": "So heißt der Sensor in Home Assistant.",
+            "endpoint": "Lese-Endpunkt ohne /api, z. B. modems/status oder system/device/status.",
+            "path": "Pfad innerhalb der Antwort, durch Punkte getrennt, Listen mit Nummer ab 0. Beispiel: 0.temperature (erstes Modem, Temperatur).",
+            "value_type": "Zahl ergibt Verlaufsdiagramme und Statistik, Text zeigt den Wert so, wie der Router ihn liefert.",
+            "unit": "Optional, nur bei Zahlen, z. B. °C, dBm, %."
+          }
+        },
+        "reconfigure": {
+          "title": "Eigenen Wert ändern",
+          "description": "Ändere, woher der Wert kommt. Der Wert wird vor dem Speichern einmal vom Router gelesen.",
+          "data": {
+            "name": "Name",
+            "endpoint": "API-Endpunkt",
+            "path": "Pfad zum Wert",
+            "value_type": "Art des Werts",
+            "unit": "Einheit"
+          }
+        }
+      },
+      "error": {
+        "invalid_endpoint": "Ungültiger Endpunkt. Erlaubt sind nur Lese-Endpunkte wie modems/status (keine Aktionen).",
+        "endpoint_permission": "Der Router-Benutzer darf diesen Endpunkt nicht lesen. Prüfe seine Rechte im Router.",
+        "endpoint_not_found": "Diesen Endpunkt kennt dein Router nicht.",
+        "path_not_found": "Unter diesem Pfad gibt es keinen einzelnen Wert. Möglich an dieser Stelle: {hint}",
+        "not_a_number": "Der Wert „{value}“ ist keine Zahl. Wähle „Text“.",
+        "cannot_connect": "Router nicht erreichbar."
+      },
+      "abort": {
+        "not_loaded": "Die Integration muss geladen sein, um eigene Werte anzulegen.",
+        "reconfigure_successful": "Eigener Wert geändert."
+      }
+    }
+  },
   "options": {
     "step": {
       "init": {
@@ -84,6 +136,12 @@
     }
   },
   "selector": {
+    "value_type": {
+      "options": {
+        "number": "Zahl",
+        "text": "Text"
+      }
+    },
     "groups": {
       "options": {
         "mobile": "Mobilfunk (Signal, Betreiber, Band, SIM, Modem-Tasten)",

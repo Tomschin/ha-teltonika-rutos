@@ -1,0 +1,50 @@
+name: Missing or wrong value / new router model
+description: A value you need is missing or wrong, or your router model is not listed as tested.
+labels: ["data"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! To add a value we need to see what **your** router returns.
+        Please attach a diagnostics file or a probe file. Both are redacted
+        (serial numbers, IMEI/ICCID, MAC and IP addresses, GPS position, cell
+        location, router name). **Please look through the file before you
+        attach it** and remove anything you do not want to share.
+  - type: input
+    id: model
+    attributes:
+      label: Router model
+      placeholder: e.g. RUTX50, RUTC50, RUT241
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: RutOS firmware version
+      placeholder: e.g. RUTX_R_00.07.24.8
+    validations:
+      required: true
+  - type: dropdown
+    id: rights
+    attributes:
+      label: Rights of the router user used by Home Assistant
+      options:
+        - Administrator (root)
+        - Restricted / read-only user
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: wanted
+    attributes:
+      label: Which value is missing or wrong?
+      description: Where do you see it in the router's web interface? What should it show?
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: Diagnostics or probe file
+      description: |
+        Settings → Devices & services → Teltonika RutOS → ⋮ → Download diagnostics,
+        or the output of `tools/rutos_probe.py`. Drag the file in here.

@@ -19,6 +19,7 @@ from .api import (
     RutosPermissionError,
 )
 from .const import (
+    CONF_ENDPOINT,
     CONF_FIRMWARE_CHANNEL,
     CONF_GROUPS,
     DEFAULT_FIRMWARE_CHANNEL,
@@ -37,6 +38,7 @@ from .const import (
     GROUPS,
     LOGGER,
     MAX_STALE_POLLS,
+    SUBENTRY_CUSTOM_VALUE,
 )
 from .parse import (
     DataUsage,
@@ -74,6 +76,8 @@ class RutosState:
     usage_month: DataUsage | None = None
     # When these values were read from the router (UTC).
     fetched: datetime | None = None
+    # Raw responses of endpoints used by custom values, keyed by endpoint.
+    raw: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(slots=True)
@@ -160,6 +164,14 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
         selected = self.config_entry.options.get(CONF_GROUPS)
         return set(GROUPS if selected is None else selected)
 
+    def custom_endpoints(self) -> set[str]:
+        """Endpoints read for custom values (config subentries)."""
+        return {
+            sub.data[CONF_ENDPOINT]
+            for sub in self.config_entry.subentries.values()
+            if sub.subentry_type == SUBENTRY_CUSTOM_VALUE
+        }
+
     async def _group(self, group: str) -> Any:
         """GET the endpoint of a group, unless switched off or absent."""
         if group not in self.enabled_groups() or self.hardware.get(group) is False:
@@ -195,6 +207,18 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
             gps = await self._group(GROUP_GNSS)
             interfaces = await self._group(GROUP_WAN)
             usage = await self._group(GROUP_DATA_USAGE)
+            fetched = {
+                EP_SYSTEM_DEVICE: system,
+                EP_MODEMS: modems,
+                EP_GPS_POSITION: gps,
+                EP_INTERFACES: interfaces,
+                EP_DATA_USAGE_MONTH: usage,
+            }
+            raw: dict[str, Any] = {}
+            for endpoint in self.custom_endpoints():
+                if fetched.get(endpoint) is None:
+                    fetched[endpoint] = await self._optional(endpoint)
+                raw[endpoint] = fetched[endpoint]
         except RutosAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except RutosError as err:
@@ -212,6 +236,7 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
             usage_today=today_month[0] if today_month else None,
             usage_month=today_month[1] if today_month else None,
             fetched=dt_util.utcnow(),
+            raw=raw,
         )
 
 

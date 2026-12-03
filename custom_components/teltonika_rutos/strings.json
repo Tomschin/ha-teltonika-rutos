@@ -45,6 +45,58 @@
       "wrong_device": "This is a different router than the one configured."
     }
   },
+  "config_subentries": {
+    "custom_value": {
+      "initiate_flow": {
+        "user": "Add custom value",
+        "reconfigure": "Change custom value"
+      },
+      "entry_type": "Custom value",
+      "step": {
+        "user": {
+          "title": "Custom value",
+          "description": "Turns any value of the RutOS API into a sensor – for values this integration does not know (yet). To see what your router returns, download the diagnostics (integration → ⋮ → Download diagnostics) and look under \"raw\".",
+          "data": {
+            "name": "Name",
+            "endpoint": "API endpoint",
+            "path": "Path to the value",
+            "value_type": "Kind of value",
+            "unit": "Unit"
+          },
+          "data_description": {
+            "name": "The sensor's name in Home Assistant.",
+            "endpoint": "Read endpoint without /api, e.g. modems/status or system/device/status.",
+            "path": "Path inside the answer, separated by dots, list entries by number starting at 0. Example: 0.temperature (first modem, temperature).",
+            "value_type": "Number gives history graphs and statistics; text shows the value as the router sends it.",
+            "unit": "Optional, numbers only, e.g. °C, dBm, %."
+          }
+        },
+        "reconfigure": {
+          "title": "Change custom value",
+          "description": "Change where the value comes from. The value is read from the router once before saving.",
+          "data": {
+            "name": "Name",
+            "endpoint": "API endpoint",
+            "path": "Path to the value",
+            "value_type": "Kind of value",
+            "unit": "Unit"
+          }
+        }
+      },
+      "error": {
+        "invalid_endpoint": "Invalid endpoint. Only read endpoints such as modems/status are allowed (no actions).",
+        "endpoint_permission": "The router user may not read this endpoint. Check its rights on the router.",
+        "endpoint_not_found": "Your router does not know this endpoint.",
+        "path_not_found": "There is no single value at this path. Available here: {hint}",
+        "not_a_number": "The value \"{value}\" is not a number. Choose \"Text\".",
+        "cannot_connect": "Cannot reach the router."
+      },
+      "abort": {
+        "not_loaded": "The integration must be loaded to add custom values.",
+        "reconfigure_successful": "Custom value changed."
+      }
+    }
+  },
   "options": {
     "step": {
       "init": {
@@ -84,6 +136,12 @@
     }
   },
   "selector": {
+    "value_type": {
+      "options": {
+        "number": "Number",
+        "text": "Text"
+      }
+    },
     "groups": {
       "options": {
         "mobile": "Mobile (signal, operator, band, SIM, modem buttons)",

@@ -8,12 +8,16 @@ from typing import Any
 import voluptuous as vol
 from homeassistant.config_entries import (
     ConfigEntry,
+    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
+    ConfigSubentryFlow,
     OptionsFlow,
+    SubentryFlowResult,
 )
 from homeassistant.const import (
     CONF_HOST,
+    CONF_NAME,
     CONF_PASSWORD,
     CONF_SCAN_INTERVAL,
     CONF_USERNAME,
@@ -29,11 +33,22 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
 )
 
-from .api import RutosApi, RutosAuthError, RutosConnectionError, RutosError
+from .api import (
+    RutosApi,
+    RutosAuthError,
+    RutosConnectionError,
+    RutosError,
+    RutosNotSupported,
+    RutosPermissionError,
+)
 from .const import (
+    CONF_ENDPOINT,
     CONF_FIRMWARE_CHANNEL,
     CONF_GROUPS,
+    CONF_PATH,
     CONF_SCHEME,
+    CONF_UNIT,
+    CONF_VALUE_TYPE,
     DEFAULT_FIRMWARE_CHANNEL,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_USERNAME,
@@ -43,8 +58,17 @@ from .const import (
     GROUPS,
     LOGGER,
     MIN_SCAN_INTERVAL,
+    SUBENTRY_CUSTOM_VALUE,
+    VALUE_TYPE_NUMBER,
+    VALUE_TYPES,
 )
-from .parse import parse_device
+from .parse import (
+    normalize_endpoint,
+    normalize_path,
+    parse_device,
+    resolve_path,
+    to_float,
+)
 
 USER_SCHEMA = vol.Schema(
     {
@@ -175,6 +199,14 @@ class RutosConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    @classmethod
+    @callback
+    def async_get_supported_subentry_types(
+        cls, config_entry: ConfigEntry
+    ) -> dict[str, type[ConfigSubentryFlow]]:
+        """Custom values can be added from the integration page."""
+        return {SUBENTRY_CUSTOM_VALUE: CustomValueFlow}
+
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
@@ -263,4 +295,103 @@ class RutosOptionsFlow(OptionsFlow):
                     ),
                 }
             ),
+        )
+
+
+CUSTOM_VALUE_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_NAME): str,
+        vol.Required(CONF_ENDPOINT): str,
+        vol.Required(CONF_PATH): str,
+        vol.Required(CONF_VALUE_TYPE, default=VALUE_TYPE_NUMBER): SelectSelector(
+            SelectSelectorConfig(
+                options=VALUE_TYPES,
+                mode=SelectSelectorMode.LIST,
+                translation_key=CONF_VALUE_TYPE,
+            )
+        ),
+        vol.Optional(CONF_UNIT): str,
+    }
+)
+
+
+class CustomValueFlow(ConfigSubentryFlow):
+    """Add or change a custom value: any read endpoint + path becomes a sensor.
+
+    The value is read once from the router before saving, so typos show up
+    here and not as a sensor that never gets a value.
+    """
+
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Add a custom value."""
+        return await self._form("user", user_input, None)
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Change a custom value."""
+        subentry = self._get_reconfigure_subentry()
+        defaults = {CONF_NAME: subentry.title, **subentry.data}
+        return await self._form("reconfigure", user_input, defaults)
+
+    async def _form(
+        self,
+        step_id: str,
+        user_input: dict[str, Any] | None,
+        defaults: dict[str, Any] | None,
+    ) -> SubentryFlowResult:
+        entry = self._get_entry()
+        errors: dict[str, str] = {}
+        placeholders = {"hint": "-", "value": "-"}
+        if entry.state is not ConfigEntryState.LOADED:
+            return self.async_abort(reason="not_loaded")
+
+        if user_input is not None:
+            endpoint = normalize_endpoint(user_input[CONF_ENDPOINT])
+            path = normalize_path(user_input[CONF_PATH])
+            if endpoint is None:
+                errors[CONF_ENDPOINT] = "invalid_endpoint"
+            else:
+                try:
+                    data = await entry.runtime_data.api.get(endpoint)
+                except RutosPermissionError:
+                    errors[CONF_ENDPOINT] = "endpoint_permission"
+                except RutosNotSupported:
+                    errors[CONF_ENDPOINT] = "endpoint_not_found"
+                except RutosError:
+                    errors["base"] = "cannot_connect"
+                else:
+                    value, children = resolve_path(data, path)
+                    if value is None:
+                        errors[CONF_PATH] = "path_not_found"
+                        placeholders["hint"] = ", ".join(children[:30]) or "-"
+                    elif (
+                        user_input[CONF_VALUE_TYPE] == VALUE_TYPE_NUMBER
+                        and to_float(value) is None
+                    ):
+                        errors[CONF_VALUE_TYPE] = "not_a_number"
+                        placeholders["value"] = str(value)[:60]
+            if not errors:
+                data = {
+                    CONF_ENDPOINT: endpoint,
+                    CONF_PATH: path,
+                    CONF_VALUE_TYPE: user_input[CONF_VALUE_TYPE],
+                    CONF_UNIT: (user_input.get(CONF_UNIT) or "").strip(),
+                }
+                title = user_input[CONF_NAME].strip()
+                if step_id == "reconfigure":
+                    return self.async_update_and_abort(
+                        entry, self._get_reconfigure_subentry(), title=title, data=data
+                    )
+                return self.async_create_entry(title=title, data=data)
+
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=self.add_suggested_values_to_schema(
+                CUSTOM_VALUE_SCHEMA, user_input or defaults or {}
+            ),
+            errors=errors,
+            description_placeholders=placeholders,
         )
