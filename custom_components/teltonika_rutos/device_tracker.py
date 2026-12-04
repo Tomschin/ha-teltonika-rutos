@@ -10,7 +10,9 @@ from homeassistant.components.device_tracker import (
     TrackerEntity,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -81,9 +83,13 @@ class RutosClientTracker(CoordinatorEntity[RutosCoordinator], ScannerEntity):
     """Home/away of one device, by its Wi-Fi association with the router.
 
     Like other router integrations, new devices start disabled; the user
-    enables the ones worth tracking.
+    enables the ones worth tracking. Each tracked device gets a device entry
+    (MAC connection), named after the same device in another integration if
+    there is one (e.g. a Shelly), else after its DHCP host name.
     """
 
+    _attr_has_entity_name = True
+    _attr_name = None
     _attr_entity_registry_enabled_default = False
 
     def __init__(self, coordinator: RutosCoordinator, mac: str) -> None:
@@ -91,9 +97,6 @@ class RutosClientTracker(CoordinatorEntity[RutosCoordinator], ScannerEntity):
         self._mac = mac
         base = coordinator.config_entry.unique_id or coordinator.config_entry.entry_id
         self._attr_unique_id = f"{base}_{CLIENT_KEY}{mac.replace(':', '')}"
-        self._client_name = f"{coordinator.config_entry.title} {mac}"
-        if client := self._current:
-            self._client_name = client.hostname or self._client_name
 
     @property
     def unique_id(self) -> str | None:
@@ -105,14 +108,29 @@ class RutosClientTracker(CoordinatorEntity[RutosCoordinator], ScannerEntity):
         """New devices start disabled."""
         return False
 
+    def _device_name(self) -> str:
+        """Best name: the device as another integration knows it, else DHCP."""
+        connection = (CONNECTION_NETWORK_MAC, self._mac)
+        entry_id = self.coordinator.config_entry.entry_id
+        for device in dr.async_get(self.hass).async_get_devices(connections={connection}):
+            if entry_id not in device.config_entries and (device.name_by_user or device.name):
+                return device.name_by_user or device.name
+        client = self._current
+        return (client.hostname if client else None) or self._mac.upper()
+
+    async def async_prepare_to_add_to_hass(self) -> None:
+        """Describe the tracked device (HA requires it from 2027.11 on)."""
+        # Reached through the router (DeviceInfo.via_device is deprecated).
+        self._attr_device_info = DeviceInfo(
+            connections={(CONNECTION_NETWORK_MAC, self._mac)},
+            name=self._device_name(),
+            via_device_id=self.coordinator.config_entry.runtime_data.router_device_id,
+        )
+        await super().async_prepare_to_add_to_hass()
+
     @property
     def _current(self) -> Client | None:
         return (self.coordinator.data.clients or {}).get(self._mac)
-
-    @property
-    def name(self) -> str:
-        """Host name the device sent (DHCP), else the MAC address."""
-        return self._client_name
 
     @property
     def is_connected(self) -> bool:
@@ -144,12 +162,6 @@ class RutosClientTracker(CoordinatorEntity[RutosCoordinator], ScannerEntity):
         if not client or not client.connected:
             return {}
         return {"band": client.band, "signal_strength": client.signal}
-
-    @callback
-    def _handle_coordinator_update(self) -> None:
-        if (client := self._current) and client.hostname:
-            self._client_name = client.hostname
-        super()._handle_coordinator_update()
 
 
 async def async_setup_entry(
