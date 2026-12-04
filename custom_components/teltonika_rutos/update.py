@@ -89,7 +89,10 @@ class RutosFirmwareUpdate(CoordinatorEntity[FirmwareCoordinator], UpdateEntity):
     @property
     def installed_version(self) -> str | None:
         """Running firmware."""
-        return self.coordinator.data.installed if self.coordinator.data else None
+        if self.coordinator.data and self.coordinator.data.installed:
+            return self.coordinator.data.installed
+        # Before the first FOTA check: what the router reports about itself.
+        return self._router.data.device.firmware if self._router.data else None
 
     @property
     def latest_version(self) -> str | None:
@@ -275,7 +278,11 @@ async def async_setup_entry(
         RutosPackageUpdate(runtime.coordinator, name)
         for name in _installed_packages(runtime.coordinator)
     )
-    if runtime.firmware.data is None or runtime.firmware.data.installed is None:
-        LOGGER.info("Firmware endpoints unavailable; no update entity created")
+    # The FOTA check runs in the background after setup; the router's own
+    # firmware version is enough to create the entity.
+    if not runtime.coordinator.data.device.firmware and (
+        runtime.firmware.data is None or runtime.firmware.data.installed is None
+    ):
+        LOGGER.info("Firmware version unknown; no update entity created")
         return
     async_add_entities([RutosFirmwareUpdate(runtime.firmware, runtime.coordinator)])

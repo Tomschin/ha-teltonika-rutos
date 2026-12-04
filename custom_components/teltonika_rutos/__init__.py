@@ -19,6 +19,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.translation import async_get_translations
 
 from .api import RutosApi, RutosAuthError, RutosError
@@ -45,6 +46,7 @@ from .const import (
     CONF_SCHEME,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    LOGGER,
 )
 from .coordinator import FirmwareCoordinator, RutosCoordinator
 from .entity import router_device_info
@@ -95,10 +97,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: RutosConfigEntry) -> boo
     firmware = FirmwareCoordinator(hass, entry, api)
     entry.runtime_data = RutosRuntimeData(api, coordinator, firmware)
 
+    await coordinator.async_load_cached_status()
     await coordinator.async_config_entry_first_refresh()
-    # Firmware check talks to Teltonika's FOTA server via the router; a failure
-    # there must not block setup.
-    await firmware.async_refresh()
+    # Firmware check talks to Teltonika's FOTA server via the router (slow on
+    # mobile links); it must neither block nor delay setup.
+    entry.async_create_background_task(
+        hass, firmware.async_refresh(), "teltonika_rutos firmware check"
+    )
+    if coordinator.status_from_cache:
+        entry.async_create_background_task(
+            hass, _async_rediscover(hass, entry), "teltonika_rutos group probe"
+        )
 
     # Register the router device up front so modem sub-devices can reference
     # it by registry id (DeviceInfo.via_device is deprecated, removed in 2027.8).
@@ -251,6 +260,24 @@ def _update_packages_issue(
             "packages": ", ".join(names.get(g, g) for g in installed),
         },
     )
+
+
+async def _async_rediscover(hass: HomeAssistant, entry: RutosConfigEntry) -> None:
+    """Check the groups again after a fast start; reload if the router changed
+    (rights granted or taken, package installed or removed)."""
+    try:
+        changed = await entry.runtime_data.coordinator.async_rediscover()
+    except RutosError as err:
+        LOGGER.debug("Group probe after start failed: %s", err)
+        return
+    if changed:
+        LOGGER.info("Router permissions or packages changed; reloading")
+        hass.config_entries.async_schedule_reload(entry.entry_id)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: RutosConfigEntry) -> None:
+    """Delete the stored group status."""
+    await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.groups").async_remove()
 
 
 async def _async_reload_on_options(hass: HomeAssistant, entry: RutosConfigEntry) -> None:

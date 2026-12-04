@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -50,6 +51,7 @@ from .const import (
     CONF_GROUPS_OFFERED,
     CONF_INTERVAL_PREFIX,
     DEFAULT_FIRMWARE_CHANNEL,
+    DOMAIN,
     EP_FW_DEVICE,
     EP_FW_UPDATES,
     EP_SYSTEM_DEVICE,
@@ -178,6 +180,34 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
         # Latest response per endpoint, and when each group was last read.
         self._responses: dict[str, Any] = {}
         self._last_read: dict[str, float] = {}
+        # Group status of the last start: setup uses it instead of probing
+        # every group again; the probe then runs in the background.
+        self._store: Store[dict[str, Any]] = Store(
+            hass, 1, f"{DOMAIN}.{entry.entry_id}.groups"
+        )
+        self.status_from_cache = False
+
+    async def async_load_cached_status(self) -> None:
+        """Group status as found on the last start (if any)."""
+        cached = await self._store.async_load()
+        status = cached.get("group_status") if isinstance(cached, dict) else None
+        if isinstance(status, dict) and set(status) == {g.key for g in CATALOG}:
+            self.group_status = status
+            self.status_from_cache = True
+
+    async def async_rediscover(self) -> bool:
+        """Probe all groups again; True if the router's answers changed."""
+        found = await self._probe_groups()
+        # A passing error (timeout etc.) is no reason to reload.
+        changed = any(
+            found.get(key) != status
+            and STATUS_ERROR not in (found.get(key), status)
+            for key, status in self.group_status.items()
+        )
+        self.group_status = found
+        self.status_from_cache = False
+        await self._store.async_save({"group_status": found})
+        return changed
 
     def available_groups(self) -> list[str]:
         """Groups this router has (any status except missing hardware)."""
@@ -268,9 +298,9 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
             LOGGER.debug("Endpoint %s failed: %s", endpoint, err)
             return STATUS_ERROR, None
 
-    async def _discover(self) -> None:
+    async def _probe_groups(self) -> dict[str, str]:
         """Probe every catalog group once (a few requests in parallel)."""
-        sem = asyncio.Semaphore(4)
+        sem = asyncio.Semaphore(6)
         now = time.monotonic()
         found: dict[str, str] = {}
 
@@ -288,8 +318,8 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
 
         # A connection error aborts the whole probe; it is repeated next poll.
         await asyncio.gather(*(probe(g) for g in CATALOG))
-        self.group_status = found
         LOGGER.debug("Value groups: %s", found)
+        return found
 
     async def _fetch(self) -> RutosState:
         try:
@@ -298,7 +328,8 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
                 self.hardware = parse_hardware(system)
                 LOGGER.debug("Detected hardware: %s", self.hardware)
             if not self.group_status:
-                await self._discover()
+                self.group_status = await self._probe_groups()
+                await self._store.async_save({"group_status": self.group_status})
 
             now = time.monotonic()
             active = self.active_groups()
@@ -309,17 +340,25 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
                     + [self.group_interval(g) for g in active]
                 )
             )
-            for group in active:
-                last = self._last_read.get(group.key)
+            due = [
+                group
+                for group in active
                 # Small tolerance so a 60 s group is not skipped on a 59.9 s tick.
-                if last is not None and now - last < self.group_interval(group) - 5:
-                    continue
-                for endpoint in group.endpoints:
+                if (last := self._last_read.get(group.key)) is None
+                or now - last >= self.group_interval(group) - 5
+            ]
+            sem = asyncio.Semaphore(4)
+
+            async def read(endpoint: str) -> None:
+                async with sem:
                     status, data = await self._read(endpoint)
-                    if status == STATUS_OK:
-                        self._responses[endpoint] = data
-                    elif status == STATUS_NO_DATA:
-                        self._responses.pop(endpoint, None)
+                if status == STATUS_OK:
+                    self._responses[endpoint] = data
+                elif status == STATUS_NO_DATA:
+                    self._responses.pop(endpoint, None)
+
+            await asyncio.gather(*(read(ep) for g in due for ep in g.endpoints))
+            for group in due:
                 self._last_read[group.key] = now
 
             # Only responses of selected groups; others may be stale.

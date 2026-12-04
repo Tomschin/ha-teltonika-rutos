@@ -7,8 +7,10 @@ integration, or attach the (redacted) output to an issue.
     python rutos_probe.py 192.168.1.1 admin            # asks for password
     python rutos_probe.py 192.168.1.1 admin --raw      # no redaction
     python rutos_probe.py 192.168.1.1 admin --devices  # devices in the network
+    python rutos_probe.py 192.168.1.1 admin --scan     # + start a topology scan
 
-Only GET requests are sent; nothing on the router is changed.
+Only GET requests are sent; nothing on the router is changed. Exception:
+``--scan`` starts the router's topology scan (a network scan, no settings change).
 Redaction uses custom_components/teltonika_rutos/redact.py (same rules as the
 HA diagnostics download), so run it from a checkout of the repository.
 Check the output before you share it.
@@ -134,6 +136,36 @@ def _load_redact():
     return module.redact
 
 
+def _scan(base, ctx, token, result, raw):
+    """Start a topology scan on the LAN bridges and wait for its result."""
+    import time
+
+    _, topo = call(base, "GET", "topology/status", ctx, token=token)
+    ifaces = ((topo or {}).get("data") or {}).get("interfaces") or []
+    devices = sorted({i["device"] for i in ifaces if i.get("type") == "lan" and i.get("device")})
+    status, body = call(
+        base, "POST", "topology/actions/start_scan", ctx, token=token,
+        body={"data": {"device": devices or ["br-lan"]}},
+    )
+    print(f"{'OK ' if status == 200 else 'ERR'} {status} topology/actions/start_scan {devices}")
+    result["topology/actions/start_scan"] = {"http": status, "body": body, "devices": devices}
+    if status != 200:
+        return
+    started = time.monotonic()
+    for _ in range(40):
+        time.sleep(3)
+        status, body = call(base, "GET", "topology/scan/status?vendor=true", ctx, token=token)
+        scans = (body or {}).get("data") or []
+        if scans and isinstance(scans[-1], dict) and scans[-1].get("stop"):
+            break
+    print(f"    scan finished after {time.monotonic() - started:.0f} s")
+    result["topology/scan/status (after scan)"] = {
+        "http": status,
+        "seconds": round(time.monotonic() - started),
+        "body": body if raw else _redact_names(body),
+    }
+
+
 def call(base, method, path, ctx, token=None, body=None):
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(f"{base}/{path}", data=data, method=method)
@@ -161,6 +193,9 @@ def main() -> int:
     ap.add_argument("--all", action="store_true", help="also try many more read endpoints")
     ap.add_argument(
         "--devices", action="store_true", help="only endpoints listing other devices"
+    )
+    ap.add_argument(
+        "--scan", action="store_true", help="with --devices: also run a topology scan"
     )
     ap.add_argument("-o", "--output", default="rutos_probe.json")
     args = ap.parse_args()
@@ -198,6 +233,9 @@ def main() -> int:
         if args.devices and not args.raw:
             body = _redact_names(body)
         result[path] = {"http": status, "body": body}
+
+    if args.devices and args.scan:
+        _scan(base, ctx, token, result, args.raw)
 
     call(base, "POST", "logout", ctx, token=token)
     if redact is not None:
