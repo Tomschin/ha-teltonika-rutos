@@ -166,18 +166,32 @@ def _scan(base, ctx, token, result, raw):
     if status != 200:
         return
     started = time.monotonic()
+    done = False
     for _ in range(40):
         time.sleep(3)
-        status, body = call(base, "GET", "topology/scan/status?vendor=true", ctx, token=token)
+        status, body = call(base, "GET", "topology/scan/status", ctx, token=token)
         scans = (body or {}).get("data") or []
         if scans and isinstance(scans[-1], dict) and scans[-1].get("stop"):
+            done = True
             break
-    print(f"    scan finished after {time.monotonic() - started:.0f} s")
+    seconds = round(time.monotonic() - started)
+    print(f"    scan {'finished' if done else 'NOT finished'} after {seconds} s")
     result["topology/scan/status (after scan)"] = {
         "http": status,
-        "seconds": round(time.monotonic() - started),
+        "seconds": seconds,
+        "finished": done,
         "body": body if raw else _redact_names(body),
     }
+    # Same result with vendor names (the web UI asks for them; format unknown).
+    for query in ("vendor=1", "vendor=true"):
+        status, body = call(base, "GET", f"topology/scan/status?{query}", ctx, token=token)
+        print(f"{'OK ' if status == 200 else 'ERR'} {status} topology/scan/status?{query}")
+        result[f"topology/scan/status?{query}"] = {
+            "http": status,
+            "body": body if raw else _redact_names(body),
+        }
+        if status == 200:
+            break
 
 
 def call(base, method, path, ctx, token=None, body=None):
