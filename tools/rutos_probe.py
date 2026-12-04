@@ -142,13 +142,27 @@ def _scan(base, ctx, token, result, raw):
 
     _, topo = call(base, "GET", "topology/status", ctx, token=token)
     ifaces = ((topo or {}).get("data") or {}).get("interfaces") or []
-    devices = sorted({i["device"] for i in ifaces if i.get("type") == "lan" and i.get("device")})
+    # The router wants "<device>:<network>/<prefix>", e.g. "br-lan:192.168.1.0/24".
+    import ipaddress
+
+    devices = []
+    for i in ifaces:
+        if i.get("type") != "lan" or not i.get("device") or not i.get("ip"):
+            continue
+        ip = str(i["ip"]).split(",")[0].strip()
+        net = ipaddress.ip_interface(ip if "/" in ip else f"{ip}/24").network
+        devices.append(f"{i['device']}:{net}")
     status, body = call(
         base, "POST", "topology/actions/start_scan", ctx, token=token,
         body={"data": {"device": devices or ["br-lan"]}},
     )
-    print(f"{'OK ' if status == 200 else 'ERR'} {status} topology/actions/start_scan {devices}")
-    result["topology/actions/start_scan"] = {"http": status, "body": body, "devices": devices}
+    print(f"{'OK ' if status == 200 else 'ERR'} {status} topology/actions/start_scan")
+    for err in (body or {}).get("errors") or []:
+        if isinstance(err, dict):
+            err.pop("value", None)  # echoes the LAN address range
+    result["topology/actions/start_scan"] = {
+        "http": status, "body": body, "devices": [d.split(":")[0] for d in devices]
+    }
     if status != 200:
         return
     started = time.monotonic()
