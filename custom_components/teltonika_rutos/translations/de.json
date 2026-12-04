@@ -125,6 +125,13 @@
           "all_values": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router in dieser Gruppe liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
         }
       },
+      "clients_confirm": {
+        "title": "Geräte im Netz verfolgen?",
+        "description": "Diese Gruppe zeigt, welche Geräte mit dem WLAN des Routers verbunden sind, samt Namen und Adressen. Home Assistant kann daraus erkennen, wann jemand nach Hause kommt oder geht.\n\nDas sind Daten über andere Personen (Familie, Gäste, Mitarbeiter). Schalte sie nur ein, wenn du diese Geräte überwachen darfst und die Nutzer davon wissen.\n\nJedes Gerät bekommt einen Tracker, der zunächst deaktiviert ist. Aktiviere die gewünschten unter Router-Gerät → Entitäten. Abwählen der Gruppe entfernt alle Tracker. Der Diagnose-Download enthält diese Daten nie.",
+        "data": {
+          "confirm": "Ich darf diese Geräte verfolgen, und die Nutzer wissen davon"
+        }
+      },
       "settings": {
         "sections": {
           "values": {
@@ -165,8 +172,9 @@
       "cannot_connect": "Der Router ist nicht erreichbar."
     },
     "error": {
-      "group_blocked": "Diese Gruppe kann der Router-Benutzer nicht lesen (fehlendes Recht oder Paket nicht installiert). Gib das Recht frei oder installiere das Paket am Router und lade die Integration neu.",
-      "group_unavailable": "Einige gewählte Gruppen kann der Router nicht liefern: Dem Router-Benutzer fehlt das Recht, oder das Paket ist nicht installiert. Wähle sie ab, oder gib das Recht frei bzw. installiere das Paket am Router und lade die Integration neu.",
+      "confirm_required": "Bitte bestätigen, oder den Dialog schließen, dann bleibt die Gruppe aus.",
+      "group_blocked": "Diese Gruppe kann der Router-Benutzer nicht lesen (fehlendes Recht oder Paket nicht installiert). Rechte des Router-Benutzers: System → Administration → User Settings (bei Read action Deny ist die Liste Read access eine Sperrliste: Eintrag entfernen). Danach die Integration neu laden.",
+      "group_unavailable": "Einige gewählte Gruppen kann der Router nicht liefern: Dem Router-Benutzer fehlt das Recht, oder das Paket ist nicht installiert. Wähle sie ab, oder korrigiere die Rechte (System → Administration → User Settings; bei Read action Deny ist Read access eine Sperrliste) bzw. installiere das Paket, und lade die Integration neu.",
       "not_a_number": "Der Wert „{value}“ ist keine Zahl. Wähle „Text“."
     }
   },
@@ -185,6 +193,7 @@
         "data_usage": "Datenverbrauch (heute, Monat)",
         "io": "Digitale Ein-/Ausgänge (Pins am Stromstecker)",
         "packages": "Pakete (Update-Hinweis für installierte Pakete)",
+        "clients": "Geräte im Netz (Präsenz: wer ist im WLAN)",
         "internet_connection": "Internetverbindung (IPv4, IPv6, DNS online)",
         "failover": "Failover (welches WAN online ist)",
         "sim_cards": "SIM-Karten (primäre SIM, PIN-Sperre)",
@@ -236,6 +245,7 @@
       "location": { "name": "Standort" }
     },
     "sensor": {
+      "wifi_clients": { "name": "WLAN-Clients" },
       "last_poll": { "name": "Letzte Abfrage" },
       "last_boot": { "name": "Letzter Start" },
       "wan_ip": { "name": "WAN-IP" },
@@ -288,11 +298,11 @@
   "issues": {
     "packages_unwatched": {
       "title": "Paket-Updates von {router} werden nicht überwacht",
-      "description": "Auf dem Router sind Pakete installiert ({packages}), aber der Router-Benutzer darf den Paketmanager nicht lesen. Home Assistant kann dich daher nicht über Paket-Updates informieren, die auch Sicherheitskorrekturen enthalten können.\n\nGib dem Router-Benutzer das Leserecht für System → Package Manager (Router-Weboberfläche: System → Administration → User Settings) und lade die Integration neu. Du kannst diesen Hinweis ignorieren, wenn du selbst nach Paket-Updates schaust."
+      "description": "Auf dem Router sind Pakete installiert ({packages}), aber der Router-Benutzer darf den Paketmanager nicht lesen. Home Assistant kann dich daher nicht über Paket-Updates informieren, die auch Sicherheitskorrekturen enthalten können.\n\nRouter-Weboberfläche: System → Administration → User Settings, die Gruppe des Router-Benutzers bearbeiten. Bei *Read action: Deny* ist die Liste *Read access* eine Sperrliste: *System → Package Manager* daraus entfernen. Bei *Read action: Allow* ist sie eine Erlaubnisliste: hinzufügen. Speichern und die Integration neu laden. Du kannst diesen Hinweis ignorieren, wenn du selbst nach Paket-Updates schaust."
     },
     "group_unavailable": {
       "title": "Wertegruppen von {router} nicht lesbar",
-      "description": "Home Assistant kann einige gewählte Wertegruppen nicht lesen.\n\nKeine Berechtigung: {no_permission}\nPaket nicht installiert: {not_installed}\n\nGib dem Router-Benutzer das Leserecht für diese Gruppen (Router-Weboberfläche: System → Administration → User Settings) oder installiere das Paket (System → Package Manager). Lade danach die Integration neu. Oder wähle die Gruppen in den Optionen der Integration ab."
+      "description": "Home Assistant kann einige gewählte Wertegruppen nicht lesen.\n\nKeine Berechtigung: {no_permission}\nPaket nicht installiert: {not_installed}\n\nKeine Berechtigung: Router-Weboberfläche System → Administration → User Settings, die Gruppe des Router-Benutzers bearbeiten. Bei *Read action: Deny* ist die Liste *Read access* eine Sperrliste: die passenden Einträge entfernen (z. B. *Network*). Bei *Read action: Allow* ist sie eine Erlaubnisliste: hinzufügen.\nPaket nicht installiert: unter System → Package Manager installieren.\n\nDanach die Integration neu laden. Oder die Gruppen in den Optionen der Integration abwählen."
     }
   }
 }

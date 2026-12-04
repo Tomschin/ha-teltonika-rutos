@@ -19,10 +19,12 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.translation import async_get_translations
 
 from .api import RutosApi, RutosAuthError, RutosError
 from .catalog import (
     CATALOG,
+    GROUP_CLIENTS,
     GROUP_DATA_USAGE,
     GROUP_GNSS,
     GROUP_IO,
@@ -106,8 +108,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: RutosConfigEntry) -> boo
     entry.runtime_data.router_device_id = router.id
 
     _remove_switched_off_entities(hass, entry, coordinator)
-    _update_permission_issue(hass, entry, coordinator)
-    _update_packages_issue(hass, entry, coordinator)
+    names = await _group_names(hass)
+    _update_permission_issue(hass, entry, coordinator, names)
+    _update_packages_issue(hass, entry, coordinator, names)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload_on_options))
@@ -124,6 +127,8 @@ def _entity_group(key: str) -> str | None:
         return next((g for g in groups if rest.startswith(f"{g}_")), None)
     if key.startswith("pkg_"):
         return GROUP_PACKAGES
+    if key.startswith("client_") or key == "wifi_clients":
+        return GROUP_CLIENTS
     if key.startswith("modem_"):
         return GROUP_MOBILE
     if key == "gps" or key.startswith("gps_"):
@@ -175,9 +180,19 @@ def _remove_switched_off_entities(
                 dev_reg.async_remove_device(device.id)
 
 
+async def _group_names(hass: HomeAssistant) -> dict[str, str]:
+    """Group names in the user's language, for texts in the Repairs panel."""
+    tr = await async_get_translations(hass, hass.config.language, "selector", {DOMAIN})
+    prefix = f"component.{DOMAIN}.selector.groups.options."
+    return {key[len(prefix) :]: name for key, name in tr.items() if key.startswith(prefix)}
+
+
 @callback
 def _update_permission_issue(
-    hass: HomeAssistant, entry: RutosConfigEntry, coordinator: RutosCoordinator
+    hass: HomeAssistant,
+    entry: RutosConfigEntry,
+    coordinator: RutosCoordinator,
+    names: dict[str, str],
 ) -> None:
     """Repairs entry when a group the user selected cannot be read."""
     issue_id = f"group_unavailable_{entry.entry_id}"
@@ -198,15 +213,20 @@ def _update_permission_issue(
         translation_key="group_unavailable",
         translation_placeholders={
             "router": entry.title,
-            "no_permission": ", ".join(blocked[STATUS_NO_PERMISSION]) or "-",
-            "not_installed": ", ".join(blocked[STATUS_NOT_INSTALLED]) or "-",
+            "no_permission": ", ".join(names.get(g, g) for g in blocked[STATUS_NO_PERMISSION])
+            or "-",
+            "not_installed": ", ".join(names.get(g, g) for g in blocked[STATUS_NOT_INSTALLED])
+            or "-",
         },
     )
 
 
 @callback
 def _update_packages_issue(
-    hass: HomeAssistant, entry: RutosConfigEntry, coordinator: RutosCoordinator
+    hass: HomeAssistant,
+    entry: RutosConfigEntry,
+    coordinator: RutosCoordinator,
+    names: dict[str, str],
 ) -> None:
     """Repairs entry when packages are installed but their updates cannot be watched."""
     issue_id = f"packages_unwatched_{entry.entry_id}"
@@ -226,7 +246,10 @@ def _update_packages_issue(
         is_fixable=False,
         severity=ir.IssueSeverity.WARNING,
         translation_key="packages_unwatched",
-        translation_placeholders={"router": entry.title, "packages": ", ".join(installed)},
+        translation_placeholders={
+            "router": entry.title,
+            "packages": ", ".join(names.get(g, g) for g in installed),
+        },
     )
 
 

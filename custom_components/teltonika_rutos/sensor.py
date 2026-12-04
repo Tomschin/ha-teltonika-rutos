@@ -69,6 +69,14 @@ def _boot_time(state: RutosState) -> datetime | None:
 
 ROUTER_SENSORS: tuple[RutosSensorDescription, ...] = (
     RutosSensorDescription(
+        key="wifi_clients",
+        translation_key="wifi_clients",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda s: (
+            sum(c.connected for c in s.clients.values()) if s.clients is not None else None
+        ),
+    ),
+    RutosSensorDescription(
         key="last_poll",
         translation_key="last_poll",
         device_class=SensorDeviceClass.TIMESTAMP,

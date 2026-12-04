@@ -61,6 +61,9 @@ class Group:
     covered: frozenset[str] = frozenset()
     # Group comes from an optional router package (Package Manager).
     package: bool = False
+    # Data about other devices/people (presence): explicit consent in the
+    # options, never shown in the diagnostics download.
+    personal: bool = False
     # Generic values enabled by default, as fnmatch patterns on "endpoint:path".
     enabled: tuple[str, ...] = ()
     meta: tuple[FieldMeta, ...] = field(default=())
@@ -91,8 +94,11 @@ GROUP_WAN = "wan"
 GROUP_DATA_USAGE = "data_usage"
 GROUP_IO = "io"
 GROUP_PACKAGES = "packages"
+GROUP_CLIENTS = "clients"
 
 EP_PACKAGES = "package_manager/all_packages/status"
+EP_WIFI_INTERFACES = "wireless/interfaces/status"
+EP_DHCP_LEASES = "dhcp/leases/ipv4/status"
 
 # Raw modem fields behind the hand-made modem sensors (see parse.MODEM_FIELDS).
 _MODEM_COVERED = {
@@ -128,6 +134,16 @@ CATALOG: tuple[Group, ...] = (
         covered=frozenset({"value", "hr_state", "io_name", "direction", "custom_name"}),
     ),
     Group(GROUP_PACKAGES, (EP_PACKAGES,), interval=6 * 3600, curated=True, extras=False),
+    # Devices in the network (presence): Wi-Fi clients, names from DHCP leases.
+    Group(
+        GROUP_CLIENTS,
+        (EP_WIFI_INTERFACES, EP_DHCP_LEASES),
+        hardware="wifi",
+        default=False,
+        curated=True,
+        extras=False,
+        personal=True,
+    ),
     # --- generic sensors ---
     Group(
         "internet_connection",

@@ -24,6 +24,7 @@ from .api import (
 from .catalog import (
     CATALOG,
     DEFAULT_GROUPS,
+    GROUP_CLIENTS,
     GROUP_DATA_USAGE,
     GROUP_GNSS,
     GROUP_IO,
@@ -58,6 +59,7 @@ from .const import (
     SUBENTRY_CUSTOM_VALUE,
 )
 from .parse import (
+    Client,
     DataUsage,
     DeviceInfo,
     GpsFix,
@@ -67,6 +69,7 @@ from .parse import (
     dig,
     find_key,
     parse_available_firmware,
+    parse_clients,
     parse_device,
     parse_gps,
     parse_hardware,
@@ -94,6 +97,8 @@ class RutosState:
     usage_today: DataUsage | None = None
     usage_month: DataUsage | None = None
     io: dict[str, IoPin] = field(default_factory=dict)
+    # Devices in the network by MAC (opt-in group "clients"); None = not read.
+    clients: dict[str, Client] | None = None
     # When these values were read from the router (UTC).
     fetched: datetime | None = None
     # Latest raw response per endpoint (value groups and custom values).
@@ -354,6 +359,11 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
             usage_today=today_month[0] if today_month else None,
             usage_month=today_month[1] if today_month else None,
             io=parse_io(group_data(GROUP_IO)),
+            clients=(
+                parse_clients(*(raw.get(ep) for ep in GROUPS_BY_KEY[GROUP_CLIENTS].endpoints))
+                if GROUP_CLIENTS in active
+                else None
+            ),
             fetched=dt_util.utcnow(),
             raw=raw,
             flat={

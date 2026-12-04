@@ -8,6 +8,7 @@ from homeassistant.core import HomeAssistant
 
 from . import RutosConfigEntry
 from .api import RutosError
+from .catalog import CATALOG
 from .const import DIAGNOSTIC_ENDPOINTS
 from .redact import redact
 
@@ -17,6 +18,15 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     """Return raw endpoint responses (redacted)."""
     runtime = entry.runtime_data
+    value_groups_raw = dict(runtime.coordinator.data.raw) if runtime.coordinator.data else {}
+    # Data about other devices/people is left out completely, only its size stays.
+    for group in CATALOG:
+        if group.personal:
+            for endpoint in group.endpoints:
+                if endpoint in value_groups_raw:
+                    data = value_groups_raw[endpoint]
+                    size = len(data) if isinstance(data, (list, dict)) else 1
+                    value_groups_raw[endpoint] = f"**REDACTED** ({size} entries)"
     raw: dict[str, Any] = {}
     for path in DIAGNOSTIC_ENDPOINTS:
         try:
@@ -36,7 +46,5 @@ async def async_get_config_entry_diagnostics(
             "latest": runtime.firmware.data.latest if runtime.firmware.data else None,
         },
         "raw": redact(raw),
-        "value_groups_raw": redact(
-            runtime.coordinator.data.raw if runtime.coordinator.data else {}
-        ),
+        "value_groups_raw": redact(value_groups_raw),
     }

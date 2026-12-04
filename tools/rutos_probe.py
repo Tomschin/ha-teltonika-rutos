@@ -6,6 +6,7 @@ integration, or attach the (redacted) output to an issue.
 
     python rutos_probe.py 192.168.1.1 admin            # asks for password
     python rutos_probe.py 192.168.1.1 admin --raw      # no redaction
+    python rutos_probe.py 192.168.1.1 admin --devices  # devices in the network
 
 Only GET requests are sent; nothing on the router is changed.
 Redaction uses custom_components/teltonika_rutos/redact.py (same rules as the
@@ -88,6 +89,32 @@ EXTRA_ENDPOINTS = [
     "docker/containers/status",
     "package_manager/all_packages/status",
 ]
+# --devices: endpoints that list other devices in the network (for presence
+# detection). Device names are redacted as well, on top of IP/MAC.
+DEVICE_ENDPOINTS = [
+    "dhcp/leases/ipv4/status",
+    "dhcp/leases/ipv6/status",
+    "dhcp/servers/ipv4/status",
+    "wireless/interfaces/status",
+    "wireless/devices/status",
+    "topology/status",
+    "topology/scan/status",
+    "network_usage/transfers/day/status",
+    "network_usage/metrics/day/status",
+    "hotspot/status",
+]
+
+
+def _redact_names(obj):
+    """Also hide device names (any key containing 'name') in device lists."""
+    if isinstance(obj, dict):
+        return {
+            k: ("**REDACTED**" if "name" in k.lower() and isinstance(v, str) else _redact_names(v))
+            for k, v in obj.items()
+        }
+    if isinstance(obj, list):
+        return [_redact_names(v) for v in obj]
+    return obj
 
 
 def _load_redact():
@@ -132,6 +159,9 @@ def main() -> int:
     ap.add_argument("--http", action="store_true", help="use plain HTTP")
     ap.add_argument("--raw", action="store_true", help="do not redact personal data")
     ap.add_argument("--all", action="store_true", help="also try many more read endpoints")
+    ap.add_argument(
+        "--devices", action="store_true", help="only endpoints listing other devices"
+    )
     ap.add_argument("-o", "--output", default="rutos_probe.json")
     args = ap.parse_args()
 
@@ -157,10 +187,16 @@ def main() -> int:
     token = body["data"]["token"]
     result = {"login": {k: v for k, v in body["data"].items() if k != "token"}}
 
-    for path in ENDPOINTS + (EXTRA_ENDPOINTS if args.all else []):
+    if args.devices:
+        paths = DEVICE_ENDPOINTS
+    else:
+        paths = ENDPOINTS + (EXTRA_ENDPOINTS if args.all else [])
+    for path in paths:
         status, body = call(base, "GET", path, ctx, token=token)
         ok = isinstance(body, dict) and body.get("success")
         print(f"{'OK ' if ok else 'ERR'} {status} {path}")
+        if args.devices and not args.raw:
+            body = _redact_names(body)
         result[path] = {"http": status, "body": body}
 
     call(base, "POST", "logout", ctx, token=token)

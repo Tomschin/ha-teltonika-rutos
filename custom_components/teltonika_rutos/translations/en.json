@@ -125,6 +125,13 @@
           "all_values": "Off: only the useful values become sensors. On: every value the router delivers in this group becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
         }
       },
+      "clients_confirm": {
+        "title": "Track devices in the network?",
+        "description": "This group shows which devices are connected to the router's Wi-Fi, with their names and addresses. Home Assistant can then tell when a person comes home or leaves.\n\nThat is data about other people (family, guests, employees). Only switch it on if you may monitor these devices and the people using them are informed.\n\nEvery device gets a tracker, disabled at first. Enable the ones you need under the router device → Entities. Deselecting the group removes all trackers. The diagnostics download never contains this data.",
+        "data": {
+          "confirm": "I may track these devices, and the people using them know about it"
+        }
+      },
       "settings": {
         "sections": {
           "values": {
@@ -165,8 +172,9 @@
       "cannot_connect": "Could not reach the router."
     },
     "error": {
-      "group_blocked": "This group cannot be read by the router user (missing permission or package not installed). Grant the permission or install the package on the router and reload the integration.",
-      "group_unavailable": "Some selected groups cannot be read from the router: missing permission of the router user, or the package is not installed. Deselect them, or grant the permission / install the package on the router and reload the integration.",
+      "confirm_required": "Please confirm, or close this dialog to keep the group switched off.",
+      "group_blocked": "This group cannot be read by the router user (missing permission or package not installed). Router user rights: System → Administration → User Settings (with Read action Deny, the Read access list is a block list: remove the entry). Then reload the integration.",
+      "group_unavailable": "Some selected groups cannot be read: the router user lacks the permission, or the package is not installed. Deselect them, or fix the rights (System → Administration → User Settings; with Read action Deny the Read access list is a block list) or install the package, and reload the integration.",
       "not_a_number": "The value \"{value}\" is not a number. Choose \"Text\"."
     }
   },
@@ -185,6 +193,7 @@
         "data_usage": "Data usage (today, month)",
         "io": "Digital I/O (input and output pins on the power connector)",
         "packages": "Packages (update notice for installed packages)",
+        "clients": "Devices in the network (presence: who is on the Wi-Fi)",
         "internet_connection": "Internet connection (IPv4, IPv6, DNS online)",
         "failover": "Failover (which WAN is online)",
         "sim_cards": "SIM cards (primary SIM, PIN lock)",
@@ -236,6 +245,7 @@
       "location": { "name": "Location" }
     },
     "sensor": {
+      "wifi_clients": { "name": "Wi-Fi clients" },
       "last_poll": { "name": "Last poll" },
       "last_boot": { "name": "Last boot" },
       "wan_ip": { "name": "WAN IP" },
@@ -288,11 +298,11 @@
   "issues": {
     "packages_unwatched": {
       "title": "Package updates of {router} are not watched",
-      "description": "Packages are installed on the router ({packages}), but the router user may not read the Package Manager. Home Assistant therefore cannot tell you about package updates, which may include security fixes.\n\nGrant read access to System → Package Manager for the router user (router web UI: System → Administration → User Settings) and reload the integration. You can ignore this notice if you check for package updates yourself."
+      "description": "Packages are installed on the router ({packages}), but the router user may not read the Package Manager. Home Assistant therefore cannot tell you about package updates, which may include security fixes.\n\nRouter web UI: System → Administration → User Settings, edit the group of the router user. With *Read action: Deny* the *Read access* list is a block list: remove *System → Package Manager* from it. With *Read action: Allow* it is an allow list: add it. Save and reload the integration. You can ignore this notice if you check for package updates yourself."
     },
     "group_unavailable": {
       "title": "Value groups of {router} cannot be read",
-      "description": "Home Assistant cannot read some value groups you selected.\n\nNo permission: {no_permission}\nPackage not installed: {not_installed}\n\nGrant read access for these groups to the router user (router web UI: System → Administration → User Settings) or install the package (System → Package Manager). Then reload the integration. Or deselect the groups in the integration options."
+      "description": "Home Assistant cannot read some value groups you selected.\n\nNo permission: {no_permission}\nPackage not installed: {not_installed}\n\nNo permission: router web UI System → Administration → User Settings, edit the group of the router user. With *Read action: Deny* the *Read access* list is a block list: remove the matching entries (e.g. *Network*). With *Read action: Allow* it is an allow list: add them.\nPackage not installed: install it under System → Package Manager.\n\nThen reload the integration. Or deselect the groups in the integration options."
     }
   }
 }

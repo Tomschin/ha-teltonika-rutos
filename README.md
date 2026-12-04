@@ -87,9 +87,29 @@ groups the useful values become sensors named after the router's field.
 | Wi-Fi radios | no | 5 min | *Network* |
 | Modem firmware | no | 6 h | default |
 | Services, Configuration profile | no | 1 h | default |
+| Devices in the network (presence) | no, asks for consent | poll interval | *Network* (Wi-Fi clients); Wi-Fi hardware needed |
 
 The router's own answers decide: a group with no permission is reported, not
 guessed. The table above was measured on a RUTC50 with RutOS 7.24.
+
+### Devices in the network (presence detection)
+
+The group *Devices in the network* shows which devices are connected to the
+router's Wi-Fi, like the router integrations for FRITZ!Box and others. It is
+off by default; switching it on asks you to confirm that you may track these
+devices, because this is data about other people.
+
+* Every device that connects gets a `device_tracker` (home / away), **disabled
+  at first**. Enable the ones you need under *Device → Entities*. Names and IPv4
+  addresses come from the router's DHCP leases.
+* *Wi-Fi clients* counts the devices connected right now.
+* Presence means "associated with the router's Wi-Fi". Wired devices and devices
+  only holding a DHCP lease are not tracked (a lease lasts for hours after a
+  device left).
+* Deselecting the group removes all trackers. The diagnostics download never
+  contains this data.
+* The router user needs read access to *Network*: with *Read action: Deny*,
+  remove *Network* from the *Read access* list of the user's group.
 
 ## Advanced: raw API values
 

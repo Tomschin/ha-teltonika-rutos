@@ -48,9 +48,15 @@ from .api import (
     RutosPermissionError,
 )
 from .catalog import (
+    GROUP_CLIENTS,
+    GROUPS_BY_KEY,
+    SELECTABLE,
+    STATUS_ERROR,
+    STATUS_OK,
+)
+from .catalog import (
     GROUP_KEYS as GROUPS,
 )
-from .catalog import GROUPS_BY_KEY, SELECTABLE, STATUS_ERROR, STATUS_OK
 from .const import (
     CONF_ALL_VALUES_PREFIX,
     CONF_ENDPOINT,
@@ -229,6 +235,7 @@ class RutosConfigFlow(ConfigFlow, domain=DOMAIN):
 CONF_GROUP = "group"
 CONF_INTERVAL = "interval"
 CONF_ALL_VALUES = "all_values"
+CONF_CONFIRM = "confirm"
 SECTION_VALUES = "values"
 SECTION_POLLING = "router_polling"
 SECTION_FIRMWARE = "firmware_updates"
@@ -239,6 +246,8 @@ class RutosOptionsFlow(OptionsFlow):
 
     def __init__(self) -> None:
         self._group: str | None = None
+        # Options waiting for the consent step (devices in the network).
+        self._pending: dict[str, Any] | None = None
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -352,6 +361,24 @@ class RutosOptionsFlow(OptionsFlow):
             },
         )
 
+    async def async_step_clients_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Explicit consent before tracking other people's devices."""
+        assert self._pending is not None
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if user_input.get(CONF_CONFIRM):
+                return self.async_create_entry(data=self._pending)
+            errors["base"] = "confirm_required"
+        return self.async_show_form(
+            step_id="clients_confirm",
+            errors=errors,
+            data_schema=vol.Schema(
+                {vol.Required(CONF_CONFIRM, default=False): BooleanSelector()}
+            ),
+        )
+
     async def async_step_settings(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -370,6 +397,10 @@ class RutosOptionsFlow(OptionsFlow):
             ]
             if not blocked:
                 options[CONF_GROUPS_OFFERED] = list(GROUPS)
+                before = runtime.coordinator.enabled_groups() if runtime else set()
+                if GROUP_CLIENTS in options.get(CONF_GROUPS, []) and GROUP_CLIENTS not in before:
+                    self._pending = options
+                    return await self.async_step_clients_confirm()
                 return self.async_create_entry(data=options)
             errors["base"] = "group_unavailable"
 

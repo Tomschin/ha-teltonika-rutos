@@ -226,6 +226,68 @@ def parse_io(data: Any) -> dict[str, IoPin]:
     return pins
 
 
+@dataclass(slots=True)
+class Client:
+    """A device in the router's network (Wi-Fi client, name from DHCP)."""
+
+    mac: str
+    hostname: str | None = None
+    ip: str | None = None
+    connected: bool = False
+    band: str | None = None
+    signal: int | None = None
+
+
+def _norm_mac(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    mac = value.strip().lower().replace("-", ":")
+    return mac if re.fullmatch(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}", mac) else None
+
+
+def parse_clients(wireless: Any, leases: Any) -> dict[str, Client]:
+    """Devices by MAC: connected = associated with one of the router's Wi-Fi
+    access points (``wireless/interfaces/status`` -> ``clients``). DHCP leases
+    (``dhcp/leases/ipv4/status``) only add names and addresses; a lease lasts
+    for hours after a device left, so it says nothing about presence."""
+    clients: dict[str, Client] = {}
+    if isinstance(wireless, list):
+        for iface in wireless:
+            if not isinstance(iface, dict) or iface.get("mode") not in (None, "ap"):
+                continue
+            for item in iface.get("clients") or []:
+                if not isinstance(item, dict):
+                    continue
+                mac = _norm_mac(item.get("macaddr"))
+                if not mac:
+                    continue
+                # "-44 dBm"
+                signal = item.get("signal")
+                if isinstance(signal, str):
+                    signal = next(iter(signal.split()), None)
+                clients[mac] = Client(
+                    mac=mac,
+                    hostname=item.get("hostname") if item.get("hostname") not in ("", "*") else None,
+                    ip=item.get("ipaddr") or None,
+                    connected=True,
+                    band=item.get("band"),
+                    signal=_to_int(signal),
+                )
+    if isinstance(leases, list):
+        for item in leases:
+            if not isinstance(item, dict):
+                continue
+            mac = _norm_mac(item.get("macaddr"))
+            if not mac:
+                continue
+            client = clients.setdefault(mac, Client(mac=mac))
+            hostname = item.get("hostname")
+            if hostname and hostname != "*":
+                client.hostname = client.hostname or hostname
+            client.ip = client.ip or item.get("ipaddr") or None
+    return clients
+
+
 def parse_uptime(interfaces: Any) -> float | None:
     """System uptime ~= uptime of the loopback interface (up since boot)."""
     if not isinstance(interfaces, list):
