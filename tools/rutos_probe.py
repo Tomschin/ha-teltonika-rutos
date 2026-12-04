@@ -171,7 +171,12 @@ def _scan(base, ctx, token, result, raw):
         time.sleep(3)
         status, body = call(base, "GET", "topology/scan/status", ctx, token=token)
         scans = (body or {}).get("data") or []
-        if scans and isinstance(scans[-1], dict) and scans[-1].get("stop"):
+        # Newest scan first; older scans stay in the list.
+        newest = max(
+            (x for x in scans if isinstance(x, dict)), key=lambda x: x.get("start") or 0,
+            default=None,
+        )
+        if newest and newest.get("stop"):
             done = True
             break
     seconds = round(time.monotonic() - started)
