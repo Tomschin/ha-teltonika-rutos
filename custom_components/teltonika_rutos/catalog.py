@@ -95,10 +95,13 @@ GROUP_DATA_USAGE = "data_usage"
 GROUP_IO = "io"
 GROUP_PACKAGES = "packages"
 GROUP_CLIENTS = "clients"
+GROUP_CLIENTS_WIRED = "clients_wired"
 
 EP_PACKAGES = "package_manager/all_packages/status"
 EP_WIFI_INTERFACES = "wireless/interfaces/status"
 EP_DHCP_LEASES = "dhcp/leases/ipv4/status"
+# Result of the router's network scan; the scan itself is started by scan.py.
+EP_TOPOLOGY_SCAN = "topology/scan/status"
 
 # Raw modem fields behind the hand-made modem sensors (see parse.MODEM_FIELDS).
 _MODEM_COVERED = {
@@ -139,6 +142,17 @@ CATALOG: tuple[Group, ...] = (
         GROUP_CLIENTS,
         (EP_WIFI_INTERFACES, EP_DHCP_LEASES),
         hardware="wifi",
+        default=False,
+        curated=True,
+        extras=False,
+        personal=True,
+    ),
+    # Wired devices (presence): the router scans its LAN every few minutes.
+    # Starting the scan needs a write right (Status > Network > Topology).
+    Group(
+        GROUP_CLIENTS_WIRED,
+        (EP_TOPOLOGY_SCAN,),
+        interval=300,
         default=False,
         curated=True,
         extras=False,

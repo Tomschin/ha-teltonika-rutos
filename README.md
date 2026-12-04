@@ -88,6 +88,7 @@ groups the useful values become sensors named after the router's field.
 | Modem firmware | no | 6 h | default |
 | Services, Configuration profile | no | 1 h | default |
 | Devices in the network (presence) | no, asks for consent | poll interval | *Network* (Wi-Fi clients); Wi-Fi hardware needed |
+| Wired devices (presence) | no, asks for consent | 5 min (= scan interval) | read and **write** *Status → Network → Topology* (starts the network scan) |
 
 The router's own answers decide: a group with no permission is reported, not
 guessed. The table above was measured on a RUTC50 with RutOS 7.24.
@@ -103,13 +104,31 @@ devices, because this is data about other people.
   at first**. Enable the ones you need under *Device → Entities*. Names and IPv4
   addresses come from the router's DHCP leases.
 * *Wi-Fi clients* counts the devices connected right now.
-* Presence means "associated with the router's Wi-Fi". Wired devices and devices
-  only holding a DHCP lease are not tracked (a lease lasts for hours after a
-  device left).
-* Deselecting the group removes all trackers. The diagnostics download never
-  contains this data.
+* Presence means "associated with the router's Wi-Fi". Devices only holding a
+  DHCP lease are not tracked (a lease lasts for hours after a device left).
 * The router user needs read access to *Network*: with *Read action: Deny*,
   remove *Network* from the *Read access* list of the user's group.
+
+**Wired devices.** The separate group *Wired devices* adds devices on the
+router's LAN ports (and behind switches). The router keeps no live list of
+them, so the integration starts the router's own network scan (*Status →
+Network → Topology*) every 5 minutes; one scan takes about 30 seconds on a
+RUTC50. Wired devices get the same trackers as Wi-Fi devices.
+
+* A wired device turns **away only after up to one scan interval** (plus the
+  scan time), not within seconds as on Wi-Fi. Shorten the interval in the
+  group's options if you need it faster; each scan briefly probes every address
+  of the LAN.
+* How long to wait for a result is taken from the router's own start/stop times
+  of the previous scan; if the scan is not finished yet, the result is read
+  again a few seconds later.
+* If scans fail or the last result is too old (two missed scans), wired devices
+  show **unknown**, not away.
+* Starting the scan is a write action: add *Status → Network → Topology* to the
+  *Write access* list of the router user's group (*Write action: Allow*).
+  Without it, a Repairs entry explains this.
+* Deselecting both groups removes all trackers. The diagnostics download never
+  contains this data.
 
 ## Advanced: raw API values
 

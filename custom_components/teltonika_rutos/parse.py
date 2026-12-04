@@ -7,6 +7,7 @@ not found yields ``None`` and the corresponding entity is simply not created.
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from dataclasses import dataclass, field
 from typing import Any
@@ -234,8 +235,13 @@ class Client:
     hostname: str | None = None
     ip: str | None = None
     connected: bool = False
+    # How it is connected right now: Wi-Fi association / found by the LAN scan.
+    wifi: bool = False
+    wired: bool = False
     band: str | None = None
     signal: int | None = None
+    # LAN port of a wired device ("LAN 1"), if the router knows it.
+    port: str | None = None
 
 
 def _norm_mac(value: Any) -> str | None:
@@ -245,11 +251,15 @@ def _norm_mac(value: Any) -> str | None:
     return mac if re.fullmatch(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}", mac) else None
 
 
-def parse_clients(wireless: Any, leases: Any) -> dict[str, Client]:
+def parse_clients(
+    wireless: Any, leases: Any, scan: dict[str, Any] | None = None
+) -> dict[str, Client]:
     """Devices by MAC: connected = associated with one of the router's Wi-Fi
-    access points (``wireless/interfaces/status`` -> ``clients``). DHCP leases
-    (``dhcp/leases/ipv4/status``) only add names and addresses; a lease lasts
-    for hours after a device left, so it says nothing about presence."""
+    access points (``wireless/interfaces/status`` -> ``clients``), or found
+    as a wired device by the router's last LAN scan (``scan``, one entry of
+    ``topology/scan/status``). DHCP leases (``dhcp/leases/ipv4/status``) only
+    add names and addresses; a lease lasts for hours after a device left, so
+    it says nothing about presence."""
     clients: dict[str, Client] = {}
     if isinstance(wireless, list):
         for iface in wireless:
@@ -270,6 +280,7 @@ def parse_clients(wireless: Any, leases: Any) -> dict[str, Client]:
                     hostname=item.get("hostname") if item.get("hostname") not in ("", "*") else None,
                     ip=item.get("ipaddr") or None,
                     connected=True,
+                    wifi=True,
                     band=item.get("band"),
                     signal=_to_int(signal),
                 )
@@ -285,7 +296,51 @@ def parse_clients(wireless: Any, leases: Any) -> dict[str, Client]:
             if hostname and hostname != "*":
                 client.hostname = client.hostname or hostname
             client.ip = client.ip or item.get("ipaddr") or None
+    # Wi-Fi devices are known better from the association list above.
+    for item in (scan or {}).get("results") or []:
+        if not isinstance(item, dict) or item.get("type") != "wired":
+            continue
+        mac = _norm_mac(item.get("mac"))
+        # "active" is "0" once the router no longer sees the device.
+        if not mac or str(item.get("active", "1")) == "0":
+            continue
+        client = clients.setdefault(mac, Client(mac=mac))
+        client.connected = client.wired = True
+        hostname = item.get("hostname")
+        if hostname and hostname not in ("*", "-"):
+            client.hostname = client.hostname or hostname
+        client.ip = client.ip or item.get("ip") or None
+        port = item.get("port")
+        client.port = port if port and port != "-" else None
     return clients
+
+
+def newest_scan(data: Any) -> dict[str, Any] | None:
+    """Most recent entry of ``topology/scan/status`` (finished or running)."""
+    if not isinstance(data, list):
+        return None
+    scans = [s for s in data if isinstance(s, dict)]
+    return max(scans, key=lambda s: _to_int(s.get("start")) or 0, default=None)
+
+
+def scan_targets(topology: Any) -> list[str]:
+    """What ``topology/actions/start_scan`` wants: "<device>:<network>/<prefix>"
+    for each LAN bridge of ``topology/status``, e.g. "br-lan:192.168.1.0/24"."""
+    interfaces = topology.get("interfaces") if isinstance(topology, dict) else None
+    targets: list[str] = []
+    for iface in interfaces or []:
+        if not isinstance(iface, dict) or iface.get("type") != "lan" or iface.get("disabled"):
+            continue
+        device, ip = iface.get("device"), iface.get("ip")
+        if not device or not isinstance(ip, str) or not ip:
+            continue
+        ip = ip.split(",")[0].strip()
+        try:
+            network = ipaddress.ip_interface(ip if "/" in ip else f"{ip}/24").network
+        except ValueError:
+            continue
+        targets.append(f"{device}:{network}")
+    return targets
 
 
 def parse_uptime(interfaces: Any) -> float | None:

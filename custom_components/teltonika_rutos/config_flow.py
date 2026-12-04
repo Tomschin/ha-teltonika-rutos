@@ -48,7 +48,7 @@ from .api import (
     RutosPermissionError,
 )
 from .catalog import (
-    GROUP_CLIENTS,
+    CATALOG,
     GROUPS_BY_KEY,
     SELECTABLE,
     STATUS_ERROR,
@@ -398,7 +398,8 @@ class RutosOptionsFlow(OptionsFlow):
             if not blocked:
                 options[CONF_GROUPS_OFFERED] = list(GROUPS)
                 before = runtime.coordinator.enabled_groups() if runtime else set()
-                if GROUP_CLIENTS in options.get(CONF_GROUPS, []) and GROUP_CLIENTS not in before:
+                personal = {g.key for g in CATALOG if g.personal}
+                if (set(options.get(CONF_GROUPS, [])) - before) & personal:
                     self._pending = options
                     return await self.async_step_clients_confirm()
                 return self.async_create_entry(data=options)

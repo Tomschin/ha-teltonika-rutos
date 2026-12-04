@@ -17,7 +17,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import RutosConfigEntry
-from .catalog import GROUP_CLIENTS
+from .catalog import GROUP_CLIENTS, GROUP_CLIENTS_WIRED
 from .coordinator import RutosCoordinator
 from .entity import RutosEntity
 from .parse import Client
@@ -80,7 +80,8 @@ CLIENT_KEY = "client_"
 
 
 class RutosClientTracker(CoordinatorEntity[RutosCoordinator], ScannerEntity):
-    """Home/away of one device, by its Wi-Fi association with the router.
+    """Home/away of one device: associated with the router's Wi-Fi, or found
+    on the cable by the router's LAN scan.
 
     Like other router integrations, new devices start disabled; the user
     enables the ones worth tracking. Each tracked device gets a device entry
@@ -133,10 +134,15 @@ class RutosClientTracker(CoordinatorEntity[RutosCoordinator], ScannerEntity):
         return (self.coordinator.data.clients or {}).get(self._mac)
 
     @property
-    def is_connected(self) -> bool:
-        """Associated with the router's Wi-Fi right now?"""
+    def is_connected(self) -> bool | None:
+        """In the network right now? None (unknown) for a wired device while
+        the LAN scan has no recent result."""
         client = self._current
-        return bool(client and client.connected)
+        if client and client.connected:
+            return True
+        if self._mac in self.coordinator.wired_macs and self.coordinator.data.wired_fresh is False:
+            return None
+        return False
 
     @property
     def mac_address(self) -> str:
@@ -157,11 +163,13 @@ class RutosClientTracker(CoordinatorEntity[RutosCoordinator], ScannerEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """Wi-Fi band and signal while connected."""
+        """How it is connected: Wi-Fi band and signal, or the LAN port."""
         client = self._current
         if not client or not client.connected:
             return {}
-        return {"band": client.band, "signal_strength": client.signal}
+        if client.wifi:
+            return {"connection": "wifi", "band": client.band, "signal_strength": client.signal}
+        return {"connection": "wired", "port": client.port}
 
 
 async def async_setup_entry(
@@ -174,7 +182,7 @@ async def async_setup_entry(
     if coordinator.data.gps is not None:
         async_add_entities([RutosGpsTracker(coordinator)])
 
-    if GROUP_CLIENTS not in {g.key for g in coordinator.active_groups()}:
+    if not {GROUP_CLIENTS, GROUP_CLIENTS_WIRED} & {g.key for g in coordinator.active_groups()}:
         return
     # Devices seen before (also while they are away), then new ones as they come.
     prefix = f"{entry.unique_id or entry.entry_id}_{CLIENT_KEY}"

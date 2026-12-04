@@ -26,6 +26,7 @@ from .api import RutosApi, RutosAuthError, RutosError
 from .catalog import (
     CATALOG,
     GROUP_CLIENTS,
+    GROUP_CLIENTS_WIRED,
     GROUP_DATA_USAGE,
     GROUP_GNSS,
     GROUP_IO,
@@ -50,6 +51,7 @@ from .const import (
 )
 from .coordinator import FirmwareCoordinator, RutosCoordinator
 from .entity import router_device_info
+from .scan import TopologyScanner
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
@@ -116,6 +118,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: RutosConfigEntry) -> boo
     )
     entry.runtime_data.router_device_id = router.id
 
+    if GROUP_CLIENTS_WIRED in {g.key for g in coordinator.active_groups()}:
+        entry.async_create_background_task(
+            hass,
+            TopologyScanner(hass, entry, coordinator).async_run(),
+            "teltonika_rutos network scan",
+        )
+    else:
+        ir.async_delete_issue(hass, DOMAIN, f"wired_scan_no_permission_{entry.entry_id}")
+
     _remove_switched_off_entities(hass, entry, coordinator)
     names = await _group_names(hass)
     _update_permission_issue(hass, entry, coordinator, names)
@@ -175,6 +186,9 @@ def _remove_switched_off_entities(
             continue
         key = ent.unique_id.removeprefix(prefix)
         group = _entity_group(key)
+        # Device trackers belong to both presence groups.
+        if key.startswith("client_") and GROUP_CLIENTS_WIRED not in off:
+            continue
         if group in off:
             ent_reg.async_remove(ent.entity_id)
             continue

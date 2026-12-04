@@ -127,7 +127,7 @@
       },
       "clients_confirm": {
         "title": "Geräte im Netz verfolgen?",
-        "description": "Diese Gruppe zeigt, welche Geräte mit dem WLAN des Routers verbunden sind, samt Namen und Adressen. Home Assistant kann daraus erkennen, wann jemand nach Hause kommt oder geht.\n\nDas sind Daten über andere Personen (Familie, Gäste, Mitarbeiter). Schalte sie nur ein, wenn du diese Geräte überwachen darfst und die Nutzer davon wissen.\n\nJedes Gerät bekommt einen Tracker, der zunächst deaktiviert ist. Aktiviere die gewünschten unter Router-Gerät → Entitäten. Abwählen der Gruppe entfernt alle Tracker. Der Diagnose-Download enthält diese Daten nie.",
+        "description": "Diese Gruppen zeigen, welche Geräte im Netz des Routers sind (im WLAN, oder per Netzwerk-Scan alle paar Minuten am Kabel), samt Namen und Adressen. Home Assistant kann daraus erkennen, wann jemand nach Hause kommt oder geht.\n\nDas sind Daten über andere Personen (Familie, Gäste, Mitarbeiter). Schalte sie nur ein, wenn du diese Geräte überwachen darfst und die Nutzer davon wissen.\n\nJedes Gerät bekommt einen Tracker, der zunächst deaktiviert ist. Aktiviere die gewünschten unter Router-Gerät → Entitäten. Abwählen beider Gruppen entfernt alle Tracker. Der Diagnose-Download enthält diese Daten nie.",
         "data": {
           "confirm": "Ich darf diese Geräte verfolgen, und die Nutzer wissen davon"
         }
@@ -194,6 +194,7 @@
         "io": "Digitale Ein-/Ausgänge (Pins am Stromstecker)",
         "packages": "Pakete (Update-Hinweis für installierte Pakete)",
         "clients": "Geräte im Netz (Präsenz: wer ist im WLAN)",
+        "clients_wired": "Geräte am Kabel (Präsenz per Netzwerk-Scan, alle 5 min)",
         "internet_connection": "Internetverbindung (IPv4, IPv6, DNS online)",
         "failover": "Failover (welches WAN online ist)",
         "sim_cards": "SIM-Karten (primäre SIM, PIN-Sperre)",
@@ -296,6 +297,10 @@
     "action_permission_denied": { "message": "Der Router-Benutzer darf das nicht. Gib seiner Gruppe in RutOS Schreibrechte auf die passende Seite (System > Administration > User Settings) und versuche es erneut." }
   },
   "issues": {
+    "wired_scan_no_permission": {
+      "title": "{router} darf nicht nach Kabel-Geräten suchen",
+      "description": "Die Gruppe *Geräte am Kabel* braucht den Netzwerk-Scan des Routers, und der Router-Benutzer darf ihn nicht starten. Geräte am Kabel stehen deshalb auf „Unbekannt“.\n\nRouter-Weboberfläche: System → Administration → User Settings, die Gruppe des Router-Benutzers bearbeiten. Bei *Write action: Allow* den Eintrag *Status → Network → Topology* zur Liste *Write access* hinzufügen. Lesen muss ebenfalls erlaubt sein (bei *Read action: Deny* darf *Status → Network → Topology* nicht in der Liste *Read access* stehen). Speichern und die Integration neu laden. Oder die Gruppe in den Optionen der Integration abwählen."
+    },
     "packages_unwatched": {
       "title": "Paket-Updates von {router} werden nicht überwacht",
       "description": "Auf dem Router sind Pakete installiert ({packages}), aber der Router-Benutzer darf den Paketmanager nicht lesen. Home Assistant kann dich daher nicht über Paket-Updates informieren, die auch Sicherheitskorrekturen enthalten können.\n\nRouter-Weboberfläche: System → Administration → User Settings, die Gruppe des Router-Benutzers bearbeiten. Bei *Read action: Deny* ist die Liste *Read access* eine Sperrliste: *System → Package Manager* daraus entfernen. Bei *Read action: Allow* ist sie eine Erlaubnisliste: hinzufügen. Speichern und die Integration neu laden. Du kannst diesen Hinweis ignorieren, wenn du selbst nach Paket-Updates schaust."

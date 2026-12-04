@@ -72,9 +72,7 @@ ROUTER_SENSORS: tuple[RutosSensorDescription, ...] = (
         key="wifi_clients",
         translation_key="wifi_clients",
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda s: (
-            sum(c.connected for c in s.clients.values()) if s.clients is not None else None
-        ),
+        value_fn=lambda s: s.wifi_clients,
     ),
     RutosSensorDescription(
         key="last_poll",

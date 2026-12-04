@@ -127,7 +127,7 @@
       },
       "clients_confirm": {
         "title": "Track devices in the network?",
-        "description": "This group shows which devices are connected to the router's Wi-Fi, with their names and addresses. Home Assistant can then tell when a person comes home or leaves.\n\nThat is data about other people (family, guests, employees). Only switch it on if you may monitor these devices and the people using them are informed.\n\nEvery device gets a tracker, disabled at first. Enable the ones you need under the router device → Entities. Deselecting the group removes all trackers. The diagnostics download never contains this data.",
+        "description": "These groups show which devices are in the router's network (on its Wi-Fi, or on the cable by a network scan every few minutes), with their names and addresses. Home Assistant can then tell when a person comes home or leaves.\n\nThat is data about other people (family, guests, employees). Only switch it on if you may monitor these devices and the people using them are informed.\n\nEvery device gets a tracker, disabled at first. Enable the ones you need under the router device → Entities. Deselecting both groups removes all trackers. The diagnostics download never contains this data.",
         "data": {
           "confirm": "I may track these devices, and the people using them know about it"
         }
@@ -194,6 +194,7 @@
         "io": "Digital I/O (input and output pins on the power connector)",
         "packages": "Packages (update notice for installed packages)",
         "clients": "Devices in the network (presence: who is on the Wi-Fi)",
+        "clients_wired": "Wired devices (presence by network scan, every 5 min)",
         "internet_connection": "Internet connection (IPv4, IPv6, DNS online)",
         "failover": "Failover (which WAN is online)",
         "sim_cards": "SIM cards (primary SIM, PIN lock)",
@@ -296,6 +297,10 @@
     "action_permission_denied": { "message": "The router user is not allowed to do this. In RutOS, give its group write access to the matching page (System > Administration > User Settings), then try again." }
   },
   "issues": {
+    "wired_scan_no_permission": {
+      "title": "{router} may not scan for wired devices",
+      "description": "The group *Wired devices* needs the router's network scan, and the router user may not start it. Wired devices therefore show as unknown.\n\nRouter web UI: System → Administration → User Settings, edit the router user's group. With *Write action: Allow*, add *Status → Network → Topology* to the *Write access* list. Reading must be allowed too (with *Read action: Deny*, *Status → Network → Topology* must not be on the *Read access* list). Save and reload the integration. Or deselect the group in the integration options."
+    },
     "packages_unwatched": {
       "title": "Package updates of {router} are not watched",
       "description": "Packages are installed on the router ({packages}), but the router user may not read the Package Manager. Home Assistant therefore cannot tell you about package updates, which may include security fixes.\n\nRouter web UI: System → Administration → User Settings, edit the group of the router user. With *Read action: Deny* the *Read access* list is a block list: remove *System → Package Manager* from it. With *Read action: Allow* it is an allow list: add it. Save and reload the integration. You can ignore this notice if you check for package updates yourself."

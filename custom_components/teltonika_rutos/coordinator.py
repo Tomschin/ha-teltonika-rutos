@@ -25,7 +25,9 @@ from .api import (
 from .catalog import (
     CATALOG,
     DEFAULT_GROUPS,
+    EP_TOPOLOGY_SCAN,
     GROUP_CLIENTS,
+    GROUP_CLIENTS_WIRED,
     GROUP_DATA_USAGE,
     GROUP_GNSS,
     GROUP_IO,
@@ -70,6 +72,7 @@ from .parse import (
     WanState,
     dig,
     find_key,
+    newest_scan,
     parse_available_firmware,
     parse_clients,
     parse_device,
@@ -101,6 +104,11 @@ class RutosState:
     io: dict[str, IoPin] = field(default_factory=dict)
     # Devices in the network by MAC (opt-in group "clients"); None = not read.
     clients: dict[str, Client] | None = None
+    # Devices on the router's Wi-Fi right now (None = not read).
+    wifi_clients: int | None = None
+    # Is the last LAN scan recent enough to say who is on the cable?
+    # None = wired presence not selected.
+    wired_fresh: bool | None = None
     # When these values were read from the router (UTC).
     fetched: datetime | None = None
     # Latest raw response per endpoint (value groups and custom values).
@@ -186,10 +194,51 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
             hass, 1, f"{DOMAIN}.{entry.entry_id}.groups"
         )
         self.status_from_cache = False
+        # MACs ever seen on the cable: their trackers turn "unknown" instead
+        # of "away" while there is no recent scan.
+        self.wired_macs: set[str] = set()
+        # (start of the newest finished scan, monotonic time it was finished)
+        self._scan_seen: tuple[Any, float] | None = None
+
+    async def _async_save(self) -> None:
+        await self._store.async_save(
+            {"group_status": self.group_status, "wired": sorted(self.wired_macs)}
+        )
+
+    async def async_set_scan_result(self, data: Any) -> None:
+        """New result of a LAN scan started by scan.TopologyScanner."""
+        self._responses[EP_TOPOLOGY_SCAN] = data
+        self._last_read[GROUP_CLIENTS_WIRED] = time.monotonic()
+        await self.async_request_refresh()
+
+    def _wired_scan(self, data: Any) -> dict[str, Any] | None:
+        """Newest finished scan, if it is recent; else None."""
+        if not isinstance(data, list):
+            return None
+        finished = [s for s in data if isinstance(s, dict) and s.get("stop")]
+        scan = newest_scan(finished)
+        if scan is None:
+            return None
+        now = time.monotonic()
+        if self._scan_seen is None or self._scan_seen[0] != scan.get("start"):
+            # Age by the router's clock only for a scan from before our start
+            # (never negative, in case the clocks differ).
+            try:
+                age = max(time.time() - float(scan["stop"]), 0.0)
+            except (TypeError, ValueError):
+                age = 0.0
+            if self._scan_seen is not None:
+                age = 0.0
+            self._scan_seen = (scan.get("start"), now - age)
+        # Two missed scans (plus the scan time) make it stale.
+        limit = 2 * self.group_interval(GROUPS_BY_KEY[GROUP_CLIENTS_WIRED]) + 120
+        return scan if now - self._scan_seen[1] <= limit else None
 
     async def async_load_cached_status(self) -> None:
         """Group status as found on the last start (if any)."""
         cached = await self._store.async_load()
+        if isinstance(cached, dict) and isinstance(cached.get("wired"), list):
+            self.wired_macs = {str(m) for m in cached["wired"]}
         status = cached.get("group_status") if isinstance(cached, dict) else None
         if isinstance(status, dict) and set(status) == {g.key for g in CATALOG}:
             self.group_status = status
@@ -206,7 +255,7 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
         )
         self.group_status = found
         self.status_from_cache = False
-        await self._store.async_save({"group_status": found})
+        await self._async_save()
         return changed
 
     def available_groups(self) -> list[str]:
@@ -329,7 +378,7 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
                 LOGGER.debug("Detected hardware: %s", self.hardware)
             if not self.group_status:
                 self.group_status = await self._probe_groups()
-                await self._store.async_save({"group_status": self.group_status})
+                await self._async_save()
 
             now = time.monotonic()
             active = self.active_groups()
@@ -390,6 +439,24 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
         if device.uptime is None:
             device.uptime = parse_uptime(interfaces)
         today_month = parse_usage_month(usage)
+
+        clients = None
+        wired_fresh = None
+        if GROUP_CLIENTS in active or GROUP_CLIENTS_WIRED in active:
+            wireless, leases = (
+                (raw.get(ep) for ep in GROUPS_BY_KEY[GROUP_CLIENTS].endpoints)
+                if GROUP_CLIENTS in active
+                else (None, None)
+            )
+            scan = None
+            if GROUP_CLIENTS_WIRED in active:
+                scan = self._wired_scan(raw.get(EP_TOPOLOGY_SCAN))
+                wired_fresh = scan is not None
+            clients = parse_clients(wireless, leases, scan)
+            wired = {mac for mac, c in clients.items() if c.wired}
+            if not wired <= self.wired_macs:
+                self.wired_macs |= wired
+                await self._async_save()
         return RutosState(
             device=device,
             modems=parse_modems(modems) if modems is not None else {},
@@ -398,11 +465,13 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
             usage_today=today_month[0] if today_month else None,
             usage_month=today_month[1] if today_month else None,
             io=parse_io(group_data(GROUP_IO)),
-            clients=(
-                parse_clients(*(raw.get(ep) for ep in GROUPS_BY_KEY[GROUP_CLIENTS].endpoints))
-                if GROUP_CLIENTS in active
+            clients=clients,
+            wifi_clients=(
+                sum(c.wifi for c in clients.values())
+                if clients is not None and GROUP_CLIENTS in active
                 else None
             ),
+            wired_fresh=wired_fresh,
             fetched=dt_util.utcnow(),
             raw=raw,
             flat={
