@@ -150,11 +150,13 @@
             "description": "Einstellungen dieser Funktion.",
             "data": {
               "interval_gnss": "Abfrage-Intervall (Sekunden)",
-              "all_values_gnss": "Sensoren für alle Werte"
+              "all_values_gnss": "Sensoren für alle Werte",
+              "home_follows_gps": "HA-Heimatort mit dem Router mitziehen"
             },
             "data_description": {
               "interval_gnss": "Standard: das allgemeine Intervall. Gilt, solange die Funktion ausgewählt ist.",
-              "all_values_gnss": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+              "all_values_gnss": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder.",
+              "home_follows_gps": "Für Router in Fahrzeugen: Der Heimatort (und die Zone „Zuhause“) folgt der GPS-Position des Routers, „zu Hause“ heißt dann „beim Fahrzeug“. Verschoben wird ab 100 m Abstand, während der Fahrt höchstens alle 10 Minuten. Aus: Der Heimatort bleibt, wo du ihn eingestellt hast."
             }
           },
           "group_wan": {

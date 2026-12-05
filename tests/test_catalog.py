@@ -72,3 +72,10 @@ def test_every_feature_has_an_options_section():
             assert f"interval_{group.key}" in sec["data"], (name, group.key)
             if group.generic:
                 assert f"all_values_{group.key}" in sec["data"], (name, group.key)
+
+
+def test_gps_section_has_home_option():
+    for name in ("strings.json", "translations/de.json"):
+        sec = _strings(name)["options"]["step"]["init"]["sections"]["group_gnss"]
+        assert "home_follows_gps" in sec["data"]
+        assert "home_follows_gps" in sec["data_description"]

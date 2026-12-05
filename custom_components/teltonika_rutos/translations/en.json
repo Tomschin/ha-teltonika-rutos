@@ -150,11 +150,13 @@
             "description": "Settings of this feature.",
             "data": {
               "interval_gnss": "Read interval (seconds)",
-              "all_values_gnss": "Sensors for all values"
+              "all_values_gnss": "Sensors for all values",
+              "home_follows_gps": "Move Home Assistant's home location with the router"
             },
             "data_description": {
               "interval_gnss": "Default: the general interval. Takes effect while the feature is selected.",
-              "all_values_gnss": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
+              "all_values_gnss": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again.",
+              "home_follows_gps": "For routers in vehicles: the home location (and the home zone) follows the router's GPS position, so \"home\" means \"at the vehicle\". Moves after more than 100 m; while driving at most every 10 minutes. Off: the home location stays where you set it."
             }
           },
           "group_wan": {
