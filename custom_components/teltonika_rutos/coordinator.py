@@ -58,6 +58,7 @@ from .const import (
     EP_FW_UPDATES,
     EP_SYSTEM_DEVICE,
     FIRMWARE_CHECK_INTERVAL,
+    FIRMWARE_RETRY_INTERVAL,
     LOGGER,
     MAX_STALE_POLLS,
     SUBENTRY_CUSTOM_VALUE,
@@ -553,7 +554,10 @@ class FirmwareCoordinator(_BaseCoordinator[FirmwareState]):
         except RutosAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except RutosError as err:
+            # Try again soon, not only in 6 hours.
+            self.update_interval = FIRMWARE_RETRY_INTERVAL
             raise UpdateFailed(str(err)) from err
+        self.update_interval = FIRMWARE_CHECK_INTERVAL
 
         installed = None
         if current is not None:

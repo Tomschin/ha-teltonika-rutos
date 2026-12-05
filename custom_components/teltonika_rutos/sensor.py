@@ -148,7 +148,10 @@ ROUTER_SENSORS: tuple[RutosSensorDescription, ...] = (
         device_class=SensorDeviceClass.DISTANCE,
         state_class=SensorStateClass.MEASUREMENT,
         entity_registry_enabled_default=False,
-        value_fn=lambda s: s.gps.altitude if s.gps and s.gps.valid else None,
+        # Rounded to 10 m: GPS altitude jitters and would write a state each poll.
+        value_fn=lambda s: (
+            round(s.gps.altitude, -1) if s.gps and s.gps.valid and s.gps.altitude is not None else None
+        ),
     ),
     RutosSensorDescription(
         key="gps_speed",
@@ -156,7 +159,10 @@ ROUTER_SENSORS: tuple[RutosSensorDescription, ...] = (
         native_unit_of_measurement=UnitOfSpeed.KILOMETERS_PER_HOUR,
         device_class=SensorDeviceClass.SPEED,
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda s: s.gps.speed if s.gps and s.gps.valid else None,
+        # Whole km/h: no new state for jitter while parked.
+        value_fn=lambda s: (
+            round(s.gps.speed) if s.gps and s.gps.valid and s.gps.speed is not None else None
+        ),
     ),
     RutosSensorDescription(
         key="gps_course",

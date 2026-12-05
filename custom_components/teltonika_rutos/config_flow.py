@@ -49,6 +49,7 @@ from .api import (
 )
 from .catalog import (
     CATALOG,
+    GROUP_GNSS,
     GROUPS_BY_KEY,
     SELECTABLE,
     STATUS_ERROR,
@@ -63,6 +64,7 @@ from .const import (
     CONF_FIRMWARE_CHANNEL,
     CONF_GROUPS,
     CONF_GROUPS_OFFERED,
+    CONF_HOME_FOLLOWS_GPS,
     CONF_INTERVAL_PREFIX,
     CONF_PATH,
     CONF_SCHEME,
@@ -356,6 +358,12 @@ class RutosOptionsFlow(OptionsFlow):
                     )
                 ),
             }
+            if key == GROUP_GNSS:
+                fields[
+                    vol.Required(
+                        CONF_HOME_FOLLOWS_GPS, default=bool(current.get(CONF_HOME_FOLLOWS_GPS))
+                    )
+                ] = BooleanSelector()
             if group.generic:
                 all_key = f"{CONF_ALL_VALUES_PREFIX}{key}"
                 fields[vol.Required(all_key, default=bool(current.get(all_key)))] = (
@@ -393,6 +401,11 @@ class RutosOptionsFlow(OptionsFlow):
                 options[all_key] = True
             else:
                 options.pop(all_key, None)
+            if key == GROUP_GNSS:
+                if values.get(CONF_HOME_FOLLOWS_GPS):
+                    options[CONF_HOME_FOLLOWS_GPS] = True
+                else:
+                    options.pop(CONF_HOME_FOLLOWS_GPS, None)
         return options
 
     async def async_step_clients_confirm(

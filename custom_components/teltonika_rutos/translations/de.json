@@ -150,11 +150,13 @@
             "description": "Einstellungen dieser Funktion.",
             "data": {
               "interval_gnss": "Abfrage-Intervall (Sekunden)",
-              "all_values_gnss": "Sensoren für alle Werte"
+              "all_values_gnss": "Sensoren für alle Werte",
+              "home_follows_gps": "HA-Heimatort mit dem Router mitziehen"
             },
             "data_description": {
               "interval_gnss": "Standard: das allgemeine Intervall. Gilt, solange die Funktion ausgewählt ist.",
-              "all_values_gnss": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+              "all_values_gnss": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder.",
+              "home_follows_gps": "Für Router in Fahrzeugen: Der Heimatort (und die Zone „Zuhause“) folgt der GPS-Position des Routers, „zu Hause“ heißt dann „beim Fahrzeug“. Verschoben wird ab 100 m Abstand, während der Fahrt höchstens alle 10 Minuten. Aus: Der Heimatort bleibt, wo du ihn eingestellt hast."
             }
           },
           "group_wan": {
@@ -540,6 +542,10 @@
     "action_permission_denied": { "message": "Der Router-Benutzer darf das nicht. Gib seiner Gruppe in RutOS Schreibrechte auf die passende Seite (System > Administration > User Settings) und versuche es erneut." }
   },
   "issues": {
+    "home_zone_override": {
+      "title": "Zone „Zuhause“ von {router} bewegt sich nicht",
+      "description": "Die Option *HA-Heimatort mit dem Router mitziehen* ändert den Heimatort, aber eine Zone namens „Home“ aus Einstellungen → Bereiche, Labels & Zonen → Zonen (oder aus YAML) ersetzt die eingebaute Zone „Zuhause“ und bleibt, wo sie ist.\n\nLösche diese Zone (oder ihren YAML-Eintrag), damit die Zone „Zuhause“ dem Router folgt, oder schalte die Option aus."
+    },
     "wired_scan_no_permission": {
       "title": "{router} darf nicht nach Kabel-Geräten suchen",
       "description": "Die Funktion *Geräte am Kabel* braucht den Netzwerk-Scan des Routers, und der Router-Benutzer darf ihn nicht starten. Geräte am Kabel stehen deshalb auf „Unbekannt“.\n\nRouter-Weboberfläche: System → Administration → User Settings, die Gruppe des Router-Benutzers bearbeiten. Bei *Write action: Allow* den Eintrag *Status → Network → Topology* zur Liste *Write access* hinzufügen. Lesen muss ebenfalls erlaubt sein (bei *Read action: Deny* darf *Status → Network → Topology* nicht in der Liste *Read access* stehen). Speichern und die Integration neu laden. Oder die Funktion in den Optionen der Integration abwählen."

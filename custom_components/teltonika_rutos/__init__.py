@@ -44,6 +44,7 @@ from .catalog import (
 )
 from .const import (
     CONF_GROUPS,
+    CONF_HOME_FOLLOWS_GPS,
     CONF_SCHEME,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
@@ -51,6 +52,7 @@ from .const import (
 )
 from .coordinator import FirmwareCoordinator, RutosCoordinator
 from .entity import router_device_info
+from .home import async_setup_home_follow
 from .scan import TopologyScanner
 
 PLATFORMS: list[Platform] = [
@@ -102,21 +104,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: RutosConfigEntry) -> boo
     await coordinator.async_load_cached_status()
     # Reading every selected group takes ~20 s on a RUTC50. If the last run's
     # answers fit, start with them and poll right after setup instead.
-    if coordinator.status_from_cache and await coordinator.async_start_from_cache():
-        entry.async_create_background_task(
-            hass, coordinator.async_refresh(), "teltonika_rutos first poll"
-        )
-    else:
+    fast = coordinator.status_from_cache and await coordinator.async_start_from_cache()
+    if not fast:
         await coordinator.async_config_entry_first_refresh()
-    # Firmware check talks to Teltonika's FOTA server via the router (slow on
-    # mobile links); it must neither block nor delay setup.
+    # The rest runs after setup, one after the other (the router gets slow
+    # with many parallel requests): first poll, group probe, firmware check.
     entry.async_create_background_task(
-        hass, firmware.async_refresh(), "teltonika_rutos firmware check"
+        hass, _async_after_start(hass, entry, fast), "teltonika_rutos start"
     )
-    if coordinator.status_from_cache:
-        entry.async_create_background_task(
-            hass, _async_rediscover(hass, entry), "teltonika_rutos group probe"
-        )
 
     # Register the router device up front so modem sub-devices can reference
     # it by registry id (DeviceInfo.via_device is deprecated, removed in 2027.8).
@@ -133,6 +128,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: RutosConfigEntry) -> boo
         )
     else:
         ir.async_delete_issue(hass, DOMAIN, f"wired_scan_no_permission_{entry.entry_id}")
+
+    if entry.options.get(CONF_HOME_FOLLOWS_GPS) and GROUP_GNSS in {
+        g.key for g in coordinator.active_groups()
+    }:
+        async_setup_home_follow(hass, entry, coordinator)
+    else:
+        ir.async_delete_issue(hass, DOMAIN, f"home_zone_override_{entry.entry_id}")
 
     _remove_switched_off_entities(hass, entry, coordinator)
     names = await _group_names(hass)
@@ -281,6 +283,18 @@ def _update_packages_issue(
             "packages": ", ".join(names.get(g, g) for g in installed),
         },
     )
+
+
+async def _async_after_start(hass: HomeAssistant, entry: RutosConfigEntry, fast: bool) -> None:
+    """Background work after setup, in sequence."""
+    runtime = entry.runtime_data
+    if fast:
+        await runtime.coordinator.async_refresh()
+    if runtime.coordinator.status_from_cache:
+        await _async_rediscover(hass, entry)
+    # Firmware check talks to Teltonika's FOTA server via the router (slow on
+    # mobile links).
+    await runtime.firmware.async_refresh()
 
 
 async def _async_rediscover(hass: HomeAssistant, entry: RutosConfigEntry) -> None:

@@ -19,6 +19,9 @@ import aiohttp
 from .const import EP_LOGIN, EP_LOGOUT, LOGGER
 
 REQUEST_TIMEOUT = 20
+# The router's web server answers slowly under load (1-3 s per request on a
+# RUTC50); more parallel requests than this end in timeouts.
+MAX_PARALLEL = 4
 # Refresh the token a bit before the router expires it.
 TOKEN_SAFETY_MARGIN = 30
 DEFAULT_TOKEN_LIFETIME = 300
@@ -74,6 +77,8 @@ class RutosApi:
         self._token: str | None = None
         self._token_valid_until = 0.0
         self._login_lock = asyncio.Lock()
+        # Shared by everything using this router: polls, probes, scans, buttons.
+        self._slots = asyncio.Semaphore(MAX_PARALLEL)
 
     @property
     def base_url(self) -> str:
@@ -157,6 +162,17 @@ class RutosApi:
             await self.async_login()
 
     async def _raw_request(
+        self,
+        method: str,
+        path: str,
+        *,
+        json: Any | None = None,
+        auth: bool = True,
+    ) -> Any:
+        async with self._slots:
+            return await self._send(method, path, json=json, auth=auth)
+
+    async def _send(
         self,
         method: str,
         path: str,

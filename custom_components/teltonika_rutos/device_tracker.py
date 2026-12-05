@@ -58,7 +58,8 @@ class RutosGpsTracker(RutosEntity, TrackerEntity):
         """Approximate accuracy in metres."""
         gps = self.coordinator.data.gps
         if gps and gps.accuracy is not None:
-            return round(gps.accuracy * HDOP_TO_METERS, 1)
+            # Whole metres: less state churn from jitter.
+            return round(gps.accuracy * HDOP_TO_METERS)
         return 0
 
     @property
@@ -67,12 +68,13 @@ class RutosGpsTracker(RutosEntity, TrackerEntity):
         gps = self.coordinator.data.gps
         if not gps:
             return {}
+        # Rounded, and without the fix time: an attribute that changes on every
+        # poll would write a new state (and a database row) each time.
         return {
-            "altitude": gps.altitude,
-            "speed": gps.speed,
-            "course": gps.course,
+            "altitude": round(gps.altitude, -1) if gps.altitude is not None else None,
+            "speed": round(gps.speed) if gps.speed is not None else None,
+            "course": round(gps.course) if gps.course is not None else None,
             "satellites": gps.satellites,
-            "fix_time": gps.timestamp,
         }
 
 

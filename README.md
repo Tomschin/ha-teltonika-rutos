@@ -51,7 +51,7 @@ with expandable sections:
 | Firmware updates | Firmware channel | Stable | Which firmware is offered as an update. The integration asks the router every 6 hours whether Teltonika offers new firmware (fixed; independent of this option and of the router's own FOTA settings). |
 | One section per feature | Read interval, sensors for all values | see below | Settings of that feature. |
 
-## Features
+## What is read: features
 
 On setup the integration asks the router once for every feature it knows and
 offers what the router answers. Features the router cannot deliver stay visible
@@ -135,6 +135,20 @@ RUTC50. Wired devices get the same trackers as Wi-Fi devices.
   Without it, a Repairs entry explains this.
 * Deselecting both features removes all trackers. The diagnostics download never
   contains this data.
+
+### GPS: home location follows the router
+
+For routers in vans, boats or other vehicles: in the section *GPS/GNSS* of the
+options, switch on *Move Home Assistant's home location with the router*. The
+home location (and with it the home zone) then follows the router's position,
+so "home" means "at the vehicle".
+
+* It moves after more than 100 m; while driving at most every 10 minutes,
+  right away once the vehicle stops.
+* A zone named "Home" created in the zone editor or in YAML replaces the
+  built-in home zone and does not move; a Repairs entry points this out.
+* GPS speed (whole km/h), altitude (10 m) and accuracy (1 m) are rounded, so
+  jitter while parked does not write a new state on every poll.
 
 ## Advanced: raw API values
 

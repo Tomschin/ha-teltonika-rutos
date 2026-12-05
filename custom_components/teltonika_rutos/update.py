@@ -57,6 +57,12 @@ class RutosFirmwareUpdate(CoordinatorEntity[FirmwareCoordinator], UpdateEntity):
         self._attr_device_info = router_device_info(router)
 
     @property
+    def available(self) -> bool:
+        """Available while the router answers; a failed FOTA check only means
+        "no news about updates", the installed version is still known."""
+        return self._router.last_update_success
+
+    @property
     def release_url(self) -> str:
         """Model-specific firmware page in the Teltonika wiki."""
         data = self._router.data

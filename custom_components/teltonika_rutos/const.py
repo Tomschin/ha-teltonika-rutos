@@ -17,6 +17,8 @@ MIN_SCAN_INTERVAL = 10
 # unavailable (rides out a busy router or a lost request).
 MAX_STALE_POLLS = 3
 FIRMWARE_CHECK_INTERVAL = timedelta(hours=6)
+# After a failed check (router busy, FOTA server unreachable).
+FIRMWARE_RETRY_INTERVAL = timedelta(minutes=5)
 
 # Firmware channel offered by the update entity. Teltonika recommends
 # "stable" for production; "latest" has only passed internal testing.
@@ -42,6 +44,8 @@ CONF_GROUPS_OFFERED = "groups_offered"
 CONF_INTERVAL_PREFIX = "interval_"
 # Per-group switch: create sensors for every value (all_values_<group key>).
 CONF_ALL_VALUES_PREFIX = "all_values_"
+# GNSS: move Home Assistant's home location with the router (off by default).
+CONF_HOME_FOLLOWS_GPS = "home_follows_gps"
 
 # Custom values: config subentries that turn any read endpoint + JSON path
 # into a sensor, for values the integration does not know (yet).
