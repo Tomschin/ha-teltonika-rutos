@@ -100,53 +100,22 @@
   "options": {
     "step": {
       "init": {
-        "title": "Was möchtest du ändern?",
-        "menu_options": {
-          "settings": "Einstellungen (Wertegruppen, allgemeines Intervall, Firmware)",
-          "group": "Wertegruppe bearbeiten (Intervall, alle Werte)"
-        }
-      },
-      "group": {
-        "title": "Wertegruppe bearbeiten",
-        "description": "Alle Wertegruppen deines Routers. Angezeigt: Abfrage-Intervall und „alle Werte“, wenn jeder Wert ein Sensor wird. In Klammern markierte Gruppen kann der Router-Benutzer nicht lesen; sie lassen sich nicht bearbeiten.",
-        "data": {
-          "group": "Wertegruppe"
-        }
-      },
-      "group_edit": {
-        "title": "{group}",
-        "description": "Einstellungen dieser Wertegruppe.",
-        "data": {
-          "interval": "Abfrage-Intervall",
-          "all_values": "Sensoren für alle Werte anlegen"
-        },
-        "data_description": {
-          "interval": "Sekunden zwischen zwei Abfragen dieser Gruppe. Standard: {default} s.",
-          "all_values": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router in dieser Gruppe liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-        }
-      },
-      "clients_confirm": {
-        "title": "Geräte im Netz verfolgen?",
-        "description": "Diese Gruppen zeigen, welche Geräte im Netz des Routers sind (im WLAN, oder per Netzwerk-Scan alle paar Minuten am Kabel), samt Namen und Adressen. Home Assistant kann daraus erkennen, wann jemand nach Hause kommt oder geht.\n\nDas sind Daten über andere Personen (Familie, Gäste, Mitarbeiter). Schalte sie nur ein, wenn du diese Geräte überwachen darfst und die Nutzer davon wissen.\n\nJedes Gerät bekommt einen Tracker, der zunächst deaktiviert ist. Aktiviere die gewünschten unter Router-Gerät → Entitäten. Abwählen beider Gruppen entfernt alle Tracker. Der Diagnose-Download enthält diese Daten nie.",
-        "data": {
-          "confirm": "Ich darf diese Geräte verfolgen, und die Nutzer wissen davon"
-        }
-      },
-      "settings": {
+        "title": "Router-Einstellungen",
+        "description": "Alles an einem Ort: welche Funktionen Home Assistant vom Router liest, wie oft, und welche Firmware angeboten wird. Klappe eine Funktion auf, um ihr eigenes Abfrage-Intervall zu ändern.",
         "sections": {
           "values": {
-            "name": "Werte",
-            "description": "Welche Wertegruppen Home Assistant vom Router abfragt. Es werden nur Gruppen angeboten, die dein Router hat. Abgewählte Gruppen werden nicht mehr abgefragt, ihre Entitäten werden entfernt. Einzelne Entitäten kannst du zusätzlich unter Gerät → Entitäten aktivieren oder deaktivieren.",
+            "name": "Funktionen",
+            "description": "Welche Funktionen des Routers Home Assistant liest. Angeboten werden nur Funktionen, die dein Router hat; solche, die der Router-Benutzer nicht lesen darf, sind in Klammern markiert. Abgewählte Funktionen werden nicht mehr abgefragt, ihre Entitäten werden entfernt. Einzelne Entitäten kannst du zusätzlich unter Gerät → Entitäten aktivieren oder deaktivieren.",
             "data": {
-              "groups": "Wertegruppen"
+              "groups": "Funktionen"
             },
             "data_description": {
-              "groups": "Standard: alle. Weniger Gruppen bedeuten weniger Abfragen und weniger Last auf dem Router."
+              "groups": "Weniger Funktionen bedeuten weniger Abfragen und weniger Last auf dem Router."
             }
           },
           "router_polling": {
             "name": "Router-Abfrage",
-            "description": "Wie oft Home Assistant Werte über dein lokales Netz vom Router liest (kein mobiles Datenvolumen). Das allgemeine Intervall gilt für den Router selbst und für jede Wertegruppe ohne eigenes Intervall (Konfigurieren → Wertegruppe bearbeiten).",
+            "description": "Wie oft Home Assistant Werte über dein lokales Netz vom Router liest (kein mobiles Datenvolumen). Das allgemeine Intervall gilt für den Router selbst und für jede Funktion ohne eigenes Intervall.",
             "data": {
               "scan_interval": "Allgemeines Intervall (Sekunden)"
             },
@@ -163,7 +132,282 @@
             "data_description": {
               "firmware_channel": "Stable ist breit erprobt und empfohlen. Latest hat nur Teltonikas interne Tests durchlaufen – zum Testen, nicht für Router, auf die du dich verlässt."
             }
+          },
+          "group_mobile": {
+            "name": "Mobilfunk (Signal, Betreiber, Band, SIM, Modem-Knöpfe)",
+            "description": "Einstellungen dieser Funktion.",
+            "data": {
+              "interval_mobile": "Abfrage-Intervall (Sekunden)",
+              "all_values_mobile": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "interval_mobile": "Standard: das allgemeine Intervall. Gilt, solange die Funktion ausgewählt ist.",
+              "all_values_mobile": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_gnss": {
+            "name": "GPS/GNSS (Position, Geschwindigkeit, Satelliten)",
+            "description": "Einstellungen dieser Funktion.",
+            "data": {
+              "interval_gnss": "Abfrage-Intervall (Sekunden)",
+              "all_values_gnss": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "interval_gnss": "Standard: das allgemeine Intervall. Gilt, solange die Funktion ausgewählt ist.",
+              "all_values_gnss": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_wan": {
+            "name": "WAN (Verbindung, IP, Schnittstelle, letzter Start)",
+            "description": "Einstellungen dieser Funktion.",
+            "data": {
+              "interval_wan": "Abfrage-Intervall (Sekunden)",
+              "all_values_wan": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "interval_wan": "Standard: das allgemeine Intervall. Gilt, solange die Funktion ausgewählt ist.",
+              "all_values_wan": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_data_usage": {
+            "name": "Datenverbrauch (heute, Monat)",
+            "description": "Einstellungen dieser Funktion.",
+            "data": {
+              "interval_data_usage": "Abfrage-Intervall (Sekunden)"
+            },
+            "data_description": {
+              "interval_data_usage": "Standard: das allgemeine Intervall. Gilt, solange die Funktion ausgewählt ist."
+            }
+          },
+          "group_io": {
+            "name": "Digitale Ein-/Ausgänge (Pins am Stromstecker)",
+            "description": "Einstellungen dieser Funktion.",
+            "data": {
+              "interval_io": "Abfrage-Intervall (Sekunden)",
+              "all_values_io": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "interval_io": "Standard: das allgemeine Intervall. Gilt, solange die Funktion ausgewählt ist.",
+              "all_values_io": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_packages": {
+            "name": "Pakete (Update-Hinweis für installierte Pakete)",
+            "description": "Einstellungen dieser Funktion.",
+            "data": {
+              "interval_packages": "Abfrage-Intervall (Sekunden)"
+            },
+            "data_description": {
+              "interval_packages": "Standard 21600 s. Gilt, solange die Funktion ausgewählt ist."
+            }
+          },
+          "group_clients": {
+            "name": "Geräte im Netz (Präsenz: wer ist im WLAN)",
+            "description": "Einstellungen dieser Funktion.",
+            "data": {
+              "interval_clients": "Abfrage-Intervall (Sekunden)"
+            },
+            "data_description": {
+              "interval_clients": "Standard: das allgemeine Intervall. Gilt, solange die Funktion ausgewählt ist."
+            }
+          },
+          "group_clients_wired": {
+            "name": "Geräte am Kabel (Präsenz per Netzwerk-Scan)",
+            "description": "Einstellungen dieser Funktion.",
+            "data": {
+              "interval_clients_wired": "Abfrage-Intervall (Sekunden)"
+            },
+            "data_description": {
+              "interval_clients_wired": "Standard 300 s. Gilt, solange die Funktion ausgewählt ist."
+            }
+          },
+          "group_internet_connection": {
+            "name": "Internetverbindung (IPv4, IPv6, DNS online)",
+            "description": "Einstellungen dieser Funktion.",
+            "data": {
+              "interval_internet_connection": "Abfrage-Intervall (Sekunden)",
+              "all_values_internet_connection": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "interval_internet_connection": "Standard: das allgemeine Intervall. Gilt, solange die Funktion ausgewählt ist.",
+              "all_values_internet_connection": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_failover": {
+            "name": "Failover (welches WAN online ist)",
+            "description": "Einstellungen dieser Funktion.",
+            "data": {
+              "interval_failover": "Abfrage-Intervall (Sekunden)",
+              "all_values_failover": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "interval_failover": "Standard: das allgemeine Intervall. Gilt, solange die Funktion ausgewählt ist.",
+              "all_values_failover": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_sim_cards": {
+            "name": "SIM-Karten (primäre SIM, PIN-Sperre)",
+            "description": "Einstellungen dieser Funktion.",
+            "data": {
+              "interval_sim_cards": "Abfrage-Intervall (Sekunden)",
+              "all_values_sim_cards": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "interval_sim_cards": "Standard 300 s. Gilt, solange die Funktion ausgewählt ist.",
+              "all_values_sim_cards": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_sim_switch": {
+            "name": "SIM-Wechsel (Fehlzähler der Regeln)",
+            "description": "Einstellungen dieser Funktion.",
+            "data": {
+              "interval_sim_switch": "Abfrage-Intervall (Sekunden)",
+              "all_values_sim_switch": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "interval_sim_switch": "Standard 300 s. Gilt, solange die Funktion ausgewählt ist.",
+              "all_values_sim_switch": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_impulse_counter": {
+            "name": "Impulszähler (digitaler Eingang)",
+            "description": "Einstellungen dieser Funktion.",
+            "data": {
+              "interval_impulse_counter": "Abfrage-Intervall (Sekunden)",
+              "all_values_impulse_counter": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "interval_impulse_counter": "Standard: das allgemeine Intervall. Gilt, solange die Funktion ausgewählt ist.",
+              "all_values_impulse_counter": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_io_scheduler": {
+            "name": "I/O-Zeitsteuerung",
+            "description": "Einstellungen dieser Funktion.",
+            "data": {
+              "interval_io_scheduler": "Abfrage-Intervall (Sekunden)",
+              "all_values_io_scheduler": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "interval_io_scheduler": "Standard 300 s. Gilt, solange die Funktion ausgewählt ist.",
+              "all_values_io_scheduler": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_speedtest": {
+            "name": "Speedtest (letztes Ergebnis)",
+            "description": "Einstellungen dieser Funktion.",
+            "data": {
+              "interval_speedtest": "Abfrage-Intervall (Sekunden)",
+              "all_values_speedtest": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "interval_speedtest": "Standard 900 s. Gilt, solange die Funktion ausgewählt ist.",
+              "all_values_speedtest": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_data_limit": {
+            "name": "Mobilfunk-Datenlimit",
+            "description": "Einstellungen dieser Funktion.",
+            "data": {
+              "interval_data_limit": "Abfrage-Intervall (Sekunden)",
+              "all_values_data_limit": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "interval_data_limit": "Standard 300 s. Gilt, solange die Funktion ausgewählt ist.",
+              "all_values_data_limit": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_tailscale": {
+            "name": "Tailscale",
+            "description": "Einstellungen dieser Funktion.",
+            "data": {
+              "interval_tailscale": "Abfrage-Intervall (Sekunden)",
+              "all_values_tailscale": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "interval_tailscale": "Standard 300 s. Gilt, solange die Funktion ausgewählt ist.",
+              "all_values_tailscale": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_starlink": {
+            "name": "Starlink",
+            "description": "Einstellungen dieser Funktion.",
+            "data": {
+              "interval_starlink": "Abfrage-Intervall (Sekunden)",
+              "all_values_starlink": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "interval_starlink": "Standard: das allgemeine Intervall. Gilt, solange die Funktion ausgewählt ist.",
+              "all_values_starlink": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_vpn": {
+            "name": "VPN (OpenVPN, IPsec)",
+            "description": "Einstellungen dieser Funktion.",
+            "data": {
+              "interval_vpn": "Abfrage-Intervall (Sekunden)",
+              "all_values_vpn": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "interval_vpn": "Standard 300 s. Gilt, solange die Funktion ausgewählt ist.",
+              "all_values_vpn": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_wireless": {
+            "name": "WLAN-Funkmodule",
+            "description": "Einstellungen dieser Funktion.",
+            "data": {
+              "interval_wireless": "Abfrage-Intervall (Sekunden)",
+              "all_values_wireless": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "interval_wireless": "Standard 300 s. Gilt, solange die Funktion ausgewählt ist.",
+              "all_values_wireless": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_modem_firmware": {
+            "name": "Modem-Firmware",
+            "description": "Einstellungen dieser Funktion.",
+            "data": {
+              "interval_modem_firmware": "Abfrage-Intervall (Sekunden)",
+              "all_values_modem_firmware": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "interval_modem_firmware": "Standard 21600 s. Gilt, solange die Funktion ausgewählt ist.",
+              "all_values_modem_firmware": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_services": {
+            "name": "Dienste (Status aller Router-Dienste)",
+            "description": "Einstellungen dieser Funktion.",
+            "data": {
+              "interval_services": "Abfrage-Intervall (Sekunden)",
+              "all_values_services": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "interval_services": "Standard 3600 s. Gilt, solange die Funktion ausgewählt ist.",
+              "all_values_services": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_profiles": {
+            "name": "Konfigurationsprofil",
+            "description": "Einstellungen dieser Funktion.",
+            "data": {
+              "interval_profiles": "Abfrage-Intervall (Sekunden)",
+              "all_values_profiles": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "interval_profiles": "Standard 3600 s. Gilt, solange die Funktion ausgewählt ist.",
+              "all_values_profiles": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
           }
+        }
+      },
+      "clients_confirm": {
+        "title": "Geräte im Netz verfolgen?",
+        "description": "Diese Funktionen zeigen, welche Geräte im Netz des Routers sind (im WLAN, oder per Netzwerk-Scan alle paar Minuten am Kabel), samt Namen und Adressen. Home Assistant kann daraus erkennen, wann jemand nach Hause kommt oder geht.\n\nDas sind Daten über andere Personen (Familie, Gäste, Mitarbeiter). Schalte sie nur ein, wenn du diese Geräte überwachen darfst und die Nutzer davon wissen.\n\nJedes Gerät bekommt einen Tracker, der zunächst deaktiviert ist. Aktiviere die gewünschten unter Router-Gerät → Entitäten. Abwählen beider Funktionen entfernt alle Tracker. Der Diagnose-Download enthält diese Daten nie.",
+        "data": {
+          "confirm": "Ich darf diese Geräte verfolgen, und die Nutzer wissen davon"
         }
       }
     },
@@ -172,9 +416,8 @@
       "cannot_connect": "Der Router ist nicht erreichbar."
     },
     "error": {
-      "confirm_required": "Bitte bestätigen, oder den Dialog schließen, dann bleibt die Gruppe aus.",
-      "group_blocked": "Diese Gruppe kann der Router-Benutzer nicht lesen (fehlendes Recht oder Paket nicht installiert). Rechte des Router-Benutzers: System → Administration → User Settings (bei Read action Deny ist die Liste Read access eine Sperrliste: Eintrag entfernen). Danach die Integration neu laden.",
-      "group_unavailable": "Einige gewählte Gruppen kann der Router nicht liefern: Dem Router-Benutzer fehlt das Recht, oder das Paket ist nicht installiert. Wähle sie ab, oder korrigiere die Rechte (System → Administration → User Settings; bei Read action Deny ist Read access eine Sperrliste) bzw. installiere das Paket, und lade die Integration neu.",
+      "confirm_required": "Bitte bestätigen, oder den Dialog schließen, dann bleibt die Funktion aus.",
+      "group_unavailable": "Einige gewählte Funktionen kann der Router nicht liefern: Dem Router-Benutzer fehlt das Recht, oder das Paket ist nicht installiert. Wähle sie ab, oder korrigiere die Rechte (System → Administration → User Settings; bei Read action Deny ist Read access eine Sperrliste) bzw. installiere das Paket, und lade die Integration neu.",
       "not_a_number": "Der Wert „{value}“ ist keine Zahl. Wähle „Text“."
     }
   },
@@ -194,7 +437,7 @@
         "io": "Digitale Ein-/Ausgänge (Pins am Stromstecker)",
         "packages": "Pakete (Update-Hinweis für installierte Pakete)",
         "clients": "Geräte im Netz (Präsenz: wer ist im WLAN)",
-        "clients_wired": "Geräte am Kabel (Präsenz per Netzwerk-Scan, alle 5 min)",
+        "clients_wired": "Geräte am Kabel (Präsenz per Netzwerk-Scan)",
         "internet_connection": "Internetverbindung (IPv4, IPv6, DNS online)",
         "failover": "Failover (welches WAN online ist)",
         "sim_cards": "SIM-Karten (primäre SIM, PIN-Sperre)",
@@ -299,15 +542,15 @@
   "issues": {
     "wired_scan_no_permission": {
       "title": "{router} darf nicht nach Kabel-Geräten suchen",
-      "description": "Die Gruppe *Geräte am Kabel* braucht den Netzwerk-Scan des Routers, und der Router-Benutzer darf ihn nicht starten. Geräte am Kabel stehen deshalb auf „Unbekannt“.\n\nRouter-Weboberfläche: System → Administration → User Settings, die Gruppe des Router-Benutzers bearbeiten. Bei *Write action: Allow* den Eintrag *Status → Network → Topology* zur Liste *Write access* hinzufügen. Lesen muss ebenfalls erlaubt sein (bei *Read action: Deny* darf *Status → Network → Topology* nicht in der Liste *Read access* stehen). Speichern und die Integration neu laden. Oder die Gruppe in den Optionen der Integration abwählen."
+      "description": "Die Funktion *Geräte am Kabel* braucht den Netzwerk-Scan des Routers, und der Router-Benutzer darf ihn nicht starten. Geräte am Kabel stehen deshalb auf „Unbekannt“.\n\nRouter-Weboberfläche: System → Administration → User Settings, die Gruppe des Router-Benutzers bearbeiten. Bei *Write action: Allow* den Eintrag *Status → Network → Topology* zur Liste *Write access* hinzufügen. Lesen muss ebenfalls erlaubt sein (bei *Read action: Deny* darf *Status → Network → Topology* nicht in der Liste *Read access* stehen). Speichern und die Integration neu laden. Oder die Funktion in den Optionen der Integration abwählen."
     },
     "packages_unwatched": {
       "title": "Paket-Updates von {router} werden nicht überwacht",
       "description": "Auf dem Router sind Pakete installiert ({packages}), aber der Router-Benutzer darf den Paketmanager nicht lesen. Home Assistant kann dich daher nicht über Paket-Updates informieren, die auch Sicherheitskorrekturen enthalten können.\n\nRouter-Weboberfläche: System → Administration → User Settings, die Gruppe des Router-Benutzers bearbeiten. Bei *Read action: Deny* ist die Liste *Read access* eine Sperrliste: *System → Package Manager* daraus entfernen. Bei *Read action: Allow* ist sie eine Erlaubnisliste: hinzufügen. Speichern und die Integration neu laden. Du kannst diesen Hinweis ignorieren, wenn du selbst nach Paket-Updates schaust."
     },
     "group_unavailable": {
-      "title": "Wertegruppen von {router} nicht lesbar",
-      "description": "Home Assistant kann einige gewählte Wertegruppen nicht lesen.\n\nKeine Berechtigung: {no_permission}\nPaket nicht installiert: {not_installed}\n\nKeine Berechtigung: Router-Weboberfläche System → Administration → User Settings, die Gruppe des Router-Benutzers bearbeiten. Bei *Read action: Deny* ist die Liste *Read access* eine Sperrliste: die passenden Einträge entfernen (z. B. *Network*). Bei *Read action: Allow* ist sie eine Erlaubnisliste: hinzufügen.\nPaket nicht installiert: unter System → Package Manager installieren.\n\nDanach die Integration neu laden. Oder die Gruppen in den Optionen der Integration abwählen."
+      "title": "Funktionen von {router} nicht lesbar",
+      "description": "Home Assistant kann einige gewählte Funktionen nicht lesen.\n\nKeine Berechtigung: {no_permission}\nPaket nicht installiert: {not_installed}\n\nKeine Berechtigung: Router-Weboberfläche System → Administration → User Settings, die Gruppe des Router-Benutzers bearbeiten. Bei *Read action: Deny* ist die Liste *Read access* eine Sperrliste: die passenden Einträge entfernen (z. B. *Network*). Bei *Read action: Allow* ist sie eine Erlaubnisliste: hinzufügen.\nPaket nicht installiert: unter System → Package Manager installieren.\n\nDanach die Integration neu laden. Oder sie in den Optionen der Integration abwählen."
     }
   }
 }

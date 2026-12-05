@@ -100,7 +100,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: RutosConfigEntry) -> boo
     entry.runtime_data = RutosRuntimeData(api, coordinator, firmware)
 
     await coordinator.async_load_cached_status()
-    await coordinator.async_config_entry_first_refresh()
+    # Reading every selected group takes ~20 s on a RUTC50. If the last run's
+    # answers fit, start with them and poll right after setup instead.
+    if coordinator.status_from_cache and await coordinator.async_start_from_cache():
+        entry.async_create_background_task(
+            hass, coordinator.async_refresh(), "teltonika_rutos first poll"
+        )
+    else:
+        await coordinator.async_config_entry_first_refresh()
     # Firmware check talks to Teltonika's FOTA server via the router (slow on
     # mobile links); it must neither block nor delay setup.
     entry.async_create_background_task(
@@ -290,8 +297,9 @@ async def _async_rediscover(hass: HomeAssistant, entry: RutosConfigEntry) -> Non
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: RutosConfigEntry) -> None:
-    """Delete the stored group status."""
-    await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.groups").async_remove()
+    """Delete the stored group status and last answers."""
+    for name in ("groups", "values"):
+        await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.{name}").async_remove()
 
 
 async def _async_reload_on_options(hass: HomeAssistant, entry: RutosConfigEntry) -> None:

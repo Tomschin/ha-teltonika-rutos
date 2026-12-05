@@ -86,8 +86,15 @@ def test_newer_firmware_compares_numbers_only():
 WIRELESS = [
     {
         "mode": "ap",
+        "ssid": "TestNet",
         "clients": [
-            {"macaddr": "02:00:00:00:00:01", "hostname": "phone", "signal": "-44 dBm", "band": "5GHz"},
+            {
+                "macaddr": "02:00:00:00:00:01",
+                "hostname": "phone",
+                "signal": "-44 dBm",
+                "band": "5GHz",
+                "interface": "lan",
+            },
             {"macaddr": "02:00:00:00:00:02", "hostname": "*", "signal": "-70 dBm"},
         ],
     },
@@ -102,7 +109,14 @@ SCAN = {
     "start": 200,
     "stop": 232,
     "results": [
-        {"type": "wired", "mac": "02:00:00:00:00:04", "port": "LAN 1", "active": "1", "ip": "192.0.2.4"},
+        {
+            "type": "wired",
+            "mac": "02:00:00:00:00:04",
+            "port": "LAN 1",
+            "active": "1",
+            "ip": "192.0.2.4",
+            "interface": "lan",
+        },
         {"type": "wired", "mac": "02:00:00:00:00:05", "port": "-", "active": "0"},
         {"type": "wifi", "mac": "02:00:00:00:00:01", "active": "1"},
     ],
@@ -114,6 +128,7 @@ def test_clients_wifi_and_leases():
     assert set(clients) == {"02:00:00:00:00:01", "02:00:00:00:00:02", "02:00:00:00:00:03"}
     phone = clients["02:00:00:00:00:01"]
     assert (phone.connected, phone.wifi, phone.signal, phone.band) == (True, True, -44, "5GHz")
+    assert (phone.network, phone.ssid) == ("lan", "TestNet")
     # Name and address only from DHCP; "*" is no name.
     assert clients["02:00:00:00:00:02"].hostname == "sensor"
     assert clients["02:00:00:00:00:02"].ip == "192.0.2.2"
@@ -125,6 +140,7 @@ def test_clients_wired_scan():
     clients = parse.parse_clients(WIRELESS, LEASES, SCAN)
     wired = clients["02:00:00:00:00:04"]
     assert (wired.connected, wired.wired, wired.wifi, wired.port) == (True, True, False, "LAN 1")
+    assert wired.network == "lan"
     # Inactive wired device and Wi-Fi entries of the scan are not counted.
     assert "02:00:00:00:00:05" not in clients
     assert clients["02:00:00:00:00:01"].wired is False

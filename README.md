@@ -41,36 +41,38 @@ Copy `custom_components/teltonika_rutos` into your `config/custom_components/` a
 
 ## Options
 
-*Settings → Devices & services → Teltonika RutOS → Configure*
+*Settings → Devices & services → Teltonika RutOS → Configure* opens one page
+with expandable sections:
 
 | Section | Option | Default | Meaning |
 | --- | --- | --- | --- |
-| Values | Value groups | see below | Which groups are read. Deselected groups are not polled and their entities are removed. |
+| Features | Features | see below | Which router features are read. Deselected features are not polled and their entities are removed. |
 | Router polling | Interval (seconds) | 60 | How often status values are read from the router over the local network (no mobile data). Shortest allowed interval: 10 s. |
 | Firmware updates | Firmware channel | Stable | Which firmware is offered as an update. The integration asks the router every 6 hours whether Teltonika offers new firmware (fixed; independent of this option and of the router's own FOTA settings). |
+| One section per feature | Read interval, sensors for all values | see below | Settings of that feature. |
 
-## Value groups
+## Features
 
-On setup the integration asks the router once for every group it knows and
-offers what the router answers. Groups the router cannot deliver stay visible
+On setup the integration asks the router once for every feature it knows and
+offers what the router answers. Features the router cannot deliver stay visible
 in the options, marked *(no permission)*, *(package not installed)* or
-*(no device found)*. Groups your hardware lacks (e.g. GPS) are not shown.
-If a group you selected loses its permission, a notice appears under
+*(no device found)*. Features your hardware lacks (e.g. GPS) are not shown.
+If a feature you selected loses its permission, a notice appears under
 *Settings → Repairs*. After changing rights or installing packages on the
 router, reload the integration.
 
-Groups with hand-made entities have proper names and units. For the other
-groups the useful values become sensors named after the router's field.
+Features with hand-made entities have proper names and units. For the other
+features the useful values become sensors named after the router's field.
 
-*Configure → Edit a value group* has two settings per group:
+Each feature has its own section in *Configure* with two settings:
 
 * **Read interval** in seconds (defaults in the table below; "poll interval"
-  means the general interval from *Settings*).
+  means the general interval from *Router polling*).
 * **Create sensors for all values**: off by default. When on, every value the
-  router delivers in that group becomes a sensor (new ones start disabled, enable
+  router delivers for that feature becomes a sensor (new ones start disabled, enable
   them under *Device → Entities*). Turning it off removes them again.
 
-| Group | On by default | Default read interval | RutOS read right needed (tested, group "user") |
+| Feature | On by default | Default read interval | RutOS read right needed (tested, group "user") |
 |---|---|---|---|
 | Mobile, GPS/GNSS, WAN, Data usage, Digital I/O | yes | poll interval | default "user" group is enough |
 | Packages (update entity per installed package) | yes | 6 h | *System → Package Manager* |
@@ -90,12 +92,12 @@ groups the useful values become sensors named after the router's field.
 | Devices in the network (presence) | no, asks for consent | poll interval | *Network* (Wi-Fi clients); Wi-Fi hardware needed |
 | Wired devices (presence) | no, asks for consent | 5 min (= scan interval) | read and **write** *Status → Network → Topology* (starts the network scan) |
 
-The router's own answers decide: a group with no permission is reported, not
+The router's own answers decide: a feature with no permission is reported, not
 guessed. The table above was measured on a RUTC50 with RutOS 7.24.
 
 ### Devices in the network (presence detection)
 
-The group *Devices in the network* shows which devices are connected to the
+The feature *Devices in the network* shows which devices are connected to the
 router's Wi-Fi, like the router integrations for FRITZ!Box and others. It is
 off by default; switching it on asks you to confirm that you may track these
 devices, because this is data about other people.
@@ -104,12 +106,16 @@ devices, because this is data about other people.
   at first**. Enable the ones you need under *Device → Entities*. Names and IPv4
   addresses come from the router's DHCP leases.
 * *Wi-Fi clients* counts the devices connected right now.
+* Each tracker shows how the device is connected: attribute `connection`
+  (`wifi` with `ssid`, `band` and `signal_strength`, or `wired` with the LAN
+  `port`) and `network` (the router network, e.g. `lan` or a guest network).
+  The icon shows Wi-Fi or cable, crossed out while the device is away.
 * Presence means "associated with the router's Wi-Fi". Devices only holding a
   DHCP lease are not tracked (a lease lasts for hours after a device left).
 * The router user needs read access to *Network*: with *Read action: Deny*,
   remove *Network* from the *Read access* list of the user's group.
 
-**Wired devices.** The separate group *Wired devices* adds devices on the
+**Wired devices.** The separate feature *Wired devices* adds devices on the
 router's LAN ports (and behind switches). The router keeps no live list of
 them, so the integration starts the router's own network scan (*Status →
 Network → Topology*) every 5 minutes; one scan takes about 30 seconds on a
@@ -117,7 +123,7 @@ RUTC50. Wired devices get the same trackers as Wi-Fi devices.
 
 * A wired device turns **away only after up to one scan interval** (plus the
   scan time), not within seconds as on Wi-Fi. Shorten the interval in the
-  group's options if you need it faster; each scan briefly probes every address
+  feature's section of the options if you need it faster; each scan briefly probes every address
   of the LAN.
 * How long to wait for a result is taken from the router's own start/stop times
   of the previous scan; if the scan is not finished yet, the result is read
@@ -127,16 +133,16 @@ RUTC50. Wired devices get the same trackers as Wi-Fi devices.
 * Starting the scan is a write action: add *Status → Network → Topology* to the
   *Write access* list of the router user's group (*Write action: Allow*).
   Without it, a Repairs entry explains this.
-* Deselecting both groups removes all trackers. The diagnostics download never
+* Deselecting both features removes all trackers. The diagnostics download never
   contains this data.
 
 ## Advanced: raw API values
 
-Normally not needed: every value of a supported group is already an entity
+Normally not needed: every value of a supported feature is already an entity
 (enable it under *Device → Entities*). For endpoints the integration does not
 support, *Advanced: add raw API value* on the integration page turns any read
 endpoint + path into a sensor. If you find a useful endpoint, please open an
-issue and help testing, so it can become a proper group.
+issue and help testing, so it can become a proper feature.
 
 | Field | Example | Meaning |
 | --- | --- | --- |

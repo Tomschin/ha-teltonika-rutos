@@ -85,6 +85,9 @@ from .parse import (
     parse_wan,
 )
 
+# Seconds between writes of the last answers to disk.
+VALUES_SAVE_DELAY = 300
+
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
@@ -194,16 +197,57 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
             hass, 1, f"{DOMAIN}.{entry.entry_id}.groups"
         )
         self.status_from_cache = False
+        # Last answers of the router, for a fast start (see async_start_from_cache).
+        self._values_store: Store[dict[str, Any]] = Store(
+            hass, 1, f"{DOMAIN}.{entry.entry_id}.values"
+        )
         # MACs ever seen on the cable: their trackers turn "unknown" instead
         # of "away" while there is no recent scan.
         self.wired_macs: set[str] = set()
         # (start of the newest finished scan, monotonic time it was finished)
         self._scan_seen: tuple[Any, float] | None = None
 
+    def _store_data(self) -> dict[str, Any]:
+        return {"group_status": self.group_status, "wired": sorted(self.wired_macs)}
+
     async def _async_save(self) -> None:
-        await self._store.async_save(
-            {"group_status": self.group_status, "wired": sorted(self.wired_macs)}
-        )
+        await self._store.async_save(self._store_data())
+
+    def _personal_endpoints(self) -> set[str]:
+        return {ep for g in CATALOG if g.personal for ep in g.endpoints}
+
+    def _save_values(self, system: Any, raw: dict[str, Any], fetched: datetime | None) -> None:
+        """Keep the last answers for a fast next start (not data about other
+        people's devices: that is read fresh)."""
+        personal = self._personal_endpoints()
+        payload = {
+            "active": sorted(g.key for g in self.active_groups()),
+            "system": system,
+            "raw": {ep: data for ep, data in raw.items() if ep not in personal},
+            "fetched": fetched.isoformat() if fetched else None,
+        }
+        self._values_store.async_delay_save(lambda: payload, VALUES_SAVE_DELAY)
+
+    async def async_start_from_cache(self) -> bool:
+        """Set up with the answers of the last run, if they fit the current
+        selection; the first real poll then runs in the background."""
+        cached = await self._values_store.async_load()
+        if not isinstance(cached, dict) or not self.group_status:
+            return False
+        if cached.get("active") != sorted(g.key for g in self.active_groups()):
+            return False
+        system, raw = cached.get("system"), cached.get("raw")
+        if not isinstance(system, dict) or not isinstance(raw, dict):
+            return False
+        self.hardware = parse_hardware(system)
+        fetched = dt_util.parse_datetime(cached.get("fetched") or "")
+        state = self._build_state(system, raw, fetched)
+        # Personal groups were not stored: unknown until the first poll.
+        state.clients = None
+        state.wifi_clients = None
+        state.wired_fresh = None
+        self.async_set_updated_data(state)
+        return True
 
     async def async_set_scan_result(self, data: Any) -> None:
         """New result of a LAN scan started by scan.TopologyScanner."""
@@ -425,6 +469,14 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
         except RutosError as err:
             raise UpdateFailed(str(err)) from err
 
+        state = self._build_state(system, raw, dt_util.utcnow())
+        self._save_values(system, raw, state.fetched)
+        return state
+
+    def _build_state(
+        self, system: Any, raw: dict[str, Any], fetched: datetime | None
+    ) -> RutosState:
+        """Turn the router's answers into the snapshot the entities read."""
         active = {g.key for g in self.active_groups()}
 
         def group_data(key: str) -> Any:
@@ -456,7 +508,7 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
             wired = {mac for mac, c in clients.items() if c.wired}
             if not wired <= self.wired_macs:
                 self.wired_macs |= wired
-                await self._async_save()
+                self._store.async_delay_save(self._store_data, 5)
         return RutosState(
             device=device,
             modems=parse_modems(modems) if modems is not None else {},
@@ -472,7 +524,7 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
                 else None
             ),
             wired_fresh=wired_fresh,
-            fetched=dt_util.utcnow(),
+            fetched=fetched,
             raw=raw,
             flat={
                 endpoint: flatten(raw[endpoint])

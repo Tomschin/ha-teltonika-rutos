@@ -62,3 +62,13 @@ def test_flatten():
     flat = catalog.flatten({"a": {"b": 1, "c": [{"d": "x"}]}})
     assert flat
     assert all(isinstance(k, str) for k in flat)
+
+
+def test_every_feature_has_an_options_section():
+    for name in ("strings.json", "translations/de.json"):
+        sections = _strings(name)["options"]["step"]["init"]["sections"]
+        for group in catalog.CATALOG:
+            sec = sections[f"group_{group.key}"]
+            assert f"interval_{group.key}" in sec["data"], (name, group.key)
+            if group.generic:
+                assert f"all_values_{group.key}" in sec["data"], (name, group.key)

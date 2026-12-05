@@ -232,36 +232,23 @@ class RutosConfigFlow(ConfigFlow, domain=DOMAIN):
         return RutosOptionsFlow()
 
 
-CONF_GROUP = "group"
-CONF_INTERVAL = "interval"
-CONF_ALL_VALUES = "all_values"
 CONF_CONFIRM = "confirm"
 SECTION_VALUES = "values"
 SECTION_POLLING = "router_polling"
 SECTION_FIRMWARE = "firmware_updates"
+SECTION_GROUP_PREFIX = "group_"
 
 
 class RutosOptionsFlow(OptionsFlow):
-    """Value groups, polling intervals and firmware channel."""
+    """One form: features, general polling, firmware channel, and one
+    collapsed section per feature (its interval, "all values")."""
 
     def __init__(self) -> None:
-        self._group: str | None = None
         # Options waiting for the consent step (devices in the network).
         self._pending: dict[str, Any] | None = None
 
-    async def async_step_init(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Menu: general settings or one group's settings."""
-        return self.async_show_menu(step_id="init", menu_options=["settings", "group"])
-
-    async def _group_labels(
-        self, keys: list[str], details: bool = False
-    ) -> list[SelectOptionDict]:
-        """Translated group names, with the router status where it matters.
-
-        ``details`` adds the read interval and "all values" if switched on.
-        """
+    async def _group_labels(self, keys: list[str]) -> list[SelectOptionDict]:
+        """Translated feature names, with the router status where it matters."""
         runtime = getattr(self.config_entry, "runtime_data", None)
         status: dict[str, str] = runtime.coordinator.group_status if runtime else {}
         tr = await async_get_translations(
@@ -274,92 +261,139 @@ class RutosOptionsFlow(OptionsFlow):
             state = status.get(key, STATUS_OK)
             if state not in (STATUS_OK, STATUS_ERROR):
                 label += f" ({tr.get(f'{prefix}.group_status.options.{state}', state)})"
-            elif details and runtime is not None:
-                group = GROUPS_BY_KEY[key]
-                label += f" · {runtime.coordinator.group_interval(group)} s"
-                if group.generic and runtime.coordinator.all_values(group):
-                    label += f" · {tr.get(f'{prefix}.group_status.options.all_values', 'all')}"
             labels.append(SelectOptionDict(value=key, label=label))
         return labels
 
-    async def async_step_group(
+    async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Pick a selected group to edit."""
+        """All options on one page."""
         runtime = getattr(self.config_entry, "runtime_data", None)
-        if runtime is None:
-            return self.async_abort(reason="not_loaded")
-        status = runtime.coordinator.group_status
-        keys = runtime.coordinator.available_groups()
+        status: dict[str, str] = runtime.coordinator.group_status if runtime else {}
+        available = runtime.coordinator.available_groups() if runtime else list(GROUPS)
+        # Own sections only for features the router can deliver.
+        editable = [g for g in available if status.get(g, STATUS_OK) in SELECTABLE]
         errors: dict[str, str] = {}
-        if user_input is not None and user_input.get(CONF_GROUP) in keys:
-            if status.get(user_input[CONF_GROUP], STATUS_OK) in SELECTABLE:
-                self._group = user_input[CONF_GROUP]
-                return await self.async_step_group_edit()
-            errors["base"] = "group_blocked"
-        return self.async_show_form(
-            step_id="group",
-            errors=errors,
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_GROUP): SelectSelector(
-                        SelectSelectorConfig(
-                            options=await self._group_labels(keys, details=True),
-                            mode=SelectSelectorMode.LIST,
-                        )
-                    )
-                }
+        if user_input is not None:
+            options = self._apply(user_input, editable)
+            blocked = [
+                g for g in options.get(CONF_GROUPS, []) if status.get(g, STATUS_OK) not in SELECTABLE
+            ]
+            if not blocked:
+                options[CONF_GROUPS_OFFERED] = list(GROUPS)
+                before = runtime.coordinator.enabled_groups() if runtime else set()
+                personal = {g.key for g in CATALOG if g.personal}
+                if (set(options.get(CONF_GROUPS, [])) - before) & personal:
+                    self._pending = options
+                    return await self.async_step_clients_confirm()
+                return self.async_create_entry(data=options)
+            errors["base"] = "group_unavailable"
+
+        current = self.config_entry.options
+        enabled = runtime.coordinator.enabled_groups() if runtime else set(GROUPS)
+        selected = [
+            g for g in available if g in enabled and status.get(g, STATUS_OK) in SELECTABLE
+        ]
+        if user_input is not None:
+            selected = user_input.get(SECTION_VALUES, {}).get(CONF_GROUPS, selected)
+        scan = current.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+        schema: dict[Any, Any] = {
+            vol.Required(SECTION_VALUES): section(
+                vol.Schema(
+                    {
+                        vol.Optional(CONF_GROUPS, default=selected): SelectSelector(
+                            SelectSelectorConfig(
+                                options=await self._group_labels(available),
+                                multiple=True,
+                                mode=SelectSelectorMode.LIST,
+                            )
+                        ),
+                    }
+                ),
+                {"collapsed": False},
             ),
+            vol.Required(SECTION_POLLING): section(
+                vol.Schema(
+                    {
+                        vol.Required(CONF_SCAN_INTERVAL, default=scan): vol.All(
+                            vol.Coerce(int), vol.Range(min=MIN_SCAN_INTERVAL, max=3600)
+                        ),
+                    }
+                ),
+                {"collapsed": True},
+            ),
+            vol.Required(SECTION_FIRMWARE): section(
+                vol.Schema(
+                    {
+                        vol.Required(
+                            CONF_FIRMWARE_CHANNEL,
+                            default=current.get(CONF_FIRMWARE_CHANNEL, DEFAULT_FIRMWARE_CHANNEL),
+                        ): SelectSelector(
+                            SelectSelectorConfig(
+                                options=FIRMWARE_CHANNELS,
+                                mode=SelectSelectorMode.LIST,
+                                translation_key=CONF_FIRMWARE_CHANNEL,
+                            )
+                        ),
+                    }
+                ),
+                {"collapsed": True},
+            ),
+        }
+        for key in editable:
+            group = GROUPS_BY_KEY[key]
+            interval_key = f"{CONF_INTERVAL_PREFIX}{key}"
+            fields: dict[Any, Any] = {
+                vol.Required(
+                    interval_key, default=current.get(interval_key, group.interval or scan)
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=MIN_SCAN_INTERVAL,
+                        max=86400,
+                        step=1,
+                        mode=NumberSelectorMode.BOX,
+                        unit_of_measurement="s",
+                    )
+                ),
+            }
+            if group.generic:
+                all_key = f"{CONF_ALL_VALUES_PREFIX}{key}"
+                fields[vol.Required(all_key, default=bool(current.get(all_key)))] = (
+                    BooleanSelector()
+                )
+            schema[vol.Required(f"{SECTION_GROUP_PREFIX}{key}")] = section(
+                vol.Schema(fields), {"collapsed": True}
+            )
+        return self.async_show_form(
+            step_id="init", errors=errors, data_schema=vol.Schema(schema)
         )
 
-    async def async_step_group_edit(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Read interval and 'all values' switch of one group."""
-        assert self._group is not None
-        group = GROUPS_BY_KEY[self._group]
-        options = dict(self.config_entry.options)
+    def _apply(self, user_input: dict[str, Any], editable: list[str]) -> dict[str, Any]:
+        """Flat options from the form; per-feature values only if they differ
+        from the default (so a changed general interval still applies)."""
+        options: dict[str, Any] = dict(self.config_entry.options)
+        for name, value in user_input.items():
+            if isinstance(value, dict) and not name.startswith(SECTION_GROUP_PREFIX):
+                options.update(value)
         scan = options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
-        default_interval = group.interval or scan
-        interval_key = f"{CONF_INTERVAL_PREFIX}{group.key}"
-        all_key = f"{CONF_ALL_VALUES_PREFIX}{group.key}"
-        if user_input is not None:
-            interval = int(user_input[CONF_INTERVAL])
-            if interval == default_interval:
-                options.pop(interval_key, None)
-            else:
-                options[interval_key] = interval
-            if user_input.get(CONF_ALL_VALUES):
+        old_scan = self.config_entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+        for key in editable:
+            values = user_input.get(f"{SECTION_GROUP_PREFIX}{key}") or {}
+            group = GROUPS_BY_KEY[key]
+            interval_key = f"{CONF_INTERVAL_PREFIX}{key}"
+            all_key = f"{CONF_ALL_VALUES_PREFIX}{key}"
+            if interval_key in values:
+                interval = int(values[interval_key])
+                # Shown default was based on the old general interval.
+                if interval in (group.interval or scan, group.interval or old_scan):
+                    options.pop(interval_key, None)
+                else:
+                    options[interval_key] = interval
+            if values.get(all_key):
                 options[all_key] = True
             else:
                 options.pop(all_key, None)
-            return self.async_create_entry(data=options)
-        schema: dict[Any, Any] = {
-            vol.Required(
-                CONF_INTERVAL, default=options.get(interval_key, default_interval)
-            ): NumberSelector(
-                NumberSelectorConfig(
-                    min=MIN_SCAN_INTERVAL,
-                    max=86400,
-                    step=1,
-                    mode=NumberSelectorMode.BOX,
-                    unit_of_measurement="s",
-                )
-            ),
-        }
-        if group.generic:
-            schema[vol.Required(CONF_ALL_VALUES, default=bool(options.get(all_key)))] = (
-                BooleanSelector()
-            )
-        labels = await self._group_labels([group.key])
-        return self.async_show_form(
-            step_id="group_edit",
-            data_schema=vol.Schema(schema),
-            description_placeholders={
-                "group": labels[0]["label"],
-                "default": str(default_interval),
-            },
-        )
+        return options
 
     async def async_step_clients_confirm(
         self, user_input: dict[str, Any] | None = None
@@ -376,100 +410,6 @@ class RutosOptionsFlow(OptionsFlow):
             errors=errors,
             data_schema=vol.Schema(
                 {vol.Required(CONF_CONFIRM, default=False): BooleanSelector()}
-            ),
-        )
-
-    async def async_step_settings(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Value groups, polling interval, firmware channel."""
-        runtime = getattr(self.config_entry, "runtime_data", None)
-        status: dict[str, str] = runtime.coordinator.group_status if runtime else {}
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            # Sections only group the form; options stay flat.
-            options: dict[str, Any] = dict(self.config_entry.options)
-            for value in user_input.values():
-                if isinstance(value, dict):
-                    options.update(value)
-            blocked = [
-                g for g in options.get(CONF_GROUPS, []) if status.get(g, STATUS_OK) not in SELECTABLE
-            ]
-            if not blocked:
-                options[CONF_GROUPS_OFFERED] = list(GROUPS)
-                before = runtime.coordinator.enabled_groups() if runtime else set()
-                personal = {g.key for g in CATALOG if g.personal}
-                if (set(options.get(CONF_GROUPS, [])) - before) & personal:
-                    self._pending = options
-                    return await self.async_step_clients_confirm()
-                return self.async_create_entry(data=options)
-            errors["base"] = "group_unavailable"
-
-        current = self.config_entry.options
-        # Offer every group the router has; ones it cannot deliver are marked.
-        available = runtime.coordinator.available_groups() if runtime else list(GROUPS)
-        enabled = runtime.coordinator.enabled_groups() if runtime else set(GROUPS)
-        selected = [
-            g
-            for g in available
-            if g in enabled and status.get(g, STATUS_OK) in SELECTABLE
-        ]
-        if user_input is not None:
-            selected = user_input.get(SECTION_VALUES, {}).get(CONF_GROUPS, selected)
-        group_options = await self._group_labels(available)
-        return self.async_show_form(
-            errors=errors,
-            step_id="settings",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(SECTION_VALUES): section(
-                        vol.Schema(
-                            {
-                                vol.Optional(CONF_GROUPS, default=selected): SelectSelector(
-                                    SelectSelectorConfig(
-                                        options=group_options,
-                                        multiple=True,
-                                        mode=SelectSelectorMode.LIST,
-                                    )
-                                ),
-                            }
-                        ),
-                        {"collapsed": False},
-                    ),
-                    vol.Required(SECTION_POLLING): section(
-                        vol.Schema(
-                            {
-                                vol.Required(
-                                    CONF_SCAN_INTERVAL,
-                                    default=current.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
-                                ): vol.All(
-                                    vol.Coerce(int),
-                                    vol.Range(min=MIN_SCAN_INTERVAL, max=3600),
-                                ),
-                            }
-                        ),
-                        {"collapsed": False},
-                    ),
-                    vol.Required(SECTION_FIRMWARE): section(
-                        vol.Schema(
-                            {
-                                vol.Required(
-                                    CONF_FIRMWARE_CHANNEL,
-                                    default=current.get(
-                                        CONF_FIRMWARE_CHANNEL, DEFAULT_FIRMWARE_CHANNEL
-                                    ),
-                                ): SelectSelector(
-                                    SelectSelectorConfig(
-                                        options=FIRMWARE_CHANNELS,
-                                        mode=SelectSelectorMode.LIST,
-                                        translation_key=CONF_FIRMWARE_CHANNEL,
-                                    )
-                                ),
-                            }
-                        ),
-                        {"collapsed": False},
-                    ),
-                }
             ),
         )
 

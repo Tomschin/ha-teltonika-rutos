@@ -242,6 +242,9 @@ class Client:
     signal: int | None = None
     # LAN port of a wired device ("LAN 1"), if the router knows it.
     port: str | None = None
+    # Router network the device is in ("lan", "guest", ...), and the Wi-Fi name.
+    network: str | None = None
+    ssid: str | None = None
 
 
 def _norm_mac(value: Any) -> str | None:
@@ -283,6 +286,8 @@ def parse_clients(
                     wifi=True,
                     band=item.get("band"),
                     signal=_to_int(signal),
+                    network=item.get("interface") or None,
+                    ssid=iface.get("ssid") or None,
                 )
     if isinstance(leases, list):
         for item in leases:
@@ -296,6 +301,7 @@ def parse_clients(
             if hostname and hostname != "*":
                 client.hostname = client.hostname or hostname
             client.ip = client.ip or item.get("ipaddr") or None
+            client.network = client.network or item.get("interface") or None
     # Wi-Fi devices are known better from the association list above.
     for item in (scan or {}).get("results") or []:
         if not isinstance(item, dict) or item.get("type") != "wired":
@@ -312,6 +318,7 @@ def parse_clients(
         client.ip = client.ip or item.get("ip") or None
         port = item.get("port")
         client.port = port if port and port != "-" else None
+        client.network = client.network or item.get("interface") or None
     return clients
 
 

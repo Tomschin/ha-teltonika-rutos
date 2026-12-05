@@ -137,6 +137,9 @@ class RutosClientTracker(CoordinatorEntity[RutosCoordinator], ScannerEntity):
     def is_connected(self) -> bool | None:
         """In the network right now? None (unknown) for a wired device while
         the LAN scan has no recent result."""
+        if self.coordinator.data.clients is None:
+            # Not read yet (start from the stored values) or read failed.
+            return None
         client = self._current
         if client and client.connected:
             return True
@@ -168,8 +171,28 @@ class RutosClientTracker(CoordinatorEntity[RutosCoordinator], ScannerEntity):
         if not client or not client.connected:
             return {}
         if client.wifi:
-            return {"connection": "wifi", "band": client.band, "signal_strength": client.signal}
-        return {"connection": "wired", "port": client.port}
+            return {
+                "connection": "wifi",
+                "network": client.network,
+                "ssid": client.ssid,
+                "band": client.band,
+                "signal_strength": client.signal,
+            }
+        return {"connection": "wired", "network": client.network, "port": client.port}
+
+    @property
+    def icon(self) -> str:
+        """Wi-Fi or cable, as last seen; crossed out while away."""
+        client = self._current
+        wired = (client.wired and not client.wifi) if client and client.connected else (
+            self._mac in self.coordinator.wired_macs
+        )
+        connected = self.is_connected
+        if wired:
+            if connected is None:
+                return "mdi:lan-pending"
+            return "mdi:lan-connect" if connected else "mdi:lan-disconnect"
+        return "mdi:wifi" if connected else "mdi:wifi-off"
 
 
 async def async_setup_entry(
