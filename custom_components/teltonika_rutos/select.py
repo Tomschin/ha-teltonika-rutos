@@ -76,14 +76,16 @@ class RutosPrimaryWanSelect(RutosEntity, SelectEntity):
             if m.get("interface") in names
         ]
         first = next((m[0] for m in members if m[2] == link.id), None)
-        if first and (
-            changes := reorder_metrics([(m[0], m[1]) for m in members], first)
-        ):
-            await async_put(
-                self.coordinator,
-                EP_FAILOVER_MEMBERS,
-                [{"id": ident, "metric": str(metric)} for ident, metric in changes.items()],
-            )
+        if first:
+            # One member at a time: a bulk write also re-applies members whose
+            # interface no longer exists, and the router rejects the whole call.
+            changes = reorder_metrics([(m[0], m[1]) for m in members], first)
+            for ident, metric in changes.items():
+                await async_put(
+                    self.coordinator,
+                    f"{EP_FAILOVER_MEMBERS}/{ident}",
+                    {"metric": str(metric)},
+                )
         await self.coordinator.async_reread_group(GROUP_WAN_CONTROL)
 
 

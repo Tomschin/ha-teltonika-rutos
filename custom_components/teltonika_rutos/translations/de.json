@@ -557,7 +557,7 @@
     "action_failed": { "message": "Router-Aktion fehlgeschlagen: {error}" },
     "firmware_permission_denied": { "message": "Der Router-Benutzer darf die Firmware nicht aktualisieren. Gib seiner Gruppe in RutOS Schreibrechte auf System > Firmware (System > Administration > User Settings) und versuche es erneut." },
     "action_permission_denied": { "message": "Der Router-Benutzer darf das nicht. Gib seiner Gruppe in RutOS Schreibrechte auf die passende Seite (System > Administration > User Settings) und versuche es erneut." },
-    "network_permission_denied": { "message": "Der Router-Benutzer darf die Internetverbindungen nicht ändern. Gib seiner Gruppe in RutOS Schreibrechte auf Network > Interfaces und Network > Failover (System > Administration > User Settings) und versuche es erneut." }
+    "network_permission_denied": { "message": "Der Router-Benutzer darf die Internetverbindungen nicht ändern. Gib seiner Gruppe in RutOS Schreibrechte auf Network > WAN, Network > Mobile und Network > Failover (System > Administration > User Settings) und versuche es erneut." }
   },
   "issues": {
     "home_zone_override": {
