@@ -8,6 +8,7 @@ integration, or attach the (redacted) output to an issue.
     python rutos_probe.py 192.168.1.1 admin --raw      # no redaction
     python rutos_probe.py 192.168.1.1 admin --devices  # devices in the network
     python rutos_probe.py 192.168.1.1 admin --scan     # + start a topology scan
+    python rutos_probe.py 192.168.1.1 admin --wan      # WAN and failover settings
 
 Only GET requests are sent; nothing on the router is changed. Exception:
 ``--scan`` starts the router's topology scan (a network scan, no settings change).
@@ -104,6 +105,19 @@ DEVICE_ENDPOINTS = [
     "network_usage/transfers/day/status",
     "network_usage/metrics/day/status",
     "hotspot/status",
+]
+# --wan: WAN interfaces and failover (for WAN switches and failover order).
+WAN_ENDPOINTS = [
+    "interfaces/status",
+    "interfaces/config",
+    "failover/status",
+    "failover/policies/config",
+    "failover/rules/config",
+    "failover/interfaces/config",
+    "failover/members/config",
+    "failover/global",
+    "messages/status",
+    "messages/storage/status",
 ]
 
 
@@ -230,6 +244,7 @@ def main() -> int:
     ap.add_argument(
         "--scan", action="store_true", help="with --devices: also run a topology scan"
     )
+    ap.add_argument("--wan", action="store_true", help="only WAN and failover endpoints")
     ap.add_argument("-o", "--output", default="rutos_probe.json")
     args = ap.parse_args()
 
@@ -257,6 +272,8 @@ def main() -> int:
 
     if args.devices:
         paths = DEVICE_ENDPOINTS
+    elif args.wan:
+        paths = WAN_ENDPOINTS
     else:
         paths = ENDPOINTS + (EXTRA_ENDPOINTS if args.all else [])
     for path in paths:
