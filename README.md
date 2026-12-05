@@ -43,22 +43,21 @@ Copy `custom_components/teltonika_rutos` into your `config/custom_components/` a
 
 ## Options
 
-*Settings → Devices & services → Teltonika RutOS → Configure* opens one page
-with expandable sections:
+*Settings → Devices & services → Teltonika RutOS → Configure* opens one page:
 
-| Section | Option | Default | Meaning |
+| Part | Option | Default | Meaning |
 | --- | --- | --- | --- |
-| Features | Features | see below | Which router features are read. Deselected features are not polled and their entities are removed. |
-| Router polling | Interval (seconds) | 60 | How often status values are read from the router over the local network (no mobile data). Shortest allowed interval: 10 s. |
+| One line per feature | Read speed | see below | How often the feature is read, or *Off*. Features set to Off are not read and their entities are removed. |
+| *Options* below a feature | Sensors for all values, GPS home location | off | Only for features that have more settings. |
+| Read intervals | Very fast … Very rare | 30 s, 1 min, 5 min, 15 min, 1 h, 6 h | How long each read speed is, from 10 s to 30 days. *Fast* also reads the router itself (device status). All reads go over the local network (no mobile data). |
 | Firmware updates | Firmware channel | Stable | Which firmware is offered as an update. The integration asks the router every 6 hours whether Teltonika offers new firmware (fixed; independent of this option and of the router's own FOTA settings). |
-| One section per feature | Read interval, sensors for all values | see below | Settings of that feature. |
 
 ## What is read: features
 
 On setup the integration asks the router once for every feature it knows and
 offers what the router answers. Features the router cannot deliver stay visible
-in the options, marked *(no permission)*, *(package not installed)* or
-*(no device found)*. Features your hardware lacks (e.g. GPS) are not shown.
+in the options as *Not available* with the reason (no permission, package not
+installed, no device found). Features your hardware lacks (e.g. GPS) are not shown.
 If a feature you selected loses its permission, a notice appears under
 *Settings → Repairs*. After changing rights or installing packages on the
 router, reload the integration.
@@ -66,34 +65,31 @@ router, reload the integration.
 Features with hand-made entities have proper names and units. For the other
 features the useful values become sensors named after the router's field.
 
-Each feature has its own section in *Configure* with two settings:
+Features that get generic sensors have an *Options* section with
+**Create sensors for all values**: off by default. When on, every value the
+router delivers for that feature becomes a sensor (new ones start disabled,
+enable them under *Device → Entities*). Turning it off removes them again.
 
-* **Read interval** in seconds (defaults in the table below; "poll interval"
-  means the general interval from *Router polling*).
-* **Create sensors for all values**: off by default. When on, every value the
-  router delivers for that feature becomes a sensor (new ones start disabled, enable
-  them under *Device → Entities*). Turning it off removes them again.
-
-| Feature | On by default | Default read interval | RutOS read right needed (tested, group "user") |
+| Feature | On by default | Default read speed | RutOS read right needed (tested, group "user") |
 |---|---|---|---|
-| Mobile, GPS/GNSS, WAN, Data usage, Digital I/O | yes | poll interval | default "user" group is enough |
-| Packages (update entity per installed package) | yes | 6 h | *System → Package Manager* |
-| Internet connection | yes | poll interval | default |
-| Failover | yes | poll interval | *Network* |
-| SIM cards | yes | 5 min | default |
-| SIM switch | yes | 5 min | *Network* |
-| Impulse counter | yes | poll interval | default |
-| I/O scheduler | no | 5 min | default |
-| Speed test | no | 15 min | default |
-| Mobile data limit | no | 5 min | default |
-| Tailscale, Starlink | yes | 5 min / poll | default; the package must be installed |
-| VPN (OpenVPN, IPsec) | yes | 5 min | default |
-| Wi-Fi radios | no | 5 min | *Network* |
-| Modem firmware | no | 6 h | default |
-| Services, Configuration profile | no | 1 h | default |
-| Devices in the network (presence) | no, asks for consent | poll interval | *Network* (Wi-Fi clients); Wi-Fi hardware needed |
-| Wired devices (presence) | no, asks for consent | 5 min (= scan interval) | read and **write** *Status → Network → Topology* (starts the network scan) |
-| Internet connections and failover order | no | 5 min | read *Network*; switching needs **write** *Network → WAN*, *Network → Mobile* and *Network → Failover* |
+| Mobile, GPS/GNSS, WAN, Data usage, Digital I/O | yes | Fast (1 min) | default "user" group is enough |
+| Packages (update entity per installed package) | yes | Very rare (6 h) | *System → Package Manager* |
+| Internet connection | yes | Fast (1 min) | default |
+| Failover | yes | Fast (1 min) | *Network* |
+| SIM cards | yes | Normal (5 min) | default |
+| SIM switch | yes | Normal (5 min) | *Network* |
+| Impulse counter | yes | Fast (1 min) | default |
+| I/O scheduler | no | Normal (5 min) | default |
+| Speed test | no | Slow (15 min) | default |
+| Mobile data limit | no | Normal (5 min) | default |
+| Tailscale, Starlink | yes | Normal / Fast | default; the package must be installed |
+| VPN (OpenVPN, IPsec) | yes | Normal (5 min) | default |
+| Wi-Fi radios | no | Normal (5 min) | *Network* |
+| Modem firmware | no | Very rare (6 h) | default |
+| Services, Configuration profile | no | Rare (1 h) | default |
+| Devices in the network (presence) | no, asks for consent | Fast (1 min) | *Network* (Wi-Fi clients); Wi-Fi hardware needed |
+| Wired devices (presence) | no, asks for consent | Normal (5 min, = scan interval) | read and **write** *Status → Network → Topology* (starts the network scan) |
+| Internet connections and failover order | no | Normal (5 min) | read *Network*; switching needs **write** *Network → WAN*, *Network → Mobile* and *Network → Failover* |
 
 The router's own answers decide: a feature with no permission is reported, not
 guessed. The table above was measured on a RUTC50 with RutOS 7.24.
@@ -125,8 +121,8 @@ Network → Topology*) every 5 minutes; one scan takes about 30 seconds on a
 RUTC50. Wired devices get the same trackers as Wi-Fi devices.
 
 * A wired device turns **away only after up to one scan interval** (plus the
-  scan time), not within seconds as on Wi-Fi. Shorten the interval in the
-  feature's section of the options if you need it faster; each scan briefly probes every address
+  scan time), not within seconds as on Wi-Fi. Pick a faster read speed for the
+  feature in the options if you need it faster; each scan briefly probes every address
   of the LAN.
 * How long to wait for a result is taken from the router's own start/stop times
   of the previous scan; if the scan is not finished yet, the result is read
@@ -148,6 +144,13 @@ Wi-Fi used as WAN) and a select *First internet connection*.
 * The switch turns the connection on or off, like the toggle in *Network →
   WAN* or *Network → Mobile*. Turning off the connection Home Assistant is
   reached through from outside cuts that access.
+* **Remote access:** putting another connection first moves all internet
+  traffic to it. Access from outside that needs incoming connections (port
+  forwarding, a public or fixed IP of one SIM, a VPN server on the router)
+  stops working if the new first connection does not offer that (e.g. a phone
+  hotspot). Switch back from inside your network, or use remote access that
+  works outgoing (e.g. Home Assistant Cloud, Tailscale), which reconnects over
+  the new connection.
 * Wi-Fi as WAN (e.g. a phone hotspot) connects only to the network set up in
   the router (*Network → WAN*, Wi-Fi client); the switch does not choose the
   network.
@@ -161,8 +164,8 @@ Wi-Fi used as WAN) and a select *First internet connection*.
 
 ### GPS: home location follows the router
 
-For routers in vans, boats or other vehicles: in the section *GPS/GNSS* of the
-options, switch on *Move Home Assistant's home location with the router*. The
+For routers in vans, boats or other vehicles: in the *Options* below
+*GPS/GNSS* in the options, switch on *Move Home Assistant's home location with the router*. The
 home location (and with it the home zone) then follows the router's position,
 so "home" means "at the vehicle".
 

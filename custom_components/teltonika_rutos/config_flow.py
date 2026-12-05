@@ -29,9 +29,6 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.selector import (
     BooleanSelector,
-    NumberSelector,
-    NumberSelectorConfig,
-    NumberSelectorMode,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -49,11 +46,18 @@ from .api import (
 )
 from .catalog import (
     CATALOG,
+    CONF_SPEED_PREFIX,
+    CONF_TIER_PREFIX,
+    DEFAULT_TIER_SECONDS,
     GROUP_GNSS,
     GROUPS_BY_KEY,
     SELECTABLE,
-    STATUS_ERROR,
     STATUS_OK,
+    TIER_CHOICES,
+    TIERS,
+    default_tier,
+    group_tier,
+    tier_seconds,
 )
 from .catalog import (
     GROUP_KEYS as GROUPS,
@@ -71,13 +75,11 @@ from .const import (
     CONF_UNIT,
     CONF_VALUE_TYPE,
     DEFAULT_FIRMWARE_CHANNEL,
-    DEFAULT_SCAN_INTERVAL,
     DEFAULT_USERNAME,
     DOMAIN,
     EP_SYSTEM_DEVICE,
     FIRMWARE_CHANNELS,
     LOGGER,
-    MIN_SCAN_INTERVAL,
     SUBENTRY_CUSTOM_VALUE,
     VALUE_TYPE_NUMBER,
     VALUE_TYPES,
@@ -235,36 +237,32 @@ class RutosConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 CONF_CONFIRM = "confirm"
-SECTION_VALUES = "values"
-SECTION_POLLING = "router_polling"
+SECTION_INTERVALS = "read_intervals"
 SECTION_FIRMWARE = "firmware_updates"
 SECTION_GROUP_PREFIX = "group_"
+SPEED_OFF = "off"
+
+
+def _duration(seconds: int, tr: Mapping[str, str]) -> str:
+    """Readable duration: 30 s, 5 min, 6 h, 7 days."""
+    prefix = f"component.{DOMAIN}.selector.duration_unit.options"
+    for size, unit in ((86400, "days"), (3600, "h"), (60, "min")):
+        if seconds >= size and seconds % size == 0:
+            count = seconds // size
+            if unit == "days":
+                unit = "day" if count == 1 else "days"
+            return f"{count} {tr.get(f'{prefix}.{unit}', unit)}"
+    return f"{seconds} {tr.get(f'{prefix}.s', 's')}"
 
 
 class RutosOptionsFlow(OptionsFlow):
-    """One form: features, general polling, firmware channel, and one
-    collapsed section per feature (its interval, "all values")."""
+    """One form: a read speed (or off) per feature, a collapsed section with
+    the feature's own settings where it has some, the length of each speed,
+    and the firmware channel."""
 
     def __init__(self) -> None:
         # Options waiting for the consent step (devices in the network).
         self._pending: dict[str, Any] | None = None
-
-    async def _group_labels(self, keys: list[str]) -> list[SelectOptionDict]:
-        """Translated feature names, with the router status where it matters."""
-        runtime = getattr(self.config_entry, "runtime_data", None)
-        status: dict[str, str] = runtime.coordinator.group_status if runtime else {}
-        tr = await async_get_translations(
-            self.hass, self.hass.config.language, "selector", {DOMAIN}
-        )
-        prefix = f"component.{DOMAIN}.selector"
-        labels = []
-        for key in keys:
-            label = tr.get(f"{prefix}.groups.options.{key}", key)
-            state = status.get(key, STATUS_OK)
-            if state not in (STATUS_OK, STATUS_ERROR):
-                label += f" ({tr.get(f'{prefix}.group_status.options.{state}', state)})"
-            labels.append(SelectOptionDict(value=key, label=label))
-        return labels
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -273,91 +271,52 @@ class RutosOptionsFlow(OptionsFlow):
         runtime = getattr(self.config_entry, "runtime_data", None)
         status: dict[str, str] = runtime.coordinator.group_status if runtime else {}
         available = runtime.coordinator.available_groups() if runtime else list(GROUPS)
-        # Own sections only for features the router can deliver.
-        editable = [g for g in available if status.get(g, STATUS_OK) in SELECTABLE]
-        errors: dict[str, str] = {}
+        selectable = [g for g in available if status.get(g, STATUS_OK) in SELECTABLE]
         if user_input is not None:
-            options = self._apply(user_input, editable)
-            blocked = [
-                g for g in options.get(CONF_GROUPS, []) if status.get(g, STATUS_OK) not in SELECTABLE
-            ]
-            if not blocked:
-                options[CONF_GROUPS_OFFERED] = list(GROUPS)
-                before = runtime.coordinator.enabled_groups() if runtime else set()
-                personal = {g.key for g in CATALOG if g.personal}
-                if (set(options.get(CONF_GROUPS, [])) - before) & personal:
-                    self._pending = options
-                    return await self.async_step_clients_confirm()
-                return self.async_create_entry(data=options)
-            errors["base"] = "group_unavailable"
+            options = self._apply(user_input, selectable)
+            before = runtime.coordinator.enabled_groups() if runtime else set()
+            personal = {g.key for g in CATALOG if g.personal}
+            if (set(options.get(CONF_GROUPS, [])) - before) & personal:
+                self._pending = options
+                return await self.async_step_clients_confirm()
+            return self.async_create_entry(data=options)
 
         current = self.config_entry.options
         enabled = runtime.coordinator.enabled_groups() if runtime else set(GROUPS)
-        selected = [
-            g for g in available if g in enabled and status.get(g, STATUS_OK) in SELECTABLE
+        tr = await async_get_translations(
+            self.hass, self.hass.config.language, "selector", {DOMAIN}
+        )
+        prefix = f"component.{DOMAIN}.selector"
+
+        def speed_label(name: str) -> str:
+            return tr.get(f"{prefix}.read_speed.options.{name}", name)
+
+        speeds = [SelectOptionDict(value=SPEED_OFF, label=speed_label(SPEED_OFF))] + [
+            SelectOptionDict(
+                value=str(n),
+                label=f"{speed_label(f'tier_{n}')} ({_duration(tier_seconds(current, n), tr)})",
+            )
+            for n in TIERS
         ]
-        if user_input is not None:
-            selected = user_input.get(SECTION_VALUES, {}).get(CONF_GROUPS, selected)
-        scan = current.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
-        schema: dict[Any, Any] = {
-            vol.Required(SECTION_VALUES): section(
-                vol.Schema(
-                    {
-                        vol.Optional(CONF_GROUPS, default=selected): SelectSelector(
-                            SelectSelectorConfig(
-                                options=await self._group_labels(available),
-                                multiple=True,
-                                mode=SelectSelectorMode.LIST,
-                            )
-                        ),
-                    }
-                ),
-                {"collapsed": False},
-            ),
-            vol.Required(SECTION_POLLING): section(
-                vol.Schema(
-                    {
-                        vol.Required(CONF_SCAN_INTERVAL, default=scan): vol.All(
-                            vol.Coerce(int), vol.Range(min=MIN_SCAN_INTERVAL, max=3600)
-                        ),
-                    }
-                ),
-                {"collapsed": True},
-            ),
-            vol.Required(SECTION_FIRMWARE): section(
-                vol.Schema(
-                    {
-                        vol.Required(
-                            CONF_FIRMWARE_CHANNEL,
-                            default=current.get(CONF_FIRMWARE_CHANNEL, DEFAULT_FIRMWARE_CHANNEL),
-                        ): SelectSelector(
-                            SelectSelectorConfig(
-                                options=FIRMWARE_CHANNELS,
-                                mode=SelectSelectorMode.LIST,
-                                translation_key=CONF_FIRMWARE_CHANNEL,
-                            )
-                        ),
-                    }
-                ),
-                {"collapsed": True},
-            ),
-        }
-        for key in editable:
+        schema: dict[Any, Any] = {}
+        for key in available:
             group = GROUPS_BY_KEY[key]
-            interval_key = f"{CONF_INTERVAL_PREFIX}{key}"
-            fields: dict[Any, Any] = {
-                vol.Required(
-                    interval_key, default=current.get(interval_key, group.interval or scan)
-                ): NumberSelector(
-                    NumberSelectorConfig(
-                        min=MIN_SCAN_INTERVAL,
-                        max=86400,
-                        step=1,
-                        mode=NumberSelectorMode.BOX,
-                        unit_of_measurement="s",
-                    )
-                ),
-            }
+            speed_key = f"{CONF_SPEED_PREFIX}{key}"
+            if key in selectable:
+                choices = speeds
+                value = str(group_tier(current, group)) if key in enabled else SPEED_OFF
+            else:
+                state = status.get(key, STATUS_OK)
+                reason = tr.get(f"{prefix}.group_status.options.{state}", state)
+                label = f"{speed_label('unavailable')}: {reason}"
+                choices = [SelectOptionDict(value=SPEED_OFF, label=label)]
+                value = SPEED_OFF
+            schema[vol.Required(speed_key, default=value)] = SelectSelector(
+                SelectSelectorConfig(options=choices, mode=SelectSelectorMode.DROPDOWN)
+            )
+            if key not in selectable:
+                continue
+            fields: dict[Any, Any] = {}
             if key == GROUP_GNSS:
                 fields[
                     vol.Required(
@@ -369,34 +328,79 @@ class RutosOptionsFlow(OptionsFlow):
                 fields[vol.Required(all_key, default=bool(current.get(all_key)))] = (
                     BooleanSelector()
                 )
-            schema[vol.Required(f"{SECTION_GROUP_PREFIX}{key}")] = section(
-                vol.Schema(fields), {"collapsed": True}
-            )
-        return self.async_show_form(
-            step_id="init", errors=errors, data_schema=vol.Schema(schema)
-        )
+            if fields:
+                schema[vol.Required(f"{SECTION_GROUP_PREFIX}{key}")] = section(
+                    vol.Schema(fields), {"collapsed": True}
+                )
 
-    def _apply(self, user_input: dict[str, Any], editable: list[str]) -> dict[str, Any]:
-        """Flat options from the form; per-feature values only if they differ
-        from the default (so a changed general interval still applies)."""
-        options: dict[str, Any] = dict(self.config_entry.options)
-        for name, value in user_input.items():
-            if isinstance(value, dict) and not name.startswith(SECTION_GROUP_PREFIX):
-                options.update(value)
-        scan = options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
-        old_scan = self.config_entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
-        for key in editable:
-            values = user_input.get(f"{SECTION_GROUP_PREFIX}{key}") or {}
+        tier_fields: dict[Any, Any] = {}
+        for n in TIERS:
+            seconds = tier_seconds(current, n)
+            values = sorted({*TIER_CHOICES, seconds})
+            tier_fields[vol.Required(f"{CONF_TIER_PREFIX}{n}", default=str(seconds))] = (
+                SelectSelector(
+                    SelectSelectorConfig(
+                        options=[
+                            SelectOptionDict(value=str(v), label=_duration(v, tr))
+                            for v in values
+                        ],
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
+                )
+            )
+        schema[vol.Required(SECTION_INTERVALS)] = section(
+            vol.Schema(tier_fields), {"collapsed": True}
+        )
+        schema[vol.Required(SECTION_FIRMWARE)] = section(
+            vol.Schema(
+                {
+                    vol.Required(
+                        CONF_FIRMWARE_CHANNEL,
+                        default=current.get(CONF_FIRMWARE_CHANNEL, DEFAULT_FIRMWARE_CHANNEL),
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=FIRMWARE_CHANNELS,
+                            mode=SelectSelectorMode.LIST,
+                            translation_key=CONF_FIRMWARE_CHANNEL,
+                        )
+                    ),
+                }
+            ),
+            {"collapsed": True},
+        )
+        return self.async_show_form(step_id="init", data_schema=vol.Schema(schema))
+
+    def _apply(self, user_input: dict[str, Any], selectable: list[str]) -> dict[str, Any]:
+        """Flat options from the form; speeds only stored if they differ from
+        the default."""
+        options: dict[str, Any] = {
+            k: v
+            for k, v in self.config_entry.options.items()
+            # Older versions: general interval and per-feature seconds.
+            if k != CONF_SCAN_INTERVAL and not k.startswith(CONF_INTERVAL_PREFIX)
+        }
+        options.update(user_input.get(SECTION_FIRMWARE) or {})
+        for name, value in (user_input.get(SECTION_INTERVALS) or {}).items():
+            tier = int(name.removeprefix(CONF_TIER_PREFIX))
+            if int(value) == DEFAULT_TIER_SECONDS[tier]:
+                options.pop(name, None)
+            else:
+                options[name] = int(value)
+        groups = []
+        for key in selectable:
             group = GROUPS_BY_KEY[key]
-            interval_key = f"{CONF_INTERVAL_PREFIX}{key}"
-            all_key = f"{CONF_ALL_VALUES_PREFIX}{key}"
-            if interval_key in values:
-                interval = int(values[interval_key])
-                # Shown default was based on the old general interval.
-                if interval in (group.interval or scan, group.interval or old_scan):
-                    options.pop(interval_key, None)
+            speed_key = f"{CONF_SPEED_PREFIX}{key}"
+            speed = user_input.get(speed_key, SPEED_OFF)
+            if speed == SPEED_OFF:
+                options.pop(speed_key, None)
+            else:
+                groups.append(key)
+                if int(speed) == default_tier(group):
+                    options.pop(speed_key, None)
                 else:
-                    options[interval_key] = interval
+                    options[speed_key] = int(speed)
+            values = user_input.get(f"{SECTION_GROUP_PREFIX}{key}") or {}
+            all_key = f"{CONF_ALL_VALUES_PREFIX}{key}"
             if values.get(all_key):
                 options[all_key] = True
             else:
@@ -406,6 +410,8 @@ class RutosOptionsFlow(OptionsFlow):
                     options[CONF_HOME_FOLLOWS_GPS] = True
                 else:
                     options.pop(CONF_HOME_FOLLOWS_GPS, None)
+        options[CONF_GROUPS] = groups
+        options[CONF_GROUPS_OFFERED] = list(GROUPS)
         return options
 
     async def async_step_clients_confirm(

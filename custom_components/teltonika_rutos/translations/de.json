@@ -101,26 +101,244 @@
     "step": {
       "init": {
         "title": "Router-Einstellungen",
-        "description": "Alles an einem Ort: welche Funktionen Home Assistant vom Router liest, wie oft, und welche Firmware angeboten wird. Klappe eine Funktion auf, um ihr eigenes Abfrage-Intervall zu ändern.",
+        "description": "Wähle für jede Funktion, wie oft Home Assistant sie über dein lokales Netz vom Router liest (kein mobiles Datenvolumen), oder Aus. Funktionen auf Aus werden nicht gelesen, ihre Entitäten werden entfernt. Wie lang jede Stufe ist, stellst du unten unter Abfrage-Intervalle ein. Funktionen mit weiteren Einstellungen haben direkt darunter einen Bereich Optionen.",
+        "data": {
+          "speed_mobile": "Mobilfunk (Signal, Betreiber, Band, SIM, Modem-Knöpfe)",
+          "speed_gnss": "GPS/GNSS (Position, Geschwindigkeit, Satelliten)",
+          "speed_wan": "WAN (Verbindung, IP, Schnittstelle, letzter Start)",
+          "speed_data_usage": "Datenverbrauch (heute, Monat)",
+          "speed_io": "Digitale Ein-/Ausgänge (Pins am Stromstecker)",
+          "speed_packages": "Pakete (Update-Hinweis für installierte Pakete)",
+          "speed_clients": "Geräte im Netz (Präsenz: wer ist im WLAN)",
+          "speed_clients_wired": "Geräte am Kabel (Präsenz per Netzwerk-Scan)",
+          "speed_wan_control": "Internetverbindungen und Failover-Reihenfolge (Schalten braucht Schreibrechte)",
+          "speed_internet_connection": "Internetverbindung (IPv4, IPv6, DNS online)",
+          "speed_failover": "Failover (welches WAN online ist)",
+          "speed_sim_cards": "SIM-Karten (primäre SIM, PIN-Sperre)",
+          "speed_sim_switch": "SIM-Wechsel (Fehlzähler der Regeln)",
+          "speed_impulse_counter": "Impulszähler (digitaler Eingang)",
+          "speed_io_scheduler": "I/O-Zeitsteuerung",
+          "speed_speedtest": "Speedtest (letztes Ergebnis)",
+          "speed_data_limit": "Mobilfunk-Datenlimit",
+          "speed_tailscale": "Tailscale",
+          "speed_starlink": "Starlink",
+          "speed_vpn": "VPN (OpenVPN, IPsec)",
+          "speed_wireless": "WLAN-Funkmodule",
+          "speed_modem_firmware": "Modem-Firmware",
+          "speed_services": "Dienste (Status aller Router-Dienste)",
+          "speed_profiles": "Konfigurationsprofil"
+        },
         "sections": {
-          "values": {
-            "name": "Funktionen",
-            "description": "Welche Funktionen des Routers Home Assistant liest. Angeboten werden nur Funktionen, die dein Router hat; solche, die der Router-Benutzer nicht lesen darf, sind in Klammern markiert. Abgewählte Funktionen werden nicht mehr abgefragt, ihre Entitäten werden entfernt. Einzelne Entitäten kannst du zusätzlich unter Gerät → Entitäten aktivieren oder deaktivieren.",
+          "group_mobile": {
+            "name": "Optionen",
+            "description": "Weitere Einstellungen dieser Funktion.",
             "data": {
-              "groups": "Funktionen"
+              "all_values_mobile": "Sensoren für alle Werte"
             },
             "data_description": {
-              "groups": "Weniger Funktionen bedeuten weniger Abfragen und weniger Last auf dem Router."
+              "all_values_mobile": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
             }
           },
-          "router_polling": {
-            "name": "Router-Abfrage",
-            "description": "Wie oft Home Assistant Werte über dein lokales Netz vom Router liest (kein mobiles Datenvolumen). Das allgemeine Intervall gilt für den Router selbst und für jede Funktion ohne eigenes Intervall.",
+          "group_gnss": {
+            "name": "Optionen",
+            "description": "Weitere Einstellungen dieser Funktion.",
             "data": {
-              "scan_interval": "Allgemeines Intervall (Sekunden)"
+              "home_follows_gps": "HA-Heimatort mit dem Router mitziehen",
+              "all_values_gnss": "Sensoren für alle Werte"
             },
             "data_description": {
-              "scan_interval": "Standard 60. Kürzere Intervalle liefern frischere Werte, aber mehr Datenbank-Einträge und Last auf dem Router. Kürzestes erlaubtes Intervall: 10 Sekunden."
+              "home_follows_gps": "Für Router in Fahrzeugen: Der Heimatort (und die Zone „Zuhause“) folgt der GPS-Position des Routers, „zu Hause“ heißt dann „beim Fahrzeug“. Verschoben wird ab 100 m Abstand, während der Fahrt höchstens alle 10 Minuten. Aus: Der Heimatort bleibt, wo du ihn eingestellt hast.",
+              "all_values_gnss": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_wan": {
+            "name": "Optionen",
+            "description": "Weitere Einstellungen dieser Funktion.",
+            "data": {
+              "all_values_wan": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "all_values_wan": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_io": {
+            "name": "Optionen",
+            "description": "Weitere Einstellungen dieser Funktion.",
+            "data": {
+              "all_values_io": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "all_values_io": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_internet_connection": {
+            "name": "Optionen",
+            "description": "Weitere Einstellungen dieser Funktion.",
+            "data": {
+              "all_values_internet_connection": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "all_values_internet_connection": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_failover": {
+            "name": "Optionen",
+            "description": "Weitere Einstellungen dieser Funktion.",
+            "data": {
+              "all_values_failover": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "all_values_failover": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_sim_cards": {
+            "name": "Optionen",
+            "description": "Weitere Einstellungen dieser Funktion.",
+            "data": {
+              "all_values_sim_cards": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "all_values_sim_cards": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_sim_switch": {
+            "name": "Optionen",
+            "description": "Weitere Einstellungen dieser Funktion.",
+            "data": {
+              "all_values_sim_switch": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "all_values_sim_switch": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_impulse_counter": {
+            "name": "Optionen",
+            "description": "Weitere Einstellungen dieser Funktion.",
+            "data": {
+              "all_values_impulse_counter": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "all_values_impulse_counter": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_io_scheduler": {
+            "name": "Optionen",
+            "description": "Weitere Einstellungen dieser Funktion.",
+            "data": {
+              "all_values_io_scheduler": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "all_values_io_scheduler": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_speedtest": {
+            "name": "Optionen",
+            "description": "Weitere Einstellungen dieser Funktion.",
+            "data": {
+              "all_values_speedtest": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "all_values_speedtest": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_data_limit": {
+            "name": "Optionen",
+            "description": "Weitere Einstellungen dieser Funktion.",
+            "data": {
+              "all_values_data_limit": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "all_values_data_limit": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_tailscale": {
+            "name": "Optionen",
+            "description": "Weitere Einstellungen dieser Funktion.",
+            "data": {
+              "all_values_tailscale": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "all_values_tailscale": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_starlink": {
+            "name": "Optionen",
+            "description": "Weitere Einstellungen dieser Funktion.",
+            "data": {
+              "all_values_starlink": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "all_values_starlink": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_vpn": {
+            "name": "Optionen",
+            "description": "Weitere Einstellungen dieser Funktion.",
+            "data": {
+              "all_values_vpn": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "all_values_vpn": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_wireless": {
+            "name": "Optionen",
+            "description": "Weitere Einstellungen dieser Funktion.",
+            "data": {
+              "all_values_wireless": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "all_values_wireless": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_modem_firmware": {
+            "name": "Optionen",
+            "description": "Weitere Einstellungen dieser Funktion.",
+            "data": {
+              "all_values_modem_firmware": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "all_values_modem_firmware": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_services": {
+            "name": "Optionen",
+            "description": "Weitere Einstellungen dieser Funktion.",
+            "data": {
+              "all_values_services": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "all_values_services": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "group_profiles": {
+            "name": "Optionen",
+            "description": "Weitere Einstellungen dieser Funktion.",
+            "data": {
+              "all_values_profiles": "Sensoren für alle Werte"
+            },
+            "data_description": {
+              "all_values_profiles": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+            }
+          },
+          "read_intervals": {
+            "name": "Abfrage-Intervalle",
+            "description": "Wie lang jede Abfrage-Stufe ist. Kürzere Intervalle liefern frischere Werte, aber mehr Datenbank-Einträge und Last auf dem Router.",
+            "data": {
+              "tier_1": "Sehr schnell",
+              "tier_2": "Schnell",
+              "tier_3": "Normal",
+              "tier_4": "Langsam",
+              "tier_5": "Selten",
+              "tier_6": "Sehr selten"
+            },
+            "data_description": {
+              "tier_1": "Standard: 30 s.",
+              "tier_2": "Standard: 1 min. Gilt auch für den Router selbst.",
+              "tier_3": "Standard: 5 min.",
+              "tier_4": "Standard: 15 min.",
+              "tier_5": "Standard: 1 h.",
+              "tier_6": "Standard: 6 h."
             }
           },
           "firmware_updates": {
@@ -131,286 +349,6 @@
             },
             "data_description": {
               "firmware_channel": "Stable ist breit erprobt und empfohlen. Latest hat nur Teltonikas interne Tests durchlaufen – zum Testen, nicht für Router, auf die du dich verlässt."
-            }
-          },
-          "group_mobile": {
-            "name": "Mobilfunk (Signal, Betreiber, Band, SIM, Modem-Knöpfe)",
-            "description": "Einstellungen dieser Funktion.",
-            "data": {
-              "interval_mobile": "Abfrage-Intervall (Sekunden)",
-              "all_values_mobile": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "interval_mobile": "Standard: das allgemeine Intervall. Gilt, solange die Funktion ausgewählt ist.",
-              "all_values_mobile": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_gnss": {
-            "name": "GPS/GNSS (Position, Geschwindigkeit, Satelliten)",
-            "description": "Einstellungen dieser Funktion.",
-            "data": {
-              "interval_gnss": "Abfrage-Intervall (Sekunden)",
-              "all_values_gnss": "Sensoren für alle Werte",
-              "home_follows_gps": "HA-Heimatort mit dem Router mitziehen"
-            },
-            "data_description": {
-              "interval_gnss": "Standard: das allgemeine Intervall. Gilt, solange die Funktion ausgewählt ist.",
-              "all_values_gnss": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder.",
-              "home_follows_gps": "Für Router in Fahrzeugen: Der Heimatort (und die Zone „Zuhause“) folgt der GPS-Position des Routers, „zu Hause“ heißt dann „beim Fahrzeug“. Verschoben wird ab 100 m Abstand, während der Fahrt höchstens alle 10 Minuten. Aus: Der Heimatort bleibt, wo du ihn eingestellt hast."
-            }
-          },
-          "group_wan": {
-            "name": "WAN (Verbindung, IP, Schnittstelle, letzter Start)",
-            "description": "Einstellungen dieser Funktion.",
-            "data": {
-              "interval_wan": "Abfrage-Intervall (Sekunden)",
-              "all_values_wan": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "interval_wan": "Standard: das allgemeine Intervall. Gilt, solange die Funktion ausgewählt ist.",
-              "all_values_wan": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_data_usage": {
-            "name": "Datenverbrauch (heute, Monat)",
-            "description": "Einstellungen dieser Funktion.",
-            "data": {
-              "interval_data_usage": "Abfrage-Intervall (Sekunden)"
-            },
-            "data_description": {
-              "interval_data_usage": "Standard: das allgemeine Intervall. Gilt, solange die Funktion ausgewählt ist."
-            }
-          },
-          "group_io": {
-            "name": "Digitale Ein-/Ausgänge (Pins am Stromstecker)",
-            "description": "Einstellungen dieser Funktion.",
-            "data": {
-              "interval_io": "Abfrage-Intervall (Sekunden)",
-              "all_values_io": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "interval_io": "Standard: das allgemeine Intervall. Gilt, solange die Funktion ausgewählt ist.",
-              "all_values_io": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_packages": {
-            "name": "Pakete (Update-Hinweis für installierte Pakete)",
-            "description": "Einstellungen dieser Funktion.",
-            "data": {
-              "interval_packages": "Abfrage-Intervall (Sekunden)"
-            },
-            "data_description": {
-              "interval_packages": "Standard 21600 s. Gilt, solange die Funktion ausgewählt ist."
-            }
-          },
-          "group_clients": {
-            "name": "Geräte im Netz (Präsenz: wer ist im WLAN)",
-            "description": "Einstellungen dieser Funktion.",
-            "data": {
-              "interval_clients": "Abfrage-Intervall (Sekunden)"
-            },
-            "data_description": {
-              "interval_clients": "Standard: das allgemeine Intervall. Gilt, solange die Funktion ausgewählt ist."
-            }
-          },
-          "group_clients_wired": {
-            "name": "Geräte am Kabel (Präsenz per Netzwerk-Scan)",
-            "description": "Einstellungen dieser Funktion.",
-            "data": {
-              "interval_clients_wired": "Abfrage-Intervall (Sekunden)"
-            },
-            "data_description": {
-              "interval_clients_wired": "Standard 300 s. Gilt, solange die Funktion ausgewählt ist."
-            }
-          },
-          "group_wan_control": {
-            "name": "Internetverbindungen und Failover-Reihenfolge (Schalten braucht Schreibrechte)",
-            "description": "Einstellungen dieser Funktion.",
-            "data": {
-              "interval_wan_control": "Abfrage-Intervall (Sekunden)"
-            },
-            "data_description": {
-              "interval_wan_control": "Standard 300 s. Gilt, solange die Funktion ausgewählt ist."
-            }
-          },
-          "group_internet_connection": {
-            "name": "Internetverbindung (IPv4, IPv6, DNS online)",
-            "description": "Einstellungen dieser Funktion.",
-            "data": {
-              "interval_internet_connection": "Abfrage-Intervall (Sekunden)",
-              "all_values_internet_connection": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "interval_internet_connection": "Standard: das allgemeine Intervall. Gilt, solange die Funktion ausgewählt ist.",
-              "all_values_internet_connection": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_failover": {
-            "name": "Failover (welches WAN online ist)",
-            "description": "Einstellungen dieser Funktion.",
-            "data": {
-              "interval_failover": "Abfrage-Intervall (Sekunden)",
-              "all_values_failover": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "interval_failover": "Standard: das allgemeine Intervall. Gilt, solange die Funktion ausgewählt ist.",
-              "all_values_failover": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_sim_cards": {
-            "name": "SIM-Karten (primäre SIM, PIN-Sperre)",
-            "description": "Einstellungen dieser Funktion.",
-            "data": {
-              "interval_sim_cards": "Abfrage-Intervall (Sekunden)",
-              "all_values_sim_cards": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "interval_sim_cards": "Standard 300 s. Gilt, solange die Funktion ausgewählt ist.",
-              "all_values_sim_cards": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_sim_switch": {
-            "name": "SIM-Wechsel (Fehlzähler der Regeln)",
-            "description": "Einstellungen dieser Funktion.",
-            "data": {
-              "interval_sim_switch": "Abfrage-Intervall (Sekunden)",
-              "all_values_sim_switch": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "interval_sim_switch": "Standard 300 s. Gilt, solange die Funktion ausgewählt ist.",
-              "all_values_sim_switch": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_impulse_counter": {
-            "name": "Impulszähler (digitaler Eingang)",
-            "description": "Einstellungen dieser Funktion.",
-            "data": {
-              "interval_impulse_counter": "Abfrage-Intervall (Sekunden)",
-              "all_values_impulse_counter": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "interval_impulse_counter": "Standard: das allgemeine Intervall. Gilt, solange die Funktion ausgewählt ist.",
-              "all_values_impulse_counter": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_io_scheduler": {
-            "name": "I/O-Zeitsteuerung",
-            "description": "Einstellungen dieser Funktion.",
-            "data": {
-              "interval_io_scheduler": "Abfrage-Intervall (Sekunden)",
-              "all_values_io_scheduler": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "interval_io_scheduler": "Standard 300 s. Gilt, solange die Funktion ausgewählt ist.",
-              "all_values_io_scheduler": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_speedtest": {
-            "name": "Speedtest (letztes Ergebnis)",
-            "description": "Einstellungen dieser Funktion.",
-            "data": {
-              "interval_speedtest": "Abfrage-Intervall (Sekunden)",
-              "all_values_speedtest": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "interval_speedtest": "Standard 900 s. Gilt, solange die Funktion ausgewählt ist.",
-              "all_values_speedtest": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_data_limit": {
-            "name": "Mobilfunk-Datenlimit",
-            "description": "Einstellungen dieser Funktion.",
-            "data": {
-              "interval_data_limit": "Abfrage-Intervall (Sekunden)",
-              "all_values_data_limit": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "interval_data_limit": "Standard 300 s. Gilt, solange die Funktion ausgewählt ist.",
-              "all_values_data_limit": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_tailscale": {
-            "name": "Tailscale",
-            "description": "Einstellungen dieser Funktion.",
-            "data": {
-              "interval_tailscale": "Abfrage-Intervall (Sekunden)",
-              "all_values_tailscale": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "interval_tailscale": "Standard 300 s. Gilt, solange die Funktion ausgewählt ist.",
-              "all_values_tailscale": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_starlink": {
-            "name": "Starlink",
-            "description": "Einstellungen dieser Funktion.",
-            "data": {
-              "interval_starlink": "Abfrage-Intervall (Sekunden)",
-              "all_values_starlink": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "interval_starlink": "Standard: das allgemeine Intervall. Gilt, solange die Funktion ausgewählt ist.",
-              "all_values_starlink": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_vpn": {
-            "name": "VPN (OpenVPN, IPsec)",
-            "description": "Einstellungen dieser Funktion.",
-            "data": {
-              "interval_vpn": "Abfrage-Intervall (Sekunden)",
-              "all_values_vpn": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "interval_vpn": "Standard 300 s. Gilt, solange die Funktion ausgewählt ist.",
-              "all_values_vpn": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_wireless": {
-            "name": "WLAN-Funkmodule",
-            "description": "Einstellungen dieser Funktion.",
-            "data": {
-              "interval_wireless": "Abfrage-Intervall (Sekunden)",
-              "all_values_wireless": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "interval_wireless": "Standard 300 s. Gilt, solange die Funktion ausgewählt ist.",
-              "all_values_wireless": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_modem_firmware": {
-            "name": "Modem-Firmware",
-            "description": "Einstellungen dieser Funktion.",
-            "data": {
-              "interval_modem_firmware": "Abfrage-Intervall (Sekunden)",
-              "all_values_modem_firmware": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "interval_modem_firmware": "Standard 21600 s. Gilt, solange die Funktion ausgewählt ist.",
-              "all_values_modem_firmware": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_services": {
-            "name": "Dienste (Status aller Router-Dienste)",
-            "description": "Einstellungen dieser Funktion.",
-            "data": {
-              "interval_services": "Abfrage-Intervall (Sekunden)",
-              "all_values_services": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "interval_services": "Standard 3600 s. Gilt, solange die Funktion ausgewählt ist.",
-              "all_values_services": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_profiles": {
-            "name": "Konfigurationsprofil",
-            "description": "Einstellungen dieser Funktion.",
-            "data": {
-              "interval_profiles": "Abfrage-Intervall (Sekunden)",
-              "all_values_profiles": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "interval_profiles": "Standard 3600 s. Gilt, solange die Funktion ausgewählt ist.",
-              "all_values_profiles": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
             }
           }
         }
@@ -429,7 +367,6 @@
     },
     "error": {
       "confirm_required": "Bitte bestätigen, oder den Dialog schließen, dann bleibt die Funktion aus.",
-      "group_unavailable": "Einige gewählte Funktionen kann der Router nicht liefern: Dem Router-Benutzer fehlt das Recht, oder das Paket ist nicht installiert. Wähle sie ab, oder korrigiere die Rechte (System → Administration → User Settings; bei Read action Deny ist Read access eine Sperrliste) bzw. installiere das Paket, und lade die Integration neu.",
       "not_a_number": "Der Wert „{value}“ ist keine Zahl. Wähle „Text“."
     }
   },
@@ -484,36 +421,89 @@
         "stable": "Stable (empfohlen)",
         "latest": "Latest (nicht breit erprobt)"
       }
+    },
+    "read_speed": {
+      "options": {
+        "off": "Aus",
+        "unavailable": "Nicht verfügbar",
+        "tier_1": "Sehr schnell",
+        "tier_2": "Schnell",
+        "tier_3": "Normal",
+        "tier_4": "Langsam",
+        "tier_5": "Selten",
+        "tier_6": "Sehr selten"
+      }
+    },
+    "duration_unit": {
+      "options": {
+        "s": "s",
+        "min": "min",
+        "h": "h",
+        "day": "Tag",
+        "days": "Tage"
+      }
     }
   },
   "entity": {
     "binary_sensor": {
-      "wan_connected": { "name": "WAN verbunden" },
-      "gps_fix": { "name": "GPS-Fix" },
-      "roaming": { "name": "Roaming" },
-      "data_connected": { "name": "Mobile Daten" }
+      "wan_connected": {
+        "name": "WAN verbunden"
+      },
+      "gps_fix": {
+        "name": "GPS-Fix"
+      },
+      "roaming": {
+        "name": "Roaming"
+      },
+      "data_connected": {
+        "name": "Mobile Daten"
+      }
     },
     "button": {
-      "restart_connection": { "name": "Mobilverbindung neu aufbauen" },
-      "switch_sim": { "name": "SIM wechseln" },
-      "reboot_modem": { "name": "Modem neu starten" }
+      "restart_connection": {
+        "name": "Mobilverbindung neu aufbauen"
+      },
+      "switch_sim": {
+        "name": "SIM wechseln"
+      },
+      "reboot_modem": {
+        "name": "Modem neu starten"
+      }
     },
     "select": {
-      "primary_wan": { "name": "Erste Internetverbindung" }
+      "primary_wan": {
+        "name": "Erste Internetverbindung"
+      }
     },
     "switch": {
-      "wan_link": { "name": "Internet über {name}" }
+      "wan_link": {
+        "name": "Internet über {name}"
+      }
     },
     "device_tracker": {
-      "location": { "name": "Standort" }
+      "location": {
+        "name": "Standort"
+      }
     },
     "sensor": {
-      "wifi_clients": { "name": "WLAN-Clients" },
-      "last_poll": { "name": "Letzte Abfrage" },
-      "last_boot": { "name": "Letzter Start" },
-      "wan_ip": { "name": "WAN-IP" },
-      "wan_ipv6": { "name": "WAN-IPv6" },
-      "wan_interface": { "name": "WAN-Schnittstelle" },
+      "wifi_clients": {
+        "name": "WLAN-Clients"
+      },
+      "last_poll": {
+        "name": "Letzte Abfrage"
+      },
+      "last_boot": {
+        "name": "Letzter Start"
+      },
+      "wan_ip": {
+        "name": "WAN-IP"
+      },
+      "wan_ipv6": {
+        "name": "WAN-IPv6"
+      },
+      "wan_interface": {
+        "name": "WAN-Schnittstelle"
+      },
       "wan_type": {
         "name": "WAN-Typ",
         "state": {
@@ -522,42 +512,104 @@
           "wifi": "WLAN"
         }
       },
-      "data_today": { "name": "Mobile Daten heute" },
-      "data_month": { "name": "Mobile Daten diesen Monat" },
-      "signal_quality": { "name": "Signalqualität" },
-      "network_state": { "name": "Netzregistrierung" },
-      "gps_altitude": { "name": "Höhe" },
-      "gps_speed": { "name": "Geschwindigkeit" },
-      "gps_course": { "name": "Kurs" },
-      "gps_satellites": { "name": "Satelliten" },
-      "operator": { "name": "Provider" },
-      "connection_type": { "name": "Netztyp" },
-      "band": { "name": "Band" },
-      "rssi": { "name": "RSSI" },
-      "rsrp": { "name": "RSRP" },
-      "rsrq": { "name": "RSRQ" },
-      "sinr": { "name": "SINR" },
-      "modem_temperature": { "name": "Modemtemperatur" },
-      "modem_state": { "name": "Modemstatus" },
-      "sim_state": { "name": "SIM-Status" },
-      "active_sim": { "name": "Aktive SIM" },
-      "cell_id": { "name": "Zellen-ID" },
-      "iccid": { "name": "ICCID" },
-      "imei": { "name": "IMEI" }
+      "data_today": {
+        "name": "Mobile Daten heute"
+      },
+      "data_month": {
+        "name": "Mobile Daten diesen Monat"
+      },
+      "signal_quality": {
+        "name": "Signalqualität"
+      },
+      "network_state": {
+        "name": "Netzregistrierung"
+      },
+      "gps_altitude": {
+        "name": "Höhe"
+      },
+      "gps_speed": {
+        "name": "Geschwindigkeit"
+      },
+      "gps_course": {
+        "name": "Kurs"
+      },
+      "gps_satellites": {
+        "name": "Satelliten"
+      },
+      "operator": {
+        "name": "Provider"
+      },
+      "connection_type": {
+        "name": "Netztyp"
+      },
+      "band": {
+        "name": "Band"
+      },
+      "rssi": {
+        "name": "RSSI"
+      },
+      "rsrp": {
+        "name": "RSRP"
+      },
+      "rsrq": {
+        "name": "RSRQ"
+      },
+      "sinr": {
+        "name": "SINR"
+      },
+      "modem_temperature": {
+        "name": "Modemtemperatur"
+      },
+      "modem_state": {
+        "name": "Modemstatus"
+      },
+      "sim_state": {
+        "name": "SIM-Status"
+      },
+      "active_sim": {
+        "name": "Aktive SIM"
+      },
+      "cell_id": {
+        "name": "Zellen-ID"
+      },
+      "iccid": {
+        "name": "ICCID"
+      },
+      "imei": {
+        "name": "IMEI"
+      }
     },
     "update": {
-      "firmware": { "name": "Firmware" }
+      "firmware": {
+        "name": "Firmware"
+      }
     }
   },
   "exceptions": {
-    "fota_download_failed": { "message": "Firmware-Download fehlgeschlagen: {error}" },
-    "upgrade_failed": { "message": "Firmware-Update konnte nicht gestartet werden: {error}" },
-    "progress_unknown": { "message": "Der Router meldet keinen Download-Fortschritt. Bitte das Update in der Weboberfläche abschließen (System > Firmware)." },
-    "fota_timeout": { "message": "Firmware-Download wurde nicht rechtzeitig fertig." },
-    "action_failed": { "message": "Router-Aktion fehlgeschlagen: {error}" },
-    "firmware_permission_denied": { "message": "Der Router-Benutzer darf die Firmware nicht aktualisieren. Gib seiner Gruppe in RutOS Schreibrechte auf System > Firmware (System > Administration > User Settings) und versuche es erneut." },
-    "action_permission_denied": { "message": "Der Router-Benutzer darf das nicht. Gib seiner Gruppe in RutOS Schreibrechte auf die passende Seite (System > Administration > User Settings) und versuche es erneut." },
-    "network_permission_denied": { "message": "Der Router-Benutzer darf die Internetverbindungen nicht ändern. Gib seiner Gruppe in RutOS Schreibrechte auf Network > WAN, Network > Mobile und Network > Failover (System > Administration > User Settings) und versuche es erneut." }
+    "fota_download_failed": {
+      "message": "Firmware-Download fehlgeschlagen: {error}"
+    },
+    "upgrade_failed": {
+      "message": "Firmware-Update konnte nicht gestartet werden: {error}"
+    },
+    "progress_unknown": {
+      "message": "Der Router meldet keinen Download-Fortschritt. Bitte das Update in der Weboberfläche abschließen (System > Firmware)."
+    },
+    "fota_timeout": {
+      "message": "Firmware-Download wurde nicht rechtzeitig fertig."
+    },
+    "action_failed": {
+      "message": "Router-Aktion fehlgeschlagen: {error}"
+    },
+    "firmware_permission_denied": {
+      "message": "Der Router-Benutzer darf die Firmware nicht aktualisieren. Gib seiner Gruppe in RutOS Schreibrechte auf System > Firmware (System > Administration > User Settings) und versuche es erneut."
+    },
+    "action_permission_denied": {
+      "message": "Der Router-Benutzer darf das nicht. Gib seiner Gruppe in RutOS Schreibrechte auf die passende Seite (System > Administration > User Settings) und versuche es erneut."
+    },
+    "network_permission_denied": {
+      "message": "Der Router-Benutzer darf die Internetverbindungen nicht ändern. Gib seiner Gruppe in RutOS Schreibrechte auf Network > WAN, Network > Mobile und Network > Failover (System > Administration > User Settings) und versuche es erneut."
+    }
   },
   "issues": {
     "home_zone_override": {

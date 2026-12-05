@@ -12,8 +12,10 @@ user. Adding a group here is enough to offer it.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
+from typing import Any
 
 from .parse import MODEM_FIELDS
 from .redact import is_sensitive, looks_like_address
@@ -46,8 +48,8 @@ class Group:
 
     key: str
     endpoints: tuple[str, ...]
-    # Seconds between two reads; None = the general poll interval.
-    # Users can override it per group in the options (interval_<key>).
+    # Default seconds between two reads; None = the router's speed. Picks the
+    # nearest read speed (see default_tier); users can choose another speed.
     interval: int | None = None
     # Switched on for new installations.
     default: bool = True
@@ -283,6 +285,50 @@ DEFAULT_GROUPS = [g.key for g in CATALOG if g.default]
 # Groups that existed before the catalog (0.1.0); used to tell which groups a
 # user saw when saving the options with an older version.
 LEGACY_GROUPS = [GROUP_MOBILE, GROUP_GNSS, GROUP_WAN, GROUP_DATA_USAGE, GROUP_IO]
+
+# Read speeds: every feature is read at one of six speeds; the options set
+# how long each speed is. Speed 2 also reads the router itself.
+TIERS = (1, 2, 3, 4, 5, 6)
+TIER_ROUTER = 2
+DEFAULT_TIER_SECONDS = {1: 30, 2: 60, 3: 300, 4: 900, 5: 3600, 6: 21600}
+# Durations offered for a speed (seconds).
+TIER_CHOICES = (
+    10, 15, 20, 30,
+    60, 120, 300, 600, 900, 1200, 1800,
+    3600, 7200, 14400, 21600, 43200,
+    86400, 172800, 259200, 604800, 1209600, 1814400, 2592000,
+)  # fmt: skip
+# Option keys: tier_<n> = seconds of speed n; speed_<group> = speed of a group.
+CONF_TIER_PREFIX = "tier_"
+CONF_SPEED_PREFIX = "speed_"
+# Older options: one general interval (now speed 2).
+_LEGACY_SCAN_INTERVAL = "scan_interval"
+
+
+def default_tier(group: Group) -> int:
+    """Speed a group is read at unless the user picks another one."""
+    if group.interval is None:
+        return TIER_ROUTER
+    return min(
+        TIERS, key=lambda n: (abs(DEFAULT_TIER_SECONDS[n] - group.interval), n)
+    )
+
+
+def tier_seconds(options: Mapping[str, Any], tier: int) -> int:
+    """Seconds between reads at a speed."""
+    value = options.get(f"{CONF_TIER_PREFIX}{tier}")
+    if value is None and tier == TIER_ROUTER:
+        value = options.get(_LEGACY_SCAN_INTERVAL)
+    return int(value or DEFAULT_TIER_SECONDS[tier])
+
+
+def group_tier(options: Mapping[str, Any], group: Group) -> int:
+    """Speed chosen for a group (its default if none)."""
+    try:
+        tier = int(options.get(f"{CONF_SPEED_PREFIX}{group.key}") or 0)
+    except (TypeError, ValueError):
+        tier = 0
+    return tier if tier in TIERS else default_tier(group)
 
 # List items are keyed by the first of these fields, so entity ids stay
 # stable when the router reorders a list.

@@ -101,26 +101,244 @@
     "step": {
       "init": {
         "title": "Router settings",
-        "description": "Everything in one place: which features Home Assistant reads from the router, how often, and which firmware is offered. Expand a feature to change its own read interval.",
+        "description": "Choose for every feature how often Home Assistant reads it from the router over your local network (no mobile data), or Off. Features set to Off are not read and their entities are removed. How long each speed is, is set under Read intervals at the bottom. Features with more settings have an Options section right below them.",
+        "data": {
+          "speed_mobile": "Mobile (signal, operator, band, SIM, modem buttons)",
+          "speed_gnss": "GPS/GNSS (location, speed, satellites)",
+          "speed_wan": "WAN (connection, IP, interface, last boot)",
+          "speed_data_usage": "Data usage (today, month)",
+          "speed_io": "Digital I/O (input and output pins on the power connector)",
+          "speed_packages": "Packages (update notice for installed packages)",
+          "speed_clients": "Devices in the network (presence: who is on the Wi-Fi)",
+          "speed_clients_wired": "Wired devices (presence by network scan)",
+          "speed_wan_control": "Internet connections and failover order (switching needs write access)",
+          "speed_internet_connection": "Internet connection (IPv4, IPv6, DNS online)",
+          "speed_failover": "Failover (which WAN is online)",
+          "speed_sim_cards": "SIM cards (primary SIM, PIN lock)",
+          "speed_sim_switch": "SIM switch (rule fail counters)",
+          "speed_impulse_counter": "Impulse counter (digital input)",
+          "speed_io_scheduler": "I/O scheduler",
+          "speed_speedtest": "Speed test (last result)",
+          "speed_data_limit": "Mobile data limit",
+          "speed_tailscale": "Tailscale",
+          "speed_starlink": "Starlink",
+          "speed_vpn": "VPN (OpenVPN, IPsec)",
+          "speed_wireless": "Wi-Fi radios",
+          "speed_modem_firmware": "Modem firmware",
+          "speed_services": "Services (status of all router services)",
+          "speed_profiles": "Configuration profile"
+        },
         "sections": {
-          "values": {
-            "name": "Features",
-            "description": "Which router features Home Assistant reads. Only features your router has are offered; ones the router user may not read are marked in brackets. Deselected features are no longer read and their entities are removed. You can also enable or disable single entities under Device → Entities.",
+          "group_mobile": {
+            "name": "Options",
+            "description": "More settings of this feature.",
             "data": {
-              "groups": "Features"
+              "all_values_mobile": "Sensors for all values"
             },
             "data_description": {
-              "groups": "Fewer features mean fewer requests and less load on the router."
+              "all_values_mobile": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
             }
           },
-          "router_polling": {
-            "name": "Router polling",
-            "description": "How often Home Assistant reads values from the router over your local network (no mobile data). The general interval applies to the router itself and to every feature without its own interval.",
+          "group_gnss": {
+            "name": "Options",
+            "description": "More settings of this feature.",
             "data": {
-              "scan_interval": "General interval (seconds)"
+              "home_follows_gps": "Move Home Assistant's home location with the router",
+              "all_values_gnss": "Sensors for all values"
             },
             "data_description": {
-              "scan_interval": "Default 60. Shorter intervals give fresher values, but more database entries and load on the router. Shortest allowed interval: 10 seconds."
+              "home_follows_gps": "For routers in vehicles: the home location (and the home zone) follows the router's GPS position, so \"home\" means \"at the vehicle\". Moves after more than 100 m; while driving at most every 10 minutes. Off: the home location stays where you set it.",
+              "all_values_gnss": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
+            }
+          },
+          "group_wan": {
+            "name": "Options",
+            "description": "More settings of this feature.",
+            "data": {
+              "all_values_wan": "Sensors for all values"
+            },
+            "data_description": {
+              "all_values_wan": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
+            }
+          },
+          "group_io": {
+            "name": "Options",
+            "description": "More settings of this feature.",
+            "data": {
+              "all_values_io": "Sensors for all values"
+            },
+            "data_description": {
+              "all_values_io": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
+            }
+          },
+          "group_internet_connection": {
+            "name": "Options",
+            "description": "More settings of this feature.",
+            "data": {
+              "all_values_internet_connection": "Sensors for all values"
+            },
+            "data_description": {
+              "all_values_internet_connection": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
+            }
+          },
+          "group_failover": {
+            "name": "Options",
+            "description": "More settings of this feature.",
+            "data": {
+              "all_values_failover": "Sensors for all values"
+            },
+            "data_description": {
+              "all_values_failover": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
+            }
+          },
+          "group_sim_cards": {
+            "name": "Options",
+            "description": "More settings of this feature.",
+            "data": {
+              "all_values_sim_cards": "Sensors for all values"
+            },
+            "data_description": {
+              "all_values_sim_cards": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
+            }
+          },
+          "group_sim_switch": {
+            "name": "Options",
+            "description": "More settings of this feature.",
+            "data": {
+              "all_values_sim_switch": "Sensors for all values"
+            },
+            "data_description": {
+              "all_values_sim_switch": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
+            }
+          },
+          "group_impulse_counter": {
+            "name": "Options",
+            "description": "More settings of this feature.",
+            "data": {
+              "all_values_impulse_counter": "Sensors for all values"
+            },
+            "data_description": {
+              "all_values_impulse_counter": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
+            }
+          },
+          "group_io_scheduler": {
+            "name": "Options",
+            "description": "More settings of this feature.",
+            "data": {
+              "all_values_io_scheduler": "Sensors for all values"
+            },
+            "data_description": {
+              "all_values_io_scheduler": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
+            }
+          },
+          "group_speedtest": {
+            "name": "Options",
+            "description": "More settings of this feature.",
+            "data": {
+              "all_values_speedtest": "Sensors for all values"
+            },
+            "data_description": {
+              "all_values_speedtest": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
+            }
+          },
+          "group_data_limit": {
+            "name": "Options",
+            "description": "More settings of this feature.",
+            "data": {
+              "all_values_data_limit": "Sensors for all values"
+            },
+            "data_description": {
+              "all_values_data_limit": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
+            }
+          },
+          "group_tailscale": {
+            "name": "Options",
+            "description": "More settings of this feature.",
+            "data": {
+              "all_values_tailscale": "Sensors for all values"
+            },
+            "data_description": {
+              "all_values_tailscale": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
+            }
+          },
+          "group_starlink": {
+            "name": "Options",
+            "description": "More settings of this feature.",
+            "data": {
+              "all_values_starlink": "Sensors for all values"
+            },
+            "data_description": {
+              "all_values_starlink": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
+            }
+          },
+          "group_vpn": {
+            "name": "Options",
+            "description": "More settings of this feature.",
+            "data": {
+              "all_values_vpn": "Sensors for all values"
+            },
+            "data_description": {
+              "all_values_vpn": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
+            }
+          },
+          "group_wireless": {
+            "name": "Options",
+            "description": "More settings of this feature.",
+            "data": {
+              "all_values_wireless": "Sensors for all values"
+            },
+            "data_description": {
+              "all_values_wireless": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
+            }
+          },
+          "group_modem_firmware": {
+            "name": "Options",
+            "description": "More settings of this feature.",
+            "data": {
+              "all_values_modem_firmware": "Sensors for all values"
+            },
+            "data_description": {
+              "all_values_modem_firmware": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
+            }
+          },
+          "group_services": {
+            "name": "Options",
+            "description": "More settings of this feature.",
+            "data": {
+              "all_values_services": "Sensors for all values"
+            },
+            "data_description": {
+              "all_values_services": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
+            }
+          },
+          "group_profiles": {
+            "name": "Options",
+            "description": "More settings of this feature.",
+            "data": {
+              "all_values_profiles": "Sensors for all values"
+            },
+            "data_description": {
+              "all_values_profiles": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
+            }
+          },
+          "read_intervals": {
+            "name": "Read intervals",
+            "description": "How long each read speed is. Shorter intervals give fresher values, but more database entries and load on the router.",
+            "data": {
+              "tier_1": "Very fast",
+              "tier_2": "Fast",
+              "tier_3": "Normal",
+              "tier_4": "Slow",
+              "tier_5": "Rare",
+              "tier_6": "Very rare"
+            },
+            "data_description": {
+              "tier_1": "Default: 30 s.",
+              "tier_2": "Default: 1 min. Also used for the router itself.",
+              "tier_3": "Default: 5 min.",
+              "tier_4": "Default: 15 min.",
+              "tier_5": "Default: 1 h.",
+              "tier_6": "Default: 6 h."
             }
           },
           "firmware_updates": {
@@ -131,286 +349,6 @@
             },
             "data_description": {
               "firmware_channel": "Stable is widely tested and recommended. Latest has only passed Teltonika's internal tests – for testing, not for routers you rely on."
-            }
-          },
-          "group_mobile": {
-            "name": "Mobile (signal, operator, band, SIM, modem buttons)",
-            "description": "Settings of this feature.",
-            "data": {
-              "interval_mobile": "Read interval (seconds)",
-              "all_values_mobile": "Sensors for all values"
-            },
-            "data_description": {
-              "interval_mobile": "Default: the general interval. Takes effect while the feature is selected.",
-              "all_values_mobile": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_gnss": {
-            "name": "GPS/GNSS (location, speed, satellites)",
-            "description": "Settings of this feature.",
-            "data": {
-              "interval_gnss": "Read interval (seconds)",
-              "all_values_gnss": "Sensors for all values",
-              "home_follows_gps": "Move Home Assistant's home location with the router"
-            },
-            "data_description": {
-              "interval_gnss": "Default: the general interval. Takes effect while the feature is selected.",
-              "all_values_gnss": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again.",
-              "home_follows_gps": "For routers in vehicles: the home location (and the home zone) follows the router's GPS position, so \"home\" means \"at the vehicle\". Moves after more than 100 m; while driving at most every 10 minutes. Off: the home location stays where you set it."
-            }
-          },
-          "group_wan": {
-            "name": "WAN (connection, IP, interface, last boot)",
-            "description": "Settings of this feature.",
-            "data": {
-              "interval_wan": "Read interval (seconds)",
-              "all_values_wan": "Sensors for all values"
-            },
-            "data_description": {
-              "interval_wan": "Default: the general interval. Takes effect while the feature is selected.",
-              "all_values_wan": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_data_usage": {
-            "name": "Data usage (today, month)",
-            "description": "Settings of this feature.",
-            "data": {
-              "interval_data_usage": "Read interval (seconds)"
-            },
-            "data_description": {
-              "interval_data_usage": "Default: the general interval. Takes effect while the feature is selected."
-            }
-          },
-          "group_io": {
-            "name": "Digital I/O (input and output pins on the power connector)",
-            "description": "Settings of this feature.",
-            "data": {
-              "interval_io": "Read interval (seconds)",
-              "all_values_io": "Sensors for all values"
-            },
-            "data_description": {
-              "interval_io": "Default: the general interval. Takes effect while the feature is selected.",
-              "all_values_io": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_packages": {
-            "name": "Packages (update notice for installed packages)",
-            "description": "Settings of this feature.",
-            "data": {
-              "interval_packages": "Read interval (seconds)"
-            },
-            "data_description": {
-              "interval_packages": "Default 21600 s. Takes effect while the feature is selected."
-            }
-          },
-          "group_clients": {
-            "name": "Devices in the network (presence: who is on the Wi-Fi)",
-            "description": "Settings of this feature.",
-            "data": {
-              "interval_clients": "Read interval (seconds)"
-            },
-            "data_description": {
-              "interval_clients": "Default: the general interval. Takes effect while the feature is selected."
-            }
-          },
-          "group_clients_wired": {
-            "name": "Wired devices (presence by network scan)",
-            "description": "Settings of this feature.",
-            "data": {
-              "interval_clients_wired": "Read interval (seconds)"
-            },
-            "data_description": {
-              "interval_clients_wired": "Default 300 s. Takes effect while the feature is selected."
-            }
-          },
-          "group_wan_control": {
-            "name": "Internet connections and failover order (switching needs write access)",
-            "description": "Settings of this feature.",
-            "data": {
-              "interval_wan_control": "Read interval (seconds)"
-            },
-            "data_description": {
-              "interval_wan_control": "Default 300 s. Takes effect while the feature is selected."
-            }
-          },
-          "group_internet_connection": {
-            "name": "Internet connection (IPv4, IPv6, DNS online)",
-            "description": "Settings of this feature.",
-            "data": {
-              "interval_internet_connection": "Read interval (seconds)",
-              "all_values_internet_connection": "Sensors for all values"
-            },
-            "data_description": {
-              "interval_internet_connection": "Default: the general interval. Takes effect while the feature is selected.",
-              "all_values_internet_connection": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_failover": {
-            "name": "Failover (which WAN is online)",
-            "description": "Settings of this feature.",
-            "data": {
-              "interval_failover": "Read interval (seconds)",
-              "all_values_failover": "Sensors for all values"
-            },
-            "data_description": {
-              "interval_failover": "Default: the general interval. Takes effect while the feature is selected.",
-              "all_values_failover": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_sim_cards": {
-            "name": "SIM cards (primary SIM, PIN lock)",
-            "description": "Settings of this feature.",
-            "data": {
-              "interval_sim_cards": "Read interval (seconds)",
-              "all_values_sim_cards": "Sensors for all values"
-            },
-            "data_description": {
-              "interval_sim_cards": "Default 300 s. Takes effect while the feature is selected.",
-              "all_values_sim_cards": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_sim_switch": {
-            "name": "SIM switch (rule fail counters)",
-            "description": "Settings of this feature.",
-            "data": {
-              "interval_sim_switch": "Read interval (seconds)",
-              "all_values_sim_switch": "Sensors for all values"
-            },
-            "data_description": {
-              "interval_sim_switch": "Default 300 s. Takes effect while the feature is selected.",
-              "all_values_sim_switch": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_impulse_counter": {
-            "name": "Impulse counter (digital input)",
-            "description": "Settings of this feature.",
-            "data": {
-              "interval_impulse_counter": "Read interval (seconds)",
-              "all_values_impulse_counter": "Sensors for all values"
-            },
-            "data_description": {
-              "interval_impulse_counter": "Default: the general interval. Takes effect while the feature is selected.",
-              "all_values_impulse_counter": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_io_scheduler": {
-            "name": "I/O scheduler",
-            "description": "Settings of this feature.",
-            "data": {
-              "interval_io_scheduler": "Read interval (seconds)",
-              "all_values_io_scheduler": "Sensors for all values"
-            },
-            "data_description": {
-              "interval_io_scheduler": "Default 300 s. Takes effect while the feature is selected.",
-              "all_values_io_scheduler": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_speedtest": {
-            "name": "Speed test (last result)",
-            "description": "Settings of this feature.",
-            "data": {
-              "interval_speedtest": "Read interval (seconds)",
-              "all_values_speedtest": "Sensors for all values"
-            },
-            "data_description": {
-              "interval_speedtest": "Default 900 s. Takes effect while the feature is selected.",
-              "all_values_speedtest": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_data_limit": {
-            "name": "Mobile data limit",
-            "description": "Settings of this feature.",
-            "data": {
-              "interval_data_limit": "Read interval (seconds)",
-              "all_values_data_limit": "Sensors for all values"
-            },
-            "data_description": {
-              "interval_data_limit": "Default 300 s. Takes effect while the feature is selected.",
-              "all_values_data_limit": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_tailscale": {
-            "name": "Tailscale",
-            "description": "Settings of this feature.",
-            "data": {
-              "interval_tailscale": "Read interval (seconds)",
-              "all_values_tailscale": "Sensors for all values"
-            },
-            "data_description": {
-              "interval_tailscale": "Default 300 s. Takes effect while the feature is selected.",
-              "all_values_tailscale": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_starlink": {
-            "name": "Starlink",
-            "description": "Settings of this feature.",
-            "data": {
-              "interval_starlink": "Read interval (seconds)",
-              "all_values_starlink": "Sensors for all values"
-            },
-            "data_description": {
-              "interval_starlink": "Default: the general interval. Takes effect while the feature is selected.",
-              "all_values_starlink": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_vpn": {
-            "name": "VPN (OpenVPN, IPsec)",
-            "description": "Settings of this feature.",
-            "data": {
-              "interval_vpn": "Read interval (seconds)",
-              "all_values_vpn": "Sensors for all values"
-            },
-            "data_description": {
-              "interval_vpn": "Default 300 s. Takes effect while the feature is selected.",
-              "all_values_vpn": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_wireless": {
-            "name": "Wi-Fi radios",
-            "description": "Settings of this feature.",
-            "data": {
-              "interval_wireless": "Read interval (seconds)",
-              "all_values_wireless": "Sensors for all values"
-            },
-            "data_description": {
-              "interval_wireless": "Default 300 s. Takes effect while the feature is selected.",
-              "all_values_wireless": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_modem_firmware": {
-            "name": "Modem firmware",
-            "description": "Settings of this feature.",
-            "data": {
-              "interval_modem_firmware": "Read interval (seconds)",
-              "all_values_modem_firmware": "Sensors for all values"
-            },
-            "data_description": {
-              "interval_modem_firmware": "Default 21600 s. Takes effect while the feature is selected.",
-              "all_values_modem_firmware": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_services": {
-            "name": "Services (status of all router services)",
-            "description": "Settings of this feature.",
-            "data": {
-              "interval_services": "Read interval (seconds)",
-              "all_values_services": "Sensors for all values"
-            },
-            "data_description": {
-              "interval_services": "Default 3600 s. Takes effect while the feature is selected.",
-              "all_values_services": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_profiles": {
-            "name": "Configuration profile",
-            "description": "Settings of this feature.",
-            "data": {
-              "interval_profiles": "Read interval (seconds)",
-              "all_values_profiles": "Sensors for all values"
-            },
-            "data_description": {
-              "interval_profiles": "Default 3600 s. Takes effect while the feature is selected.",
-              "all_values_profiles": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
             }
           }
         }
@@ -429,7 +367,6 @@
     },
     "error": {
       "confirm_required": "Please confirm, or close this dialog to keep the feature switched off.",
-      "group_unavailable": "Some selected features cannot be read: the router user lacks the permission, or the package is not installed. Deselect them, or fix the rights (System → Administration → User Settings; with Read action Deny the Read access list is a block list) or install the package, and reload the integration.",
       "not_a_number": "The value \"{value}\" is not a number. Choose \"Text\"."
     }
   },
@@ -484,36 +421,89 @@
         "stable": "Stable (recommended)",
         "latest": "Latest (not widely tested)"
       }
+    },
+    "read_speed": {
+      "options": {
+        "off": "Off",
+        "unavailable": "Not available",
+        "tier_1": "Very fast",
+        "tier_2": "Fast",
+        "tier_3": "Normal",
+        "tier_4": "Slow",
+        "tier_5": "Rare",
+        "tier_6": "Very rare"
+      }
+    },
+    "duration_unit": {
+      "options": {
+        "s": "s",
+        "min": "min",
+        "h": "h",
+        "day": "day",
+        "days": "days"
+      }
     }
   },
   "entity": {
     "binary_sensor": {
-      "wan_connected": { "name": "WAN connected" },
-      "gps_fix": { "name": "GPS fix" },
-      "roaming": { "name": "Roaming" },
-      "data_connected": { "name": "Mobile data" }
+      "wan_connected": {
+        "name": "WAN connected"
+      },
+      "gps_fix": {
+        "name": "GPS fix"
+      },
+      "roaming": {
+        "name": "Roaming"
+      },
+      "data_connected": {
+        "name": "Mobile data"
+      }
     },
     "button": {
-      "restart_connection": { "name": "Restart mobile connection" },
-      "switch_sim": { "name": "Switch SIM" },
-      "reboot_modem": { "name": "Restart modem" }
+      "restart_connection": {
+        "name": "Restart mobile connection"
+      },
+      "switch_sim": {
+        "name": "Switch SIM"
+      },
+      "reboot_modem": {
+        "name": "Restart modem"
+      }
     },
     "select": {
-      "primary_wan": { "name": "First internet connection" }
+      "primary_wan": {
+        "name": "First internet connection"
+      }
     },
     "switch": {
-      "wan_link": { "name": "Internet via {name}" }
+      "wan_link": {
+        "name": "Internet via {name}"
+      }
     },
     "device_tracker": {
-      "location": { "name": "Location" }
+      "location": {
+        "name": "Location"
+      }
     },
     "sensor": {
-      "wifi_clients": { "name": "Wi-Fi clients" },
-      "last_poll": { "name": "Last poll" },
-      "last_boot": { "name": "Last boot" },
-      "wan_ip": { "name": "WAN IP" },
-      "wan_ipv6": { "name": "WAN IPv6" },
-      "wan_interface": { "name": "WAN interface" },
+      "wifi_clients": {
+        "name": "Wi-Fi clients"
+      },
+      "last_poll": {
+        "name": "Last poll"
+      },
+      "last_boot": {
+        "name": "Last boot"
+      },
+      "wan_ip": {
+        "name": "WAN IP"
+      },
+      "wan_ipv6": {
+        "name": "WAN IPv6"
+      },
+      "wan_interface": {
+        "name": "WAN interface"
+      },
       "wan_type": {
         "name": "WAN type",
         "state": {
@@ -522,42 +512,104 @@
           "wifi": "Wi-Fi"
         }
       },
-      "data_today": { "name": "Mobile data today" },
-      "data_month": { "name": "Mobile data this month" },
-      "signal_quality": { "name": "Signal quality" },
-      "network_state": { "name": "Network registration" },
-      "gps_altitude": { "name": "Altitude" },
-      "gps_speed": { "name": "Speed" },
-      "gps_course": { "name": "Course" },
-      "gps_satellites": { "name": "Satellites" },
-      "operator": { "name": "Operator" },
-      "connection_type": { "name": "Network type" },
-      "band": { "name": "Band" },
-      "rssi": { "name": "RSSI" },
-      "rsrp": { "name": "RSRP" },
-      "rsrq": { "name": "RSRQ" },
-      "sinr": { "name": "SINR" },
-      "modem_temperature": { "name": "Modem temperature" },
-      "modem_state": { "name": "Modem state" },
-      "sim_state": { "name": "SIM state" },
-      "active_sim": { "name": "Active SIM" },
-      "cell_id": { "name": "Cell ID" },
-      "iccid": { "name": "ICCID" },
-      "imei": { "name": "IMEI" }
+      "data_today": {
+        "name": "Mobile data today"
+      },
+      "data_month": {
+        "name": "Mobile data this month"
+      },
+      "signal_quality": {
+        "name": "Signal quality"
+      },
+      "network_state": {
+        "name": "Network registration"
+      },
+      "gps_altitude": {
+        "name": "Altitude"
+      },
+      "gps_speed": {
+        "name": "Speed"
+      },
+      "gps_course": {
+        "name": "Course"
+      },
+      "gps_satellites": {
+        "name": "Satellites"
+      },
+      "operator": {
+        "name": "Operator"
+      },
+      "connection_type": {
+        "name": "Network type"
+      },
+      "band": {
+        "name": "Band"
+      },
+      "rssi": {
+        "name": "RSSI"
+      },
+      "rsrp": {
+        "name": "RSRP"
+      },
+      "rsrq": {
+        "name": "RSRQ"
+      },
+      "sinr": {
+        "name": "SINR"
+      },
+      "modem_temperature": {
+        "name": "Modem temperature"
+      },
+      "modem_state": {
+        "name": "Modem state"
+      },
+      "sim_state": {
+        "name": "SIM state"
+      },
+      "active_sim": {
+        "name": "Active SIM"
+      },
+      "cell_id": {
+        "name": "Cell ID"
+      },
+      "iccid": {
+        "name": "ICCID"
+      },
+      "imei": {
+        "name": "IMEI"
+      }
     },
     "update": {
-      "firmware": { "name": "Firmware" }
+      "firmware": {
+        "name": "Firmware"
+      }
     }
   },
   "exceptions": {
-    "fota_download_failed": { "message": "Firmware download failed: {error}" },
-    "upgrade_failed": { "message": "Firmware upgrade could not be started: {error}" },
-    "progress_unknown": { "message": "The router did not report download progress. Finish the update in the router's web UI (System > Firmware)." },
-    "fota_timeout": { "message": "Firmware download did not finish in time." },
-    "action_failed": { "message": "Router action failed: {error}" },
-    "firmware_permission_denied": { "message": "The router user is not allowed to update the firmware. In RutOS, give its group write access to System > Firmware (System > Administration > User Settings), then try again." },
-    "action_permission_denied": { "message": "The router user is not allowed to do this. In RutOS, give its group write access to the matching page (System > Administration > User Settings), then try again." },
-    "network_permission_denied": { "message": "The router user is not allowed to change the internet connections. In RutOS, give its group write access to Network > WAN, Network > Mobile and Network > Failover (System > Administration > User Settings), then try again." }
+    "fota_download_failed": {
+      "message": "Firmware download failed: {error}"
+    },
+    "upgrade_failed": {
+      "message": "Firmware upgrade could not be started: {error}"
+    },
+    "progress_unknown": {
+      "message": "The router did not report download progress. Finish the update in the router's web UI (System > Firmware)."
+    },
+    "fota_timeout": {
+      "message": "Firmware download did not finish in time."
+    },
+    "action_failed": {
+      "message": "Router action failed: {error}"
+    },
+    "firmware_permission_denied": {
+      "message": "The router user is not allowed to update the firmware. In RutOS, give its group write access to System > Firmware (System > Administration > User Settings), then try again."
+    },
+    "action_permission_denied": {
+      "message": "The router user is not allowed to do this. In RutOS, give its group write access to the matching page (System > Administration > User Settings), then try again."
+    },
+    "network_permission_denied": {
+      "message": "The router user is not allowed to change the internet connections. In RutOS, give its group write access to Network > WAN, Network > Mobile and Network > Failover (System > Administration > User Settings), then try again."
+    }
   },
   "issues": {
     "home_zone_override": {

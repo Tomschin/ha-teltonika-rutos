@@ -8,7 +8,6 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     CONF_HOST,
     CONF_PASSWORD,
-    CONF_SCAN_INTERVAL,
     CONF_USERNAME,
     CONF_VERIFY_SSL,
     Platform,
@@ -39,6 +38,8 @@ from .catalog import (
     STATUS_NO_PERMISSION,
     STATUS_NOT_INSTALLED,
     STATUS_OK,
+    TIER_ROUTER,
+    tier_seconds,
 )
 from .catalog import (
     GROUP_KEYS as GROUPS,
@@ -47,7 +48,6 @@ from .const import (
     CONF_GROUPS,
     CONF_HOME_FOLLOWS_GPS,
     CONF_SCHEME,
-    DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     LOGGER,
 )
@@ -99,7 +99,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: RutosConfigEntry) -> boo
     except RutosError as err:
         raise ConfigEntryNotReady(str(err)) from err
 
-    interval = entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+    interval = tier_seconds(entry.options, TIER_ROUTER)
     coordinator = RutosCoordinator(hass, entry, api, interval)
     firmware = FirmwareCoordinator(hass, entry, api)
     entry.runtime_data = RutosRuntimeData(api, coordinator, firmware)

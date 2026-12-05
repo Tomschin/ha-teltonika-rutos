@@ -49,6 +49,8 @@ from .catalog import (
     STATUS_OK,
     Group,
     flatten,
+    group_tier,
+    tier_seconds,
 )
 from .const import (
     CONF_ALL_VALUES_PREFIX,
@@ -56,7 +58,6 @@ from .const import (
     CONF_FIRMWARE_CHANNEL,
     CONF_GROUPS,
     CONF_GROUPS_OFFERED,
-    CONF_INTERVAL_PREFIX,
     DEFAULT_FIRMWARE_CHANNEL,
     DOMAIN,
     EP_FW_DEVICE,
@@ -340,13 +341,9 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
         await self.async_refresh()
 
     def group_interval(self, group: Group) -> int:
-        """Seconds between reads of a group (option, else catalog, else general)."""
-        custom = self.config_entry.options.get(f"{CONF_INTERVAL_PREFIX}{group.key}")
-        if custom:
-            return int(custom)
-        if group.interval:
-            return group.interval
-        return int(self._base_interval.total_seconds())
+        """Seconds between reads of a group (its read speed)."""
+        options = self.config_entry.options
+        return tier_seconds(options, group_tier(options, group))
 
     def all_values(self, group: Group) -> bool:
         """Create sensors for every value of this group (option, default off)?"""

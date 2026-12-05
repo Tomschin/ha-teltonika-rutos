@@ -64,14 +64,30 @@ def test_flatten():
     assert all(isinstance(k, str) for k in flat)
 
 
-def test_every_feature_has_an_options_section():
+def test_every_feature_has_a_speed_field():
     for name in ("strings.json", "translations/de.json"):
-        sections = _strings(name)["options"]["step"]["init"]["sections"]
+        step = _strings(name)["options"]["step"]["init"]
         for group in catalog.CATALOG:
-            sec = sections[f"group_{group.key}"]
-            assert f"interval_{group.key}" in sec["data"], (name, group.key)
+            assert f"speed_{group.key}" in step["data"], (name, group.key)
             if group.generic:
+                sec = step["sections"][f"group_{group.key}"]
                 assert f"all_values_{group.key}" in sec["data"], (name, group.key)
+        tiers = step["sections"]["read_intervals"]["data"]
+        assert set(tiers) == {f"tier_{n}" for n in catalog.TIERS}
+
+
+def test_read_speeds():
+    by_key = catalog.GROUPS_BY_KEY
+    assert catalog.default_tier(by_key[catalog.GROUP_MOBILE]) == 2
+    assert catalog.default_tier(by_key[catalog.GROUP_PACKAGES]) == 6
+    assert all(v in catalog.TIER_CHOICES for v in catalog.DEFAULT_TIER_SECONDS.values())
+    # Older options: the general interval becomes speed 2.
+    assert catalog.tier_seconds({"scan_interval": 120}, 2) == 120
+    assert catalog.tier_seconds({"scan_interval": 120, "tier_2": 30}, 2) == 30
+    assert catalog.tier_seconds({}, 3) == 300
+    opts = {"speed_mobile": 4}
+    assert catalog.group_tier(opts, by_key[catalog.GROUP_MOBILE]) == 4
+    assert catalog.group_tier({"speed_mobile": "x"}, by_key[catalog.GROUP_MOBILE]) == 2
 
 
 def test_gps_section_has_home_option():
