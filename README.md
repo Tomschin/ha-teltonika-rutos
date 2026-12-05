@@ -93,7 +93,7 @@ Each feature has its own section in *Configure* with two settings:
 | Services, Configuration profile | no | 1 h | default |
 | Devices in the network (presence) | no, asks for consent | poll interval | *Network* (Wi-Fi clients); Wi-Fi hardware needed |
 | Wired devices (presence) | no, asks for consent | 5 min (= scan interval) | read and **write** *Status → Network → Topology* (starts the network scan) |
-| Internet connections and failover order | no | 5 min | read *Network*; switching needs **write** *Network → Interfaces* and *Network → Failover* |
+| Internet connections and failover order | no | 5 min | read *Network*; switching needs **write** *Network → WAN*, *Network → Mobile* and *Network → Failover* |
 
 The router's own answers decide: a feature with no permission is reported, not
 guessed. The table above was measured on a RUTC50 with RutOS 7.24.
@@ -146,8 +146,11 @@ internet connection the router has set up (mobile SIMs, the cable WAN port,
 Wi-Fi used as WAN) and a select *First internet connection*.
 
 * The switch turns the connection on or off, like the toggle in *Network →
-  Interfaces*. Turning off the connection Home Assistant is reached through
-  from outside cuts that access.
+  WAN* or *Network → Mobile*. Turning off the connection Home Assistant is
+  reached through from outside cuts that access.
+* Wi-Fi as WAN (e.g. a phone hotspot) connects only to the network set up in
+  the router (*Network → WAN*, Wi-Fi client); the switch does not choose the
+  network.
 * The select puts the chosen connection first; the others keep their order.
   It changes both the interface priority (used while failover is off) and the
   order of the active failover policy (used while failover is on).
