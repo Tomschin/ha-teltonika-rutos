@@ -1,0 +1,13 @@
+{
+  "external_ip": "**REDACTED**",
+  "startTime": "1111111111",
+  "avgDownloadSpeed": "11111111",
+  "downloaded": "111111111",
+  "avgUploadSpeed": "3513251",
+  "uploaded": "11111111",
+  "isp": "Magenta Telekom",
+  "state": "FINISHED",
+  "wan_ip": "**REDACTED**",
+  "wan_name": "MOB1S1A1",
+  "serverURL": "speedtest03.timewarp.at"
+}

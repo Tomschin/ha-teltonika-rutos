@@ -1,0 +1,58 @@
+[
+  {
+    "ipaddrs": "**REDACTED**",
+    "up": true
+  },
+  {
+    "area_type": "lan",
+    "ipaddrs": "**REDACTED**",
+    "up": true
+  },
+  {
+    "area_type": "lan",
+    "ipaddrs": "**REDACTED**",
+    "up": true
+  },
+  {
+    "area_type": "wan",
+    "ipaddrs": "**REDACTED**",
+    "up": true
+  },
+  {
+    "ipaddrs": "**REDACTED**",
+    "up": true
+  },
+  {
+    "ipaddrs": "**REDACTED**",
+    "up": true
+  },
+  {
+    "area_type": "wan",
+    "ipaddrs": "**REDACTED**",
+    "up": false
+  },
+  {
+    "area_type": "wan",
+    "ipaddrs": "**REDACTED**",
+    "up": false
+  },
+  {
+    "area_type": "wan",
+    "ipaddrs": "**REDACTED**",
+    "up": false
+  },
+  {
+    "area_type": "wan",
+    "ipaddrs": "**REDACTED**",
+    "up": false
+  },
+  {
+    "ipaddrs": "**REDACTED**",
+    "area_type": "wan"
+  },
+  {
+    "area_type": "wan",
+    "ipaddrs": "**REDACTED**",
+    "up": false
+  }
+]

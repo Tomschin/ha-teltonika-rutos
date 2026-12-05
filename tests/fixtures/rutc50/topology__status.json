@@ -1,0 +1,57 @@
+{
+  "interfaces": [
+    {
+      "ipv6": "2001:db8::1/64",
+      "disabled": false,
+      "device": "br-lan",
+      "status": true,
+      "interface": "lan",
+      "type": "lan",
+      "ip": "**REDACTED**",
+      "proto": "static",
+      "name": "lan"
+    },
+    {
+      "device": "wan",
+      "type": "wan",
+      "proto": "dhcp",
+      "disabled": false,
+      "name": "wan",
+      "status": false,
+      "interface": "wan"
+    },
+    {
+      "device": "wan",
+      "type": "wan",
+      "proto": "dhcpv6",
+      "disabled": false,
+      "name": "wan6",
+      "status": false,
+      "interface": "wan6"
+    },
+    {
+      "network": "lan",
+      "type": "wifi",
+      "disabled": false,
+      "name": "TestNet",
+      "status": false,
+      "interface": "TestNet"
+    },
+    {
+      "network": "lan",
+      "type": "wifi",
+      "disabled": true,
+      "name": "TestNet_5G",
+      "status": false,
+      "interface": "TestNet_5G"
+    },
+    {
+      "network": "wan2",
+      "type": "wifi",
+      "disabled": false,
+      "name": "Upstream",
+      "status": false,
+      "interface": "Upstream"
+    }
+  ]
+}

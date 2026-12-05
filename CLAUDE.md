@@ -20,8 +20,14 @@ Domain: `teltonika_rutos`. Code lives in `custom_components/teltonika_rutos/`.
 - Brand images: `custom_components/teltonika_rutos/brand/icon.png` (256×256) and
   `icon@2x.png` (512×512), rendered from `brand/icon.svg`
   (`rsvg-convert -w 256 -h 256 brand/icon.svg -o .../icon.png`).
-- CI (`.github/workflows/validate.yml`) runs hassfest, the HACS action and ruff
-  (default rule set). Run `ruff check custom_components tools` before pushing.
+- CI (`.github/workflows/validate.yml`) runs hassfest, the HACS action, ruff
+  (default rule set) and pytest. Run `ruff check custom_components tools tests`
+  and `python -m pytest -q tests` before pushing.
+- Tests (`tests/`) load `parse.py`, `catalog.py` and `redact.py` without Home
+  Assistant (see `tests/conftest.py`); keep those modules free of HA imports.
+  Router answers for tests live in `tests/fixtures/<model>/<endpoint>.json`
+  (scrubbed: fake MAC/IP, `1111…` for long numbers, fake coordinates, no
+  SSIDs or names).
 
 ## Release notes
 

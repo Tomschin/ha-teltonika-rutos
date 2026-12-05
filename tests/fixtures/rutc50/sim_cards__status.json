@@ -1,0 +1,21 @@
+[
+  {
+    "section_name": "cfg01aa0e",
+    "modem": "2-1.1",
+    "sim": "1",
+    "sms_limit_enabled": "0"
+  },
+  {
+    "section_name": "cfg02aa0e",
+    "modem": "2-1.1",
+    "sim": "2",
+    "sms_limit_enabled": "0"
+  },
+  {
+    "modem": "2-1.1",
+    "section_name": "cfg03aa0e",
+    "esim_profile": "1",
+    "sim": "3",
+    "sms_limit_enabled": "0"
+  }
+]

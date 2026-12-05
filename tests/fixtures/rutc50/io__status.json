@@ -1,0 +1,38 @@
+[
+  {
+    "block_index": 0,
+    "hr_state": "Low level",
+    "bi_dir": "0",
+    "invert_input": "0",
+    "id": "din1",
+    "counter_support": "1",
+    "direction": "in",
+    "is_counter": "0",
+    "value": "0",
+    "type": "gpio",
+    "io_name": "Input",
+    "io_param": "g0",
+    "block_type": "4pin",
+    "block_pins": [
+      3
+    ]
+  },
+  {
+    "block_index": 0,
+    "hr_state": "Enabled",
+    "hr_state_high": "Enabled",
+    "hr_state_low": "Disabled",
+    "id": "dout1",
+    "bi_dir": "0",
+    "direction": "out",
+    "custom_name": "**REDACTED**",
+    "type": "gpio",
+    "value": "1",
+    "io_name": "Output",
+    "io_param": "g1",
+    "block_type": "4pin",
+    "block_pins": [
+      4
+    ]
+  }
+]

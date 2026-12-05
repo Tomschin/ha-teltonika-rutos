@@ -1,0 +1,151 @@
+"""Parser tests against scrubbed answers of a RUTC50 (RutOS 7.24)."""
+
+from __future__ import annotations
+
+import pytest
+from conftest import parse
+
+
+def test_device(rutc50):
+    device = parse.parse_device(rutc50("system/device/status"))
+    assert device.model == "RUTC50"
+    assert device.firmware == "RUTC_R_00.07.24.8"
+    assert device.hw_version == "0202"
+
+
+def test_hardware(rutc50):
+    assert parse.parse_hardware(rutc50("system/device/status")) == {
+        "mobile": True,
+        "gnss": True,
+        "io": True,
+        "wifi": True,
+    }
+
+
+def test_modems(rutc50):
+    modems = parse.parse_modems(rutc50("modems/status"))
+    assert list(modems) == ["2-1.1"]
+    assert modems["2-1.1"].raw["conntype"] == "5G (NSA)"
+
+
+def test_gps(rutc50):
+    fix = parse.parse_gps(rutc50("gps/position/status"))
+    assert fix.fix is True
+    assert fix.satellites == 9
+    assert fix.altitude == pytest.approx(176.9)
+
+
+def test_gps_without_fix():
+    assert parse.parse_gps({"fix_status": "0", "latitude": 0, "longitude": 0}).fix is False
+
+
+def test_usage_month(rutc50):
+    today, month = parse.parse_usage_month(rutc50("data_usage/month/status"))
+    assert today.rx == 10697343857
+    assert month.rx == 23022157507
+    assert month.tx >= today.tx
+
+
+def test_io(rutc50):
+    io = parse.parse_io(rutc50("io/status"))
+    assert io["din1"].direction == "in"
+    assert io["din1"].state is False
+    assert io["dout1"].state is True
+
+
+def test_firmware_channels(rutc50):
+    updates = rutc50("firmware/device/updates/status")
+    # Stable says "newest": nothing to offer; latest offers 7.27.
+    assert parse.parse_available_firmware(updates, "stable") is None
+    assert parse.parse_available_firmware(updates, "latest") == "RUTC_R_00.07.27"
+
+
+def test_progress(rutc50):
+    assert parse.parse_progress(rutc50("firmware/device/progress/status")) == (100.0, "succeeded")
+
+
+@pytest.mark.parametrize(
+    ("version", "expected"),
+    [
+        ("RUTC_R_00.07.24.8", (0, 7, 24, 8)),
+        ("R_00.07.27", (0, 7, 27)),
+        ("garbage", None),
+        (None, None),
+    ],
+)
+def test_version_tuple(version, expected):
+    assert parse.version_tuple(version) == expected
+
+
+def test_newer_firmware_compares_numbers_only():
+    assert parse.version_tuple("RUTC_R_00.07.27") > parse.version_tuple("R_00.07.24.8")
+
+
+# --- devices in the network (handmade data, no real addresses) ---
+
+WIRELESS = [
+    {
+        "mode": "ap",
+        "clients": [
+            {"macaddr": "02:00:00:00:00:01", "hostname": "phone", "signal": "-44 dBm", "band": "5GHz"},
+            {"macaddr": "02:00:00:00:00:02", "hostname": "*", "signal": "-70 dBm"},
+        ],
+    },
+    # Client mode (router as Wi-Fi client of another network): not ours.
+    {"mode": "sta", "clients": [{"macaddr": "02:00:00:00:00:09"}]},
+]
+LEASES = [
+    {"macaddr": "02:00:00:00:00:02", "hostname": "sensor", "ipaddr": "192.0.2.2"},
+    {"macaddr": "02:00:00:00:00:03", "hostname": "gone", "ipaddr": "192.0.2.3"},
+]
+SCAN = {
+    "start": 200,
+    "stop": 232,
+    "results": [
+        {"type": "wired", "mac": "02:00:00:00:00:04", "port": "LAN 1", "active": "1", "ip": "192.0.2.4"},
+        {"type": "wired", "mac": "02:00:00:00:00:05", "port": "-", "active": "0"},
+        {"type": "wifi", "mac": "02:00:00:00:00:01", "active": "1"},
+    ],
+}
+
+
+def test_clients_wifi_and_leases():
+    clients = parse.parse_clients(WIRELESS, LEASES)
+    assert set(clients) == {"02:00:00:00:00:01", "02:00:00:00:00:02", "02:00:00:00:00:03"}
+    phone = clients["02:00:00:00:00:01"]
+    assert (phone.connected, phone.wifi, phone.signal, phone.band) == (True, True, -44, "5GHz")
+    # Name and address only from DHCP; "*" is no name.
+    assert clients["02:00:00:00:00:02"].hostname == "sensor"
+    assert clients["02:00:00:00:00:02"].ip == "192.0.2.2"
+    # A lease alone is no presence.
+    assert clients["02:00:00:00:00:03"].connected is False
+
+
+def test_clients_wired_scan():
+    clients = parse.parse_clients(WIRELESS, LEASES, SCAN)
+    wired = clients["02:00:00:00:00:04"]
+    assert (wired.connected, wired.wired, wired.wifi, wired.port) == (True, True, False, "LAN 1")
+    # Inactive wired device and Wi-Fi entries of the scan are not counted.
+    assert "02:00:00:00:00:05" not in clients
+    assert clients["02:00:00:00:00:01"].wired is False
+
+
+def test_newest_scan():
+    old = {"start": 100, "stop": 132}
+    running = {"start": 300, "stop": 0}
+    assert parse.newest_scan([old, SCAN, running]) is running
+    assert parse.newest_scan([]) is None
+    assert parse.newest_scan(None) is None
+
+
+def test_scan_targets():
+    topology = {
+        "interfaces": [
+            {"type": "lan", "device": "br-lan", "ip": "192.168.1.1"},
+            {"type": "lan", "device": "br-guest", "ip": "10.1.2.3/16"},
+            {"type": "lan", "device": "br-off", "ip": "10.9.9.9", "disabled": True},
+            {"type": "wan", "device": "wan", "ip": "198.51.100.7"},
+        ]
+    }
+    assert parse.scan_targets(topology) == ["br-lan:192.168.1.0/24", "br-guest:10.1.0.0/16"]
+    assert parse.scan_targets(None) == []
