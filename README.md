@@ -21,6 +21,8 @@ without GPS simply gets no tracker.
 | `sensor` (per modem) | Operator, network type, band, RSSI, RSRP, RSRQ, SINR, signal quality, modem temperature, modem/SIM state, network registration, active SIM, cell ID, ICCID, IMEI |
 | `binary_sensor` | WAN connected, GPS fix; per modem: roaming, mobile data |
 | `button` | Reboot router; per modem: restart mobile connection, switch SIM, restart modem |
+| `switch` | Feature *Internet connections*: one switch per internet connection (SIM, cable, Wi-Fi) |
+| `select` | Feature *Internet connections*: which connection is used first |
 
 Routers with two modems (e.g. RUTX50 dual-modem variants, RUTM) get one
 sub-device per modem.
@@ -91,6 +93,7 @@ Each feature has its own section in *Configure* with two settings:
 | Services, Configuration profile | no | 1 h | default |
 | Devices in the network (presence) | no, asks for consent | poll interval | *Network* (Wi-Fi clients); Wi-Fi hardware needed |
 | Wired devices (presence) | no, asks for consent | 5 min (= scan interval) | read and **write** *Status → Network → Topology* (starts the network scan) |
+| Internet connections and failover order | no | 5 min | read *Network*; switching needs **write** *Network → Interfaces* and *Network → Failover* |
 
 The router's own answers decide: a feature with no permission is reported, not
 guessed. The table above was measured on a RUTC50 with RutOS 7.24.
@@ -135,6 +138,23 @@ RUTC50. Wired devices get the same trackers as Wi-Fi devices.
   Without it, a Repairs entry explains this.
 * Deselecting both features removes all trackers. The diagnostics download never
   contains this data.
+
+### Internet connections and failover order
+
+The feature *Internet connections* (off by default) adds one switch per
+internet connection the router has set up (mobile SIMs, the cable WAN port,
+Wi-Fi used as WAN) and a select *First internet connection*.
+
+* The switch turns the connection on or off, like the toggle in *Network →
+  Interfaces*. Turning off the connection Home Assistant is reached through
+  from outside cuts that access.
+* The select puts the chosen connection first; the others keep their order.
+  It changes both the interface priority (used while failover is off) and the
+  order of the active failover policy (used while failover is on).
+* The router may reload its network after a change; values update a moment
+  later. The settings are read every 5 minutes, so changes made in the router's
+  web interface show up within that time.
+* IPv6 helper interfaces (e.g. `wan6`) are not changed.
 
 ### GPS: home location follows the router
 

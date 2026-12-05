@@ -165,3 +165,47 @@ def test_scan_targets():
     }
     assert parse.scan_targets(topology) == ["br-lan:192.168.1.0/24", "br-guest:10.1.0.0/16"]
     assert parse.scan_targets(None) == []
+
+
+# --- WAN control ---
+
+
+def test_wan_links(rutc50):
+    links = parse.parse_wan_links(rutc50("interfaces/config"))
+    assert [(x.id, x.label, x.kind, x.enabled, x.metric) for x in links] == [
+        ("mob1s1a1", "SIM 1", "mobile", True, 1),
+        ("wan2", "Wi-Fi wifi1", "wifi", False, 1),
+        ("wan", "Ethernet wan", "wired", True, 2),
+        ("mob1s2a1", "SIM 2", "mobile", True, 3),
+        ("mob1s3a1e1", "SIM 3", "mobile", True, 6),
+    ]
+    assert parse.primary_link(links).id == "mob1s1a1"
+
+
+def test_slim_interfaces_config_drops_credentials():
+    cfg = [{"id": "mob1s1a1", "password": "x", "username": "u", "apn": "a", "metric": "1"}]
+    assert parse.slim_interfaces_config(cfg) == [{"id": "mob1s1a1", "metric": "1"}]
+
+
+def test_reorder_metrics():
+    items = [("mob", 1), ("wifi", 1), ("wan", 2), ("sim2", 3)]
+    # wan first; the others keep their order, numbers stay strictly increasing.
+    assert parse.reorder_metrics(items, "wan") == {"wan": 1, "mob": 2, "wifi": 3, "sim2": 4}
+    assert parse.reorder_metrics([("a", 1), ("b", 2)], "a") == {}
+    assert parse.reorder_metrics([("a", 1), ("b", 5)], "b") == {"b": 1, "a": 5}
+
+
+def test_failover_members(rutc50):
+    members = parse.failover_members(
+        rutc50("failover/rules/config"),
+        rutc50("failover/policies/config"),
+        rutc50("failover/members/config"),
+    )
+    assert {m["id"] for m in members} == {
+        "wan2_member_mwan",
+        "mob1s1a1_member_mwan",
+        "wan_member_mwan",
+        "mob1s2a1_member_mwan",
+        "mob1s3a1_member_mwan",
+        "wan1_member_mwan",
+    }

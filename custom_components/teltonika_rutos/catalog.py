@@ -96,12 +96,18 @@ GROUP_IO = "io"
 GROUP_PACKAGES = "packages"
 GROUP_CLIENTS = "clients"
 GROUP_CLIENTS_WIRED = "clients_wired"
+GROUP_WAN_CONTROL = "wan_control"
 
 EP_PACKAGES = "package_manager/all_packages/status"
 EP_WIFI_INTERFACES = "wireless/interfaces/status"
 EP_DHCP_LEASES = "dhcp/leases/ipv4/status"
 # Result of the router's network scan; the scan itself is started by scan.py.
 EP_TOPOLOGY_SCAN = "topology/scan/status"
+# Settings behind the WAN switches and the failover order (wan_control).
+EP_INTERFACES_CONFIG = "interfaces/config"
+EP_FAILOVER_RULES = "failover/rules/config"
+EP_FAILOVER_POLICIES = "failover/policies/config"
+EP_FAILOVER_MEMBERS = "failover/members/config"
 
 # Raw modem fields behind the hand-made modem sensors (see parse.MODEM_FIELDS).
 _MODEM_COVERED = {
@@ -157,6 +163,16 @@ CATALOG: tuple[Group, ...] = (
         curated=True,
         extras=False,
         personal=True,
+    ),
+    # Switch internet connections on/off and pick the one used first.
+    # Reads settings (rarely change); writing needs write access to Network.
+    Group(
+        GROUP_WAN_CONTROL,
+        (EP_INTERFACES_CONFIG, EP_FAILOVER_RULES, EP_FAILOVER_POLICIES, EP_FAILOVER_MEMBERS),
+        interval=300,
+        default=False,
+        curated=True,
+        extras=False,
     ),
     # --- generic sensors ---
     Group(

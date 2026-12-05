@@ -25,6 +25,10 @@ from .api import (
 from .catalog import (
     CATALOG,
     DEFAULT_GROUPS,
+    EP_FAILOVER_MEMBERS,
+    EP_FAILOVER_POLICIES,
+    EP_FAILOVER_RULES,
+    EP_INTERFACES_CONFIG,
     EP_TOPOLOGY_SCAN,
     GROUP_CLIENTS,
     GROUP_CLIENTS_WIRED,
@@ -33,6 +37,7 @@ from .catalog import (
     GROUP_IO,
     GROUP_MOBILE,
     GROUP_WAN,
+    GROUP_WAN_CONTROL,
     GROUPS_BY_KEY,
     LEGACY_GROUPS,
     SELECTABLE,
@@ -70,8 +75,10 @@ from .parse import (
     GpsFix,
     IoPin,
     Modem,
+    WanLink,
     WanState,
     dig,
+    failover_members,
     find_key,
     newest_scan,
     parse_available_firmware,
@@ -84,6 +91,8 @@ from .parse import (
     parse_uptime,
     parse_usage_month,
     parse_wan,
+    parse_wan_links,
+    slim_interfaces_config,
 )
 
 # Seconds between writes of the last answers to disk.
@@ -113,6 +122,10 @@ class RutosState:
     # Is the last LAN scan recent enough to say who is on the cable?
     # None = wired presence not selected.
     wired_fresh: bool | None = None
+    # Internet connections from the settings, best first (None = not read).
+    wan_links: list[WanLink] | None = None
+    # Failover members of the active policy (raw member configs).
+    failover_members: list[dict[str, Any]] = field(default_factory=list)
     # When these values were read from the router (UTC).
     fetched: datetime | None = None
     # Latest raw response per endpoint (value groups and custom values).
@@ -321,6 +334,11 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
         # Groups added in a later version start with their catalog default.
         return set(selected) | (set(DEFAULT_GROUPS) - set(offered))
 
+    async def async_reread_group(self, key: str) -> None:
+        """Read a group again right now (after changing a router setting)."""
+        self._last_read.pop(key, None)
+        await self.async_refresh()
+
     def group_interval(self, group: Group) -> int:
         """Seconds between reads of a group (option, else catalog, else general)."""
         custom = self.config_entry.options.get(f"{CONF_INTERVAL_PREFIX}{group.key}")
@@ -379,7 +397,7 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
     async def _read(self, endpoint: str) -> tuple[str, Any]:
         """GET one endpoint; returns (status, data)."""
         try:
-            return STATUS_OK, await self.api.get(endpoint)
+            data = await self.api.get(endpoint)
         except RutosPermissionError:
             return STATUS_NO_PERMISSION, None
         except RutosNotSupported:
@@ -391,6 +409,10 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
         except RutosError as err:
             LOGGER.debug("Endpoint %s failed: %s", endpoint, err)
             return STATUS_ERROR, None
+        if endpoint == EP_INTERFACES_CONFIG:
+            # Keep only what the WAN switches need (no APN logins).
+            data = slim_interfaces_config(data)
+        return STATUS_OK, data
 
     async def _probe_groups(self) -> dict[str, str]:
         """Probe every catalog group once (a few requests in parallel)."""
@@ -525,6 +547,20 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
                 else None
             ),
             wired_fresh=wired_fresh,
+            wan_links=(
+                parse_wan_links(raw.get(EP_INTERFACES_CONFIG))
+                if GROUP_WAN_CONTROL in active and EP_INTERFACES_CONFIG in raw
+                else None
+            ),
+            failover_members=(
+                failover_members(
+                    raw.get(EP_FAILOVER_RULES),
+                    raw.get(EP_FAILOVER_POLICIES),
+                    raw.get(EP_FAILOVER_MEMBERS),
+                )
+                if GROUP_WAN_CONTROL in active
+                else []
+            ),
             fetched=fetched,
             raw=raw,
             flat={

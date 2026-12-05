@@ -150,13 +150,11 @@
             "description": "Einstellungen dieser Funktion.",
             "data": {
               "interval_gnss": "Abfrage-Intervall (Sekunden)",
-              "all_values_gnss": "Sensoren für alle Werte",
-              "home_follows_gps": "HA-Heimatort mit dem Router mitziehen"
+              "all_values_gnss": "Sensoren für alle Werte"
             },
             "data_description": {
               "interval_gnss": "Standard: das allgemeine Intervall. Gilt, solange die Funktion ausgewählt ist.",
-              "all_values_gnss": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder.",
-              "home_follows_gps": "Für Router in Fahrzeugen: Der Heimatort (und die Zone „Zuhause“) folgt der GPS-Position des Routers, „zu Hause“ heißt dann „beim Fahrzeug“. Verschoben wird ab 100 m Abstand, während der Fahrt höchstens alle 10 Minuten. Aus: Der Heimatort bleibt, wo du ihn eingestellt hast."
+              "all_values_gnss": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
             }
           },
           "group_wan": {
@@ -221,6 +219,16 @@
             },
             "data_description": {
               "interval_clients_wired": "Standard 300 s. Gilt, solange die Funktion ausgewählt ist."
+            }
+          },
+          "group_wan_control": {
+            "name": "Internetverbindungen und Failover-Reihenfolge (Schalten braucht Schreibrechte)",
+            "description": "Einstellungen dieser Funktion.",
+            "data": {
+              "interval_wan_control": "Abfrage-Intervall (Sekunden)"
+            },
+            "data_description": {
+              "interval_wan_control": "Standard 300 s. Gilt, solange die Funktion ausgewählt ist."
             }
           },
           "group_internet_connection": {
@@ -440,6 +448,7 @@
         "packages": "Pakete (Update-Hinweis für installierte Pakete)",
         "clients": "Geräte im Netz (Präsenz: wer ist im WLAN)",
         "clients_wired": "Geräte am Kabel (Präsenz per Netzwerk-Scan)",
+        "wan_control": "Internetverbindungen und Failover-Reihenfolge (Schalten braucht Schreibrechte)",
         "internet_connection": "Internetverbindung (IPv4, IPv6, DNS online)",
         "failover": "Failover (welches WAN online ist)",
         "sim_cards": "SIM-Karten (primäre SIM, PIN-Sperre)",
@@ -486,6 +495,12 @@
       "restart_connection": { "name": "Mobilverbindung neu aufbauen" },
       "switch_sim": { "name": "SIM wechseln" },
       "reboot_modem": { "name": "Modem neu starten" }
+    },
+    "select": {
+      "primary_wan": { "name": "Erste Internetverbindung" }
+    },
+    "switch": {
+      "wan_link": { "name": "Internet über {name}" }
     },
     "device_tracker": {
       "location": { "name": "Standort" }
@@ -539,7 +554,8 @@
     "fota_timeout": { "message": "Firmware-Download wurde nicht rechtzeitig fertig." },
     "action_failed": { "message": "Router-Aktion fehlgeschlagen: {error}" },
     "firmware_permission_denied": { "message": "Der Router-Benutzer darf die Firmware nicht aktualisieren. Gib seiner Gruppe in RutOS Schreibrechte auf System > Firmware (System > Administration > User Settings) und versuche es erneut." },
-    "action_permission_denied": { "message": "Der Router-Benutzer darf das nicht. Gib seiner Gruppe in RutOS Schreibrechte auf die passende Seite (System > Administration > User Settings) und versuche es erneut." }
+    "action_permission_denied": { "message": "Der Router-Benutzer darf das nicht. Gib seiner Gruppe in RutOS Schreibrechte auf die passende Seite (System > Administration > User Settings) und versuche es erneut." },
+    "network_permission_denied": { "message": "Der Router-Benutzer darf die Internetverbindungen nicht ändern. Gib seiner Gruppe in RutOS Schreibrechte auf Network > Interfaces und Network > Failover (System > Administration > User Settings) und versuche es erneut." }
   },
   "issues": {
     "home_zone_override": {

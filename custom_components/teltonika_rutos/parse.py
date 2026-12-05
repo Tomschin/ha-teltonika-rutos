@@ -631,6 +631,131 @@ def parse_wan(data: Any) -> WanState | None:
 
 
 # --------------------------------------------------------------------------- #
+# WAN control: which connections are on, and which one is used first          #
+# --------------------------------------------------------------------------- #
+
+
+@dataclass(slots=True)
+class WanLink:
+    """One internet connection from ``interfaces/config``."""
+
+    id: str
+    name: str
+    label: str
+    kind: str
+    enabled: bool
+    metric: int
+
+
+def _wan_label(iface: dict[str, Any], kind: str) -> str:
+    name = str(iface.get("name") or iface.get("id"))
+    if kind == "mobile" and iface.get("sim"):
+        return f"SIM {iface['sim']}"
+    if kind == "wifi":
+        return f"Wi-Fi {name}"
+    return f"Ethernet {name}"
+
+
+def parse_wan_links(config: Any) -> list[WanLink]:
+    """Internet connections the user can switch, best priority first.
+
+    Skips LAN, pure IPv6 helpers (``wan6``) and unmanaged ports (proto none).
+    Lower metric = used first while failover is off.
+    """
+    links: list[WanLink] = []
+    for iface in config if isinstance(config, list) else []:
+        if not isinstance(iface, dict) or not iface.get("id"):
+            continue
+        proto = str(iface.get("proto", "")).lower()
+        if str(iface.get("area_type", "")).lower() != "wan" or proto in _IPV6_PROTOS | {"none"}:
+            continue
+        kind = _wan_type(iface) or "wired"
+        if proto == "dhcp" and str(iface.get("name", "")).lower().startswith(("wifi", "wlan")):
+            kind = "wifi"
+        links.append(
+            WanLink(
+                id=str(iface["id"]),
+                name=str(iface.get("name") or iface["id"]),
+                label=_wan_label(iface, kind),
+                kind=kind,
+                enabled=to_bool(iface.get("enabled")) is not False,
+                metric=int(to_float(iface.get("metric")) or 0),
+            )
+        )
+    seen: dict[str, int] = {}
+    for link in links:
+        seen[link.label] = seen.get(link.label, 0) + 1
+    for link in links:
+        if seen[link.label] > 1:
+            link.label = f"{link.label} ({link.id})"
+    links.sort(key=lambda link: (link.metric, not link.enabled))
+    return links
+
+
+_WAN_CONFIG_KEYS = ("id", "name", "proto", "area_type", "enabled", "metric", "sim", "modem")
+
+
+def slim_interfaces_config(config: Any) -> Any:
+    """``interfaces/config`` without credentials and LAN details."""
+    if not isinstance(config, list):
+        return config
+    return [
+        {k: item[k] for k in _WAN_CONFIG_KEYS if k in item}
+        for item in config
+        if isinstance(item, dict)
+    ]
+
+
+def primary_link(links: list[WanLink]) -> WanLink | None:
+    """Connection used first: lowest metric among the switched-on ones."""
+    return next((link for link in links if link.enabled), None)
+
+
+def _slots(metrics: list[int]) -> list[int]:
+    """Sorted, strictly increasing metrics that keep the existing numbers where possible."""
+    out: list[int] = []
+    for m in sorted(metrics):
+        out.append(max(m, out[-1] + 1) if out else max(m, 1))
+    return out
+
+
+def reorder_metrics(items: list[tuple[str, int]], first: str) -> dict[str, int]:
+    """New metrics with ``first`` in front; the others keep their order.
+
+    ``items`` are (id, metric). Returns only the ids whose metric changes.
+    """
+    order = sorted(items, key=lambda item: (item[0] != first, item[1]))
+    slots = _slots([metric for _, metric in items])
+    current = dict(items)
+    return {
+        ident: slot
+        for (ident, _), slot in zip(order, slots, strict=True)
+        if current[ident] != slot
+    }
+
+
+def failover_members(rules: Any, policies: Any, members: Any) -> list[dict[str, Any]]:
+    """Members of the policy used by the first failover rule (default: mwan)."""
+    rule_list = [r for r in rules if isinstance(r, dict)] if isinstance(rules, list) else []
+    rule_list.sort(key=lambda r: to_float(r.get("priority")) or 0)
+    policy_id = rule_list[0].get("use_policy") if rule_list else None
+    policy = next(
+        (
+            p
+            for p in (policies if isinstance(policies, list) else [])
+            if isinstance(p, dict) and p.get("id") == policy_id
+        ),
+        None,
+    )
+    wanted = set(policy.get("use_member") or []) if policy else set()
+    return [
+        m
+        for m in (members if isinstance(members, list) else [])
+        if isinstance(m, dict) and m.get("id") in wanted
+    ]
+
+
+# --------------------------------------------------------------------------- #
 # Mobile data usage                                                           #
 # --------------------------------------------------------------------------- #
 

@@ -115,7 +115,7 @@ WAN_ENDPOINTS = [
     "failover/rules/config",
     "failover/interfaces/config",
     "failover/members/config",
-    "failover/global",
+    "failover/mode/config",
     "messages/status",
     "messages/storage/status",
 ]

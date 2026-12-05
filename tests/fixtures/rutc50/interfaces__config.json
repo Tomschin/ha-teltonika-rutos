@@ -1,0 +1,69 @@
+[
+  {
+    "id": "mob1s1a1",
+    "name": "mob1s1a1",
+    "proto": "wwan",
+    "area_type": "wan",
+    "enabled": "1",
+    "metric": "1",
+    "sim": "1"
+  },
+  {
+    "id": "wan2",
+    "name": "wifi1",
+    "proto": "dhcp",
+    "area_type": "wan",
+    "enabled": "0",
+    "metric": "1"
+  },
+  {
+    "id": "wan",
+    "name": "wan",
+    "proto": "dhcp",
+    "area_type": "wan",
+    "enabled": "1",
+    "metric": "2"
+  },
+  {
+    "id": "lan",
+    "name": "lan",
+    "proto": "static",
+    "area_type": "lan",
+    "enabled": "1",
+    "metric": "2"
+  },
+  {
+    "id": "mob1s2a1",
+    "name": "mob1s2a1",
+    "proto": "wwan",
+    "area_type": "wan",
+    "enabled": "1",
+    "metric": "3",
+    "sim": "2"
+  },
+  {
+    "id": "wan6",
+    "name": "wan6",
+    "proto": "dhcpv6",
+    "area_type": "wan",
+    "enabled": "1",
+    "metric": "5"
+  },
+  {
+    "id": "mob1s3a1e1",
+    "name": "mob1s3a1e1",
+    "proto": "wwan",
+    "area_type": "wan",
+    "enabled": "1",
+    "metric": "6",
+    "sim": "3"
+  },
+  {
+    "id": "wan1",
+    "name": "wan1",
+    "proto": "none",
+    "area_type": "wan",
+    "enabled": "1",
+    "metric": "7"
+  }
+]

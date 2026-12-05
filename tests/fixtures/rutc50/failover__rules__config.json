@@ -1,0 +1,9 @@
+[
+  {
+    ".type": "rule",
+    "id": "default_rule",
+    "use_policy": "mwan_default",
+    "name": "default_rule",
+    "priority": "1"
+  }
+]

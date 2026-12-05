@@ -1,0 +1,32 @@
+"""Writes to router settings (WAN switches, failover order)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from homeassistant.exceptions import HomeAssistantError
+
+from .api import RutosConnectionError, RutosError, RutosPermissionError
+from .const import DOMAIN, LOGGER
+from .coordinator import RutosCoordinator
+
+
+async def async_put(coordinator: RutosCoordinator, path: str, data: Any) -> None:
+    """PUT ``{"data": data}``; raise a translated error the UI can show."""
+    try:
+        await coordinator.api.request("PUT", path, json={"data": data})
+    except RutosConnectionError as err:
+        # The router may reload its network right after the change.
+        LOGGER.debug("Connection lost after writing %s: %s", path, err)
+    except RutosPermissionError as err:
+        LOGGER.debug("Permission denied for %s: %s", path, err)
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="network_permission_denied",
+        ) from err
+    except RutosError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="action_failed",
+            translation_placeholders={"error": str(err)},
+        ) from err

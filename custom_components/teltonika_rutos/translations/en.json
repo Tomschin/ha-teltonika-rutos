@@ -150,13 +150,11 @@
             "description": "Settings of this feature.",
             "data": {
               "interval_gnss": "Read interval (seconds)",
-              "all_values_gnss": "Sensors for all values",
-              "home_follows_gps": "Move Home Assistant's home location with the router"
+              "all_values_gnss": "Sensors for all values"
             },
             "data_description": {
               "interval_gnss": "Default: the general interval. Takes effect while the feature is selected.",
-              "all_values_gnss": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again.",
-              "home_follows_gps": "For routers in vehicles: the home location (and the home zone) follows the router's GPS position, so \"home\" means \"at the vehicle\". Moves after more than 100 m; while driving at most every 10 minutes. Off: the home location stays where you set it."
+              "all_values_gnss": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
             }
           },
           "group_wan": {
@@ -221,6 +219,16 @@
             },
             "data_description": {
               "interval_clients_wired": "Default 300 s. Takes effect while the feature is selected."
+            }
+          },
+          "group_wan_control": {
+            "name": "Internet connections and failover order (switching needs write access)",
+            "description": "Settings of this feature.",
+            "data": {
+              "interval_wan_control": "Read interval (seconds)"
+            },
+            "data_description": {
+              "interval_wan_control": "Default 300 s. Takes effect while the feature is selected."
             }
           },
           "group_internet_connection": {
@@ -440,6 +448,7 @@
         "packages": "Packages (update notice for installed packages)",
         "clients": "Devices in the network (presence: who is on the Wi-Fi)",
         "clients_wired": "Wired devices (presence by network scan)",
+        "wan_control": "Internet connections and failover order (switching needs write access)",
         "internet_connection": "Internet connection (IPv4, IPv6, DNS online)",
         "failover": "Failover (which WAN is online)",
         "sim_cards": "SIM cards (primary SIM, PIN lock)",
@@ -486,6 +495,12 @@
       "restart_connection": { "name": "Restart mobile connection" },
       "switch_sim": { "name": "Switch SIM" },
       "reboot_modem": { "name": "Restart modem" }
+    },
+    "select": {
+      "primary_wan": { "name": "First internet connection" }
+    },
+    "switch": {
+      "wan_link": { "name": "Internet via {name}" }
     },
     "device_tracker": {
       "location": { "name": "Location" }
@@ -539,7 +554,8 @@
     "fota_timeout": { "message": "Firmware download did not finish in time." },
     "action_failed": { "message": "Router action failed: {error}" },
     "firmware_permission_denied": { "message": "The router user is not allowed to update the firmware. In RutOS, give its group write access to System > Firmware (System > Administration > User Settings), then try again." },
-    "action_permission_denied": { "message": "The router user is not allowed to do this. In RutOS, give its group write access to the matching page (System > Administration > User Settings), then try again." }
+    "action_permission_denied": { "message": "The router user is not allowed to do this. In RutOS, give its group write access to the matching page (System > Administration > User Settings), then try again." },
+    "network_permission_denied": { "message": "The router user is not allowed to change the internet connections. In RutOS, give its group write access to Network > Interfaces and Network > Failover (System > Administration > User Settings), then try again." }
   },
   "issues": {
     "home_zone_override": {

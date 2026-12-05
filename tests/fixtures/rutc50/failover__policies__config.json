@@ -1,0 +1,28 @@
+[
+  {
+    ".type": "policy",
+    "id": "mwan_default",
+    "name": "mwan",
+    "use_member": [
+      "wan_member_mwan",
+      "mob1s1a1_member_mwan",
+      "mob1s2a1_member_mwan",
+      "mob1s3a1_member_mwan",
+      "wan1_member_mwan",
+      "wan2_member_mwan"
+    ]
+  },
+  {
+    ".type": "policy",
+    "id": "balance_default",
+    "name": "balance",
+    "use_member": [
+      "wan_member_balance",
+      "mob1s1a1_member_balance",
+      "mob1s2a1_member_balance",
+      "mob1s3a1_member_balance",
+      "wan1_member_balance",
+      "wan2_member_balance"
+    ]
+  }
+]
