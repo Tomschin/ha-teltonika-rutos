@@ -222,7 +222,7 @@ def test_speedtest_state():
     assert parse.speedtest_state({"state": "finished"}) == "FINISHED"
     assert parse.speedtest_state({}) == ""
     assert parse.speedtest_state(None) == ""
-    assert "FINISHED" in parse.SPEEDTEST_DONE_STATES
+    assert {"FINISHED", "NOT_RUNNING"} <= parse.SPEEDTEST_DONE_STATES
 
 
 def test_speedtest_servers():

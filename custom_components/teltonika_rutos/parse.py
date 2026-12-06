@@ -954,10 +954,20 @@ def list_values(data: Any, max_items: int = 300) -> list[tuple[str, Any]]:
 # --- speed test -------------------------------------------------------------
 
 # ``speedtest/status`` states after which no test is running. The API docs do
-# not list the values; FINISHED is confirmed, the rest are guesses that only
-# end the wait early.
+# not list the values; FINISHED and NOT_RUNNING (after a router restart) are
+# confirmed on a RUTC50, the rest are guesses that only end the wait early.
 SPEEDTEST_DONE_STATES = frozenset(
-    {"FINISHED", "ERROR", "FAILED", "CANCELED", "CANCELLED", "STOPPED", "IDLE", ""}
+    {
+        "FINISHED",
+        "NOT_RUNNING",
+        "ERROR",
+        "FAILED",
+        "CANCELED",
+        "CANCELLED",
+        "STOPPED",
+        "IDLE",
+        "",
+    }
 )
 
 
