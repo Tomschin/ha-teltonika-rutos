@@ -450,15 +450,16 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
             self.update_interval = timedelta(
                 seconds=min(
                     [self._base_interval.total_seconds()]
-                    + [self.group_interval(g) for g in active]
+                    + [self.group_interval(g) for g in active if not g.on_demand]
                 )
             )
             due = [
                 group
                 for group in active
-                # Small tolerance so a 60 s group is not skipped on a 59.9 s tick.
+                # On-demand groups: once, then only via async_reread_group.
                 if (last := self._last_read.get(group.key)) is None
-                or now - last >= self.group_interval(group) - 5
+                # Small tolerance so a 60 s group is not skipped on a 59.9 s tick.
+                or (not group.on_demand and now - last >= self.group_interval(group) - 5)
             ]
             sem = asyncio.Semaphore(4)
 

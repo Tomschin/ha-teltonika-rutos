@@ -85,11 +85,11 @@ from .const import (
     VALUE_TYPES,
 )
 from .parse import (
+    is_number,
     normalize_endpoint,
     normalize_path,
     parse_device,
     resolve_path,
-    to_float,
 )
 
 USER_SCHEMA = vol.Schema(
@@ -241,6 +241,8 @@ SECTION_INTERVALS = "read_intervals"
 SECTION_FIRMWARE = "firmware_updates"
 SECTION_GROUP_PREFIX = "group_"
 SPEED_OFF = "off"
+# On-demand features (speed test): read once, then only when asked.
+SPEED_ON = "on"
 
 
 def _duration(seconds: int, tr: Mapping[str, str]) -> str:
@@ -302,7 +304,13 @@ class RutosOptionsFlow(OptionsFlow):
         for key in available:
             group = GROUPS_BY_KEY[key]
             speed_key = f"{CONF_SPEED_PREFIX}{key}"
-            if key in selectable:
+            if key in selectable and group.on_demand:
+                choices = [
+                    SelectOptionDict(value=SPEED_OFF, label=speed_label(SPEED_OFF)),
+                    SelectOptionDict(value=SPEED_ON, label=speed_label(SPEED_ON)),
+                ]
+                value = SPEED_ON if key in enabled else SPEED_OFF
+            elif key in selectable:
                 choices = speeds
                 value = str(group_tier(current, group)) if key in enabled else SPEED_OFF
             else:
@@ -392,6 +400,9 @@ class RutosOptionsFlow(OptionsFlow):
             speed_key = f"{CONF_SPEED_PREFIX}{key}"
             speed = user_input.get(speed_key, SPEED_OFF)
             if speed == SPEED_OFF:
+                options.pop(speed_key, None)
+            elif group.on_demand:
+                groups.append(key)
                 options.pop(speed_key, None)
             else:
                 groups.append(key)
@@ -504,7 +515,7 @@ class CustomValueFlow(ConfigSubentryFlow):
                         placeholders["hint"] = ", ".join(children[:30]) or "-"
                     elif (
                         user_input[CONF_VALUE_TYPE] == VALUE_TYPE_NUMBER
-                        and to_float(value) is None
+                        and not is_number(value)
                     ):
                         errors[CONF_VALUE_TYPE] = "not_a_number"
                         placeholders["value"] = str(value)[:60]

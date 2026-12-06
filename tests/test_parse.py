@@ -209,3 +209,35 @@ def test_failover_members(rutc50):
         "mob1s3a1_member_mwan",
         "wan1_member_mwan",
     }
+
+
+def test_is_number():
+    for value in ("-69", "16 dB", "45.5°C", " 3 ", 7, 2.5):
+        assert parse.is_number(value), value
+    for value in ("speedtest03.example.net:8080", "1.2.3", "abc", "", None, True):
+        assert not parse.is_number(value), value
+
+
+def test_speedtest_state():
+    assert parse.speedtest_state({"state": "finished"}) == "FINISHED"
+    assert parse.speedtest_state({}) == ""
+    assert parse.speedtest_state(None) == ""
+    assert "FINISHED" in parse.SPEEDTEST_DONE_STATES
+
+
+def test_speedtest_servers():
+    options = [
+        {"url": "far.example:8080", "host": "far.example", "distance": 900, "preferred": 0},
+        {"url": "near.example:8080", "host": "near.example", "distance": "12.5", "preferred": 0},
+        {"url": "pref.example:8080", "host": "pref.example", "distance": 300, "preferred": 1},
+        "junk",
+    ]
+    assert parse.speedtest_servers(options, "last.example", limit=2) == [
+        "pref.example:8080",
+        "pref.example",
+        "near.example:8080",
+        "near.example",
+        "last.example",
+    ]
+    assert parse.speedtest_servers(None, "last.example") == ["last.example"]
+    assert parse.speedtest_servers([], None) == []

@@ -71,6 +71,17 @@ def to_float(value: Any) -> float | None:
     return None
 
 
+_NUMBER_WITH_UNIT = re.compile(r"\s*-?\d+(?:\.\d+)?\s*[^\d\s]*\s*")
+
+
+def is_number(value: Any) -> bool:
+    """Is this a number, maybe with a unit (``"-69"``, ``"16 dB"``)? Stricter
+    than ``to_float``, which also finds the digits in ``"server03.example"``."""
+    if isinstance(value, str):
+        return _NUMBER_WITH_UNIT.fullmatch(value) is not None
+    return to_float(value) is not None
+
+
 def _to_int(value: Any) -> int | None:
     number = to_float(value)
     return None if number is None else round(number)
@@ -938,3 +949,46 @@ def list_values(data: Any, max_items: int = 300) -> list[tuple[str, Any]]:
 
     walk(data, "")
     return found
+
+
+# --- speed test -------------------------------------------------------------
+
+# ``speedtest/status`` states after which no test is running. The API docs do
+# not list the values; FINISHED is confirmed, the rest are guesses that only
+# end the wait early.
+SPEEDTEST_DONE_STATES = frozenset(
+    {"FINISHED", "ERROR", "FAILED", "CANCELED", "CANCELLED", "STOPPED", "IDLE", ""}
+)
+
+
+def speedtest_state(status: Any) -> str:
+    """State of the router's speed test in upper case ("" if unknown)."""
+    if isinstance(status, dict):
+        return str(status.get("state") or "").strip().upper()
+    return ""
+
+
+def speedtest_servers(options: Any, last: Any = None, limit: int = 3) -> list[str]:
+    """Server addresses to try for a new test, best first.
+
+    ``options`` is the router's server list (``speedtest/options``): servers
+    marked ``preferred`` first, then by ``distance``. Each server contributes
+    its ``url`` and, as a fallback, its ``host``. The server of the last test
+    (``last``) is the final fallback.
+    """
+    servers = [s for s in options if isinstance(s, dict)] if isinstance(options, list) else []
+
+    def rank(server: dict[str, Any]) -> tuple[int, float]:
+        preferred = to_float(server.get("preferred")) or 0
+        distance = to_float(server.get("distance"))
+        return (0 if preferred > 0 else 1, distance if distance is not None else float("inf"))
+
+    out: list[str] = []
+    for server in sorted(servers, key=rank)[:limit]:
+        for key in ("url", "host"):
+            value = server.get(key)
+            if isinstance(value, str) and value.strip() and value.strip() not in out:
+                out.append(value.strip())
+    if isinstance(last, str) and last.strip() and last.strip() not in out:
+        out.append(last.strip())
+    return out

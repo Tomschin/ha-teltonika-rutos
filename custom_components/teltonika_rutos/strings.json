@@ -118,7 +118,7 @@
           "speed_sim_switch": "SIM switch (rule fail counters)",
           "speed_impulse_counter": "Impulse counter (digital input)",
           "speed_io_scheduler": "I/O scheduler",
-          "speed_speedtest": "Speed test (last result)",
+          "speed_speedtest": "Speed test (start button, last result)",
           "speed_data_limit": "Mobile data limit",
           "speed_tailscale": "Tailscale",
           "speed_starlink": "Starlink",
@@ -431,7 +431,8 @@
         "tier_3": "Normal",
         "tier_4": "Slow",
         "tier_5": "Rare",
-        "tier_6": "Very rare"
+        "tier_6": "Very rare",
+        "on": "On"
       }
     },
     "duration_unit": {
@@ -468,6 +469,9 @@
       },
       "reboot_modem": {
         "name": "Restart modem"
+      },
+      "speedtest_start": {
+        "name": "Start speed test"
       }
     },
     "select": {
@@ -612,6 +616,15 @@
     },
     "firmware_no_update": {
       "message": "The router has no firmware update to download; it may already run this version. The update status is being checked again."
+    },
+    "speedtest_running": {
+      "message": "A speed test is already running on the router. Wait until it has finished."
+    },
+    "speedtest_no_server": {
+      "message": "The router has no speed test server to offer. Open System > Maintenance > Speed Test in the router's web UI once, then try again."
+    },
+    "speedtest_permission_denied": {
+      "message": "The router user is not allowed to start a speed test. In RutOS, give its group write access to System > Maintenance > Speed Test (System > Administration > User Settings), then try again."
     }
   },
   "issues": {

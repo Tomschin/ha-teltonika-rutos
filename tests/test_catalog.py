@@ -95,3 +95,11 @@ def test_gps_section_has_home_option():
         sec = _strings(name)["options"]["step"]["init"]["sections"]["group_gnss"]
         assert "home_follows_gps" in sec["data"]
         assert "home_follows_gps" in sec["data_description"]
+
+
+def test_on_demand_groups_have_on_label():
+    on_demand = [g for g in catalog.CATALOG if g.on_demand]
+    assert on_demand, "speed test should be on demand"
+    for name in ("strings.json", "translations/de.json"):
+        assert "on" in _strings(name)["selector"]["read_speed"]["options"]
+        assert "speedtest_start" in _strings(name)["entity"]["button"]

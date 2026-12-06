@@ -118,7 +118,7 @@
           "speed_sim_switch": "SIM-Wechsel (Fehlzähler der Regeln)",
           "speed_impulse_counter": "Impulszähler (digitaler Eingang)",
           "speed_io_scheduler": "I/O-Zeitsteuerung",
-          "speed_speedtest": "Speedtest (letztes Ergebnis)",
+          "speed_speedtest": "Speedtest (Knopf zum Starten, letztes Ergebnis)",
           "speed_data_limit": "Mobilfunk-Datenlimit",
           "speed_tailscale": "Tailscale",
           "speed_starlink": "Starlink",
@@ -431,7 +431,8 @@
         "tier_3": "Normal",
         "tier_4": "Langsam",
         "tier_5": "Selten",
-        "tier_6": "Sehr selten"
+        "tier_6": "Sehr selten",
+        "on": "An"
       }
     },
     "duration_unit": {
@@ -468,6 +469,9 @@
       },
       "reboot_modem": {
         "name": "Modem neu starten"
+      },
+      "speedtest_start": {
+        "name": "Speedtest starten"
       }
     },
     "select": {
@@ -612,6 +616,15 @@
     },
     "firmware_no_update": {
       "message": "Der Router hat kein Firmware-Update zum Herunterladen, vermutlich läuft diese Version bereits. Der Update-Stand wird neu geprüft."
+    },
+    "speedtest_running": {
+      "message": "Auf dem Router läuft schon ein Speedtest. Warte, bis er fertig ist."
+    },
+    "speedtest_no_server": {
+      "message": "Der Router bietet keinen Speedtest-Server an. Öffne einmal System > Maintenance > Speed Test in der Weboberfläche des Routers und versuche es dann erneut."
+    },
+    "speedtest_permission_denied": {
+      "message": "Der Router-Benutzer darf keinen Speedtest starten. Gib seiner Gruppe in RutOS Schreibrechte für System > Maintenance > Speed Test (System > Administration > User Settings) und versuche es dann erneut."
     }
   },
   "issues": {

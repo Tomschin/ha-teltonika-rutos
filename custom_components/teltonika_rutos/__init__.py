@@ -31,6 +31,7 @@ from .catalog import (
     GROUP_IO,
     GROUP_MOBILE,
     GROUP_PACKAGES,
+    GROUP_SPEEDTEST,
     GROUP_WAN,
     GROUP_WAN_CONTROL,
     GROUPS_BY_KEY,
@@ -167,6 +168,8 @@ def _entity_group(key: str) -> str | None:
         return GROUP_GNSS
     if key.startswith("wanctl_"):
         return GROUP_WAN_CONTROL
+    if key == "speedtest_start":
+        return GROUP_SPEEDTEST
     # last_boot falls back to the loopback uptime from interfaces/status.
     if key.startswith("wan_") or key == "last_boot":
         return GROUP_WAN

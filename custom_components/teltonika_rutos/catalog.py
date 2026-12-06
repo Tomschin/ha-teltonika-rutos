@@ -66,6 +66,9 @@ class Group:
     # Data about other devices/people (presence): explicit consent in the
     # options, never shown in the diagnostics download.
     personal: bool = False
+    # Read once at start and then only when asked (e.g. after a speed test);
+    # the options offer just On/Off instead of a read speed.
+    on_demand: bool = False
     # Generic values enabled by default, as fnmatch patterns on "endpoint:path".
     enabled: tuple[str, ...] = ()
     meta: tuple[FieldMeta, ...] = field(default=())
@@ -99,6 +102,7 @@ GROUP_PACKAGES = "packages"
 GROUP_CLIENTS = "clients"
 GROUP_CLIENTS_WIRED = "clients_wired"
 GROUP_WAN_CONTROL = "wan_control"
+GROUP_SPEEDTEST = "speedtest"
 
 EP_PACKAGES = "package_manager/all_packages/status"
 EP_WIFI_INTERFACES = "wireless/interfaces/status"
@@ -110,6 +114,8 @@ EP_INTERFACES_CONFIG = "interfaces/config"
 EP_FAILOVER_RULES = "failover/rules/config"
 EP_FAILOVER_POLICIES = "failover/policies/config"
 EP_FAILOVER_MEMBERS = "failover/members/config"
+# Last speed test; a new test is started by speedtest.py.
+EP_SPEEDTEST_STATUS = "speedtest/status"
 
 # Raw modem fields behind the hand-made modem sensors (see parse.MODEM_FIELDS).
 _MODEM_COVERED = {
@@ -214,10 +220,12 @@ CATALOG: tuple[Group, ...] = (
         default=False,
         enabled=("*:enabled",),
     ),
+    # Last result, read at start and after a test started from Home Assistant
+    # (a test downloads hundreds of MB, so nothing runs on its own).
     Group(
-        "speedtest",
-        ("speedtest/status",),
-        interval=900,
+        GROUP_SPEEDTEST,
+        (EP_SPEEDTEST_STATUS,),
+        on_demand=True,
         default=False,
         enabled=("*:avgDownloadSpeed", "*:avgUploadSpeed", "*:isp", "*:state"),
         meta=(

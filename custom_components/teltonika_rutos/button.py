@@ -14,6 +14,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import RutosConfigEntry
 from .api import RutosConnectionError, RutosError, RutosPermissionError
+from .catalog import GROUP_SPEEDTEST
 from .const import (
     DOMAIN,
     EP_MODEM_REBOOT,
@@ -24,6 +25,7 @@ from .const import (
 )
 from .coordinator import RutosCoordinator
 from .entity import RutosEntity, RutosModemEntity
+from .speedtest import SpeedTester
 
 PARALLEL_UPDATES = 1
 
@@ -121,6 +123,29 @@ class RutosModemButton(RutosModemEntity, ButtonEntity):
         await self.coordinator.async_request_refresh()
 
 
+class RutosSpeedtestButton(RutosEntity, ButtonEntity):
+    """Start a speed test on the router; the result sensors update when done."""
+
+    entity_description = ButtonEntityDescription(
+        key="speedtest_start",
+        translation_key="speedtest_start",
+    )
+
+    def __init__(self, coordinator: RutosCoordinator) -> None:
+        super().__init__(coordinator, "speedtest_start")
+        self._tester = SpeedTester(coordinator)
+
+    @property
+    def available(self) -> bool:
+        """Not while a test is running."""
+        return super().available and not self._tester.running
+
+    async def async_press(self) -> None:
+        """Start the test (the result is read in the background)."""
+        await self._tester.async_start()
+        self.async_write_ha_state()
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: RutosConfigEntry,
@@ -129,6 +154,8 @@ async def async_setup_entry(
     """Set up buttons."""
     coordinator = entry.runtime_data.coordinator
     entities: list[ButtonEntity] = [RutosRebootButton(coordinator)]
+    if GROUP_SPEEDTEST in {g.key for g in coordinator.active_groups()}:
+        entities.append(RutosSpeedtestButton(coordinator))
     for modem_id in coordinator.data.modems:
         entities.extend(
             RutosModemButton(coordinator, modem_id, desc, path) for desc, path in MODEM_BUTTONS

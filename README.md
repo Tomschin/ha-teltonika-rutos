@@ -80,7 +80,7 @@ enable them under *Device → Entities*). Turning it off removes them again.
 | SIM switch | yes | Normal (5 min) | *Network* |
 | Impulse counter | yes | Fast (1 min) | default |
 | I/O scheduler | no | Normal (5 min) | default |
-| Speed test | no | Slow (15 min) | default |
+| Speed test (start button, last result) | no | On/Off: read at start and after each test | default; starting a test needs **write** *System → Maintenance → Speed Test* |
 | Mobile data limit | no | Normal (5 min) | default |
 | Tailscale, Starlink | yes | Normal / Fast | default; the package must be installed |
 | VPN (OpenVPN, IPsec) | yes | Normal (5 min) | default |
@@ -134,6 +134,25 @@ RUTC50. Wired devices get the same trackers as Wi-Fi devices.
   Without it, a Repairs entry explains this.
 * Deselecting both features removes all trackers. The diagnostics download never
   contains this data.
+
+### Speed test
+
+The feature *Speed test* shows the result of the router's last speed test
+(download, upload, provider, state) and adds a button **Start speed test**.
+
+* The router has no schedule for speed tests (its page is *System → Maintenance
+  → Speed Test*). To test regularly, press the button from an automation, e.g.
+  at night.
+* **A test uses a lot of data**: one test on a 5G connection downloaded about
+  460 MB. It runs over the router's active internet connection, which may be
+  mobile data with a monthly limit.
+* The integration picks the router's preferred, else nearest server, waits for
+  the test (about half a minute), then reads the result. The result is not read
+  on a schedule; it is read once at start and after each test started from Home
+  Assistant. A test started in the router's web UI shows up after the next
+  restart of Home Assistant.
+* Starting a test is a write action: add *System → Maintenance → Speed Test* to
+  the *Write access* list of the router user's group (*Write action: Allow*).
 
 ### Internet connections and failover order
 
