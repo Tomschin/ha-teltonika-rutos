@@ -103,3 +103,11 @@ def test_on_demand_groups_have_on_label():
     for name in ("strings.json", "translations/de.json"):
         assert "on" in _strings(name)["selector"]["read_speed"]["options"]
         assert "speedtest_start" in _strings(name)["entity"]["button"]
+
+
+def test_speedtest_speed_is_bytes_per_second():
+    group = catalog.GROUPS_BY_KEY[catalog.GROUP_SPEEDTEST]
+    meta = group.field_meta("avgDownloadSpeed")
+    assert meta.unit == "Mbit/s"
+    # 32822344 B/s from a RUTC50 test = about 262.6 Mbit/s
+    assert round(32822344 * meta.scale, 1) == 262.6

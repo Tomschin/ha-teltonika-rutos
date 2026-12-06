@@ -229,7 +229,8 @@ CATALOG: tuple[Group, ...] = (
         default=False,
         enabled=("*:avgDownloadSpeed", "*:avgUploadSpeed", "*:isp", "*:state"),
         meta=(
-            FieldMeta("avg*Speed", "Mbit/s", "data_rate", scale=1e-6),
+            # The router reports bytes per second (API docs; 462 MB in < 45 s).
+            FieldMeta("avg*Speed", "Mbit/s", "data_rate", scale=8e-6),
             FieldMeta("downloaded", "MB", "data_size", scale=1e-6),
             FieldMeta("uploaded", "MB", "data_size", scale=1e-6),
         ),
