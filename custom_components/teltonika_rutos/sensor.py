@@ -25,7 +25,7 @@ from homeassistant.const import (
     UnitOfSpeed,
     UnitOfTemperature,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
@@ -443,15 +443,33 @@ async def async_setup_entry(
             for desc in MODEM_SENSORS
             if modem.get(desc.key) is not None
         )
-    for group in coordinator.active_groups():
-        if not group.generic:
-            continue
-        for endpoint in group.endpoints:
-            entities.extend(
-                RutosGenericSensor(coordinator, group, endpoint, path)
-                for path in data.flat.get(endpoint, {})
-                if coordinator.wants_value(group, endpoint, path)
-            )
+    # Generic values: the ones there now, and later ones as they appear (a
+    # speed test result only exists after the first test, a VPN status only
+    # once a tunnel is configured, ...).
+    known: set[tuple[str, str, str]] = set()
+
+    def new_generic() -> list[SensorEntity]:
+        found: list[SensorEntity] = []
+        for group in coordinator.active_groups():
+            if not group.generic:
+                continue
+            for endpoint in group.endpoints:
+                for path in coordinator.data.flat.get(endpoint, {}):
+                    key = (group.key, endpoint, path)
+                    if key in known or not coordinator.wants_value(group, endpoint, path):
+                        continue
+                    known.add(key)
+                    found.append(RutosGenericSensor(coordinator, group, endpoint, path))
+        return found
+
+    entities.extend(new_generic())
+
+    @callback
+    def _add_new_values() -> None:
+        if found := new_generic():
+            async_add_entities(found)
+
+    entry.async_on_unload(coordinator.async_add_listener(_add_new_values))
     # Custom values (config subentries) stay in the main entry on purpose: they
     # share the router device, and a device belongs to one subentry - adding
     # them under their subentry would move the router device back and forth
