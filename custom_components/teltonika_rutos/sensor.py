@@ -452,16 +452,14 @@ async def async_setup_entry(
                 for path in data.flat.get(endpoint, {})
                 if coordinator.wants_value(group, endpoint, path)
             )
+    # Custom values (config subentries) stay in the main entry on purpose: they
+    # share the router device, and a device belongs to one subentry - adding
+    # them under their subentry would move the router device back and forth
+    # and Home Assistant would delete the other entities on it. Custom values
+    # whose subentry is gone are removed on reload (see __init__).
+    entities.extend(
+        RutosCustomSensor(coordinator, subentry_id, subentry.title, dict(subentry.data))
+        for subentry_id, subentry in entry.subentries.items()
+        if subentry.subentry_type == SUBENTRY_CUSTOM_VALUE
+    )
     async_add_entities(entities)
-
-    for subentry_id, subentry in entry.subentries.items():
-        if subentry.subentry_type != SUBENTRY_CUSTOM_VALUE:
-            continue
-        async_add_entities(
-            [
-                RutosCustomSensor(
-                    coordinator, subentry_id, subentry.title, dict(subentry.data)
-                )
-            ],
-            config_subentry_id=subentry_id,
-        )
