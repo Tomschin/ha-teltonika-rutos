@@ -11,13 +11,13 @@ from homeassistant.components.update import (
     UpdateEntity,
     UpdateEntityFeature,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import RutosConfigEntry
-from .api import RutosConnectionError, RutosError, RutosPermissionError
+from .api import RutosConnectionError, RutosError, RutosNoData, RutosPermissionError
 from .catalog import EP_PACKAGES, GROUP_PACKAGES
 from .const import (
     CHANNEL_LATEST,
@@ -28,6 +28,7 @@ from .const import (
     EP_FW_UPGRADE,
     FOTA_DOWNLOAD_TIMEOUT,
     FOTA_POLL_INTERVAL,
+    FOTA_REBOOT_TIMEOUT,
     LOGGER,
 )
 from .coordinator import FirmwareCoordinator, RutosCoordinator
@@ -55,6 +56,29 @@ class RutosFirmwareUpdate(CoordinatorEntity[FirmwareCoordinator], UpdateEntity):
         base = firmware.config_entry.unique_id or firmware.config_entry.entry_id
         self._attr_unique_id = f"{base}_firmware"
         self._attr_device_info = router_device_info(router)
+        self._router_firmware: str | None = None
+
+    async def async_added_to_hass(self) -> None:
+        """Also follow the router's own status (read every minute)."""
+        await super().async_added_to_hass()
+        self._router_firmware = self._router_reported()
+        self.async_on_remove(self._router.async_add_listener(self._router_updated))
+
+    def _router_reported(self) -> str | None:
+        data = self._router.data
+        return data.device.firmware if data and data.device.firmware else None
+
+    @callback
+    def _router_updated(self) -> None:
+        """The router reports another firmware (updated, here or elsewhere):
+        ask FOTA again right away instead of in up to 6 hours."""
+        reported = self._router_reported()
+        if reported and self._router_firmware and reported != self._router_firmware:
+            LOGGER.info("Router firmware changed to %s; checking for updates", reported)
+            self.hass.async_create_task(self.coordinator.async_request_refresh())
+        if reported:
+            self._router_firmware = reported
+        self.async_write_ha_state()
 
     @property
     def available(self) -> bool:
@@ -94,11 +118,12 @@ class RutosFirmwareUpdate(CoordinatorEntity[FirmwareCoordinator], UpdateEntity):
 
     @property
     def installed_version(self) -> str | None:
-        """Running firmware."""
+        """Running firmware (router status, read every minute; FOTA check as fallback)."""
+        if reported := self._router_reported():
+            return reported
         if self.coordinator.data and self.coordinator.data.installed:
             return self.coordinator.data.installed
-        # Before the first FOTA check: what the router reports about itself.
-        return self._router.data.device.firmware if self._router.data else None
+        return None
 
     @property
     def latest_version(self) -> str | None:
@@ -116,6 +141,7 @@ class RutosFirmwareUpdate(CoordinatorEntity[FirmwareCoordinator], UpdateEntity):
     async def async_install(self, version: str | None, backup: bool, **kwargs: Any) -> None:
         """Download via FOTA, then flash keeping the configuration."""
         api = self.coordinator.api
+        before = self.installed_version
         self._attr_in_progress = True
         self._attr_update_percentage = None
         self.async_write_ha_state()
@@ -123,6 +149,14 @@ class RutosFirmwareUpdate(CoordinatorEntity[FirmwareCoordinator], UpdateEntity):
             try:
                 # Payload per Teltonika: {"data": {"type": "stable"}}.
                 await api.post(EP_FW_FOTA_DOWNLOAD, {"data": {"type": self._channel}})
+            except RutosNoData as err:
+                # "[7] No update is available": the router already runs it, or
+                # its FOTA answer changed since our last check.
+                LOGGER.debug("FOTA download: %s", err)
+                await self.coordinator.async_request_refresh()
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN, translation_key="firmware_no_update"
+                ) from err
             except RutosPermissionError as err:
                 LOGGER.debug("FOTA download refused: %s", err)
                 raise HomeAssistantError(
@@ -156,13 +190,29 @@ class RutosFirmwareUpdate(CoordinatorEntity[FirmwareCoordinator], UpdateEntity):
                     translation_placeholders={"error": str(err)},
                 ) from err
             LOGGER.info("Firmware upgrade started on %s; router will reboot", self.name)
+            # Stay "in progress" while the router flashes and reboots, so the
+            # old version is not offered again in the meantime.
+            self._attr_update_percentage = None
+            self.async_write_ha_state()
+            await self._wait_for_reboot(before)
         finally:
             self._attr_in_progress = False
             self._attr_update_percentage = None
             self.async_write_ha_state()
-        # Give the router time to flash and reboot before re-checking.
-        self.hass.loop.call_later(
-            600, lambda: self.hass.async_create_task(self.coordinator.async_request_refresh())
+        await self.coordinator.async_request_refresh()
+
+    async def _wait_for_reboot(self, before: str | None) -> None:
+        """Wait until the router answers again with another firmware."""
+        deadline = time.monotonic() + FOTA_REBOOT_TIMEOUT
+        while time.monotonic() < deadline:
+            await asyncio.sleep(15)
+            reported = self._router_reported()
+            if self._router.last_update_success and reported and reported != before:
+                LOGGER.info("Router is back with firmware %s", reported)
+                return
+        LOGGER.warning(
+            "Router did not report a new firmware within %s minutes",
+            FOTA_REBOOT_TIMEOUT // 60,
         )
 
     async def _wait_for_download(self) -> None:

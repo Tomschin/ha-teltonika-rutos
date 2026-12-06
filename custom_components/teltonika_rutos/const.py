@@ -31,6 +31,8 @@ DEFAULT_FIRMWARE_CHANNEL = CHANNEL_STABLE
 # Time budget for a FOTA download before we give up waiting on progress.
 FOTA_DOWNLOAD_TIMEOUT = 15 * 60  # seconds
 FOTA_POLL_INTERVAL = 3  # seconds
+# Flashing and reboot after the upgrade request, until the router is back.
+FOTA_REBOOT_TIMEOUT = 20 * 60  # seconds
 
 MANUFACTURER = "Teltonika"
 

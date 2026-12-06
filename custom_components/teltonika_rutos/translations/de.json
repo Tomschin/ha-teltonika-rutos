@@ -609,6 +609,9 @@
     },
     "network_permission_denied": {
       "message": "Der Router-Benutzer darf die Internetverbindungen nicht ändern. Gib seiner Gruppe in RutOS Schreibrechte auf Network > WAN, Network > Mobile und Network > Failover (System > Administration > User Settings) und versuche es erneut."
+    },
+    "firmware_no_update": {
+      "message": "Der Router hat kein Firmware-Update zum Herunterladen, vermutlich läuft diese Version bereits. Der Update-Stand wird neu geprüft."
     }
   },
   "issues": {
