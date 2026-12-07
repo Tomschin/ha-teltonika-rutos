@@ -166,6 +166,8 @@ def _entity_group(key: str) -> str | None:
         return GROUP_PACKAGES
     if key.startswith("client_") or key == "wifi_clients":
         return GROUP_CLIENTS
+    if key.startswith("modem_firmware_"):
+        return "modem_firmware"
     if key.startswith("modem_"):
         return GROUP_MOBILE
     if key == "gps" or key.startswith("gps_"):
@@ -212,6 +214,10 @@ def _remove_switched_off_entities(
                 ent_reg.async_remove(ent.entity_id)
             continue
         group = _entity_group(key)
+        if key.startswith("g_") and group is None:
+            # Generic sensor of a feature that no longer exists.
+            ent_reg.async_remove(ent.entity_id)
+            continue
         # Device trackers belong to both presence groups.
         if key.startswith("client_") and GROUP_CLIENTS_WIRED not in off:
             continue
@@ -314,8 +320,7 @@ async def _async_after_start(hass: HomeAssistant, entry: RutosConfigEntry, fast:
         await _async_rediscover(hass, entry)
     # Firmware check talks to Teltonika's FOTA server via the router (slow on
     # mobile links).
-    if runtime.firmware.update_interval is not None:
-        await runtime.firmware.async_refresh()
+    await runtime.firmware.async_refresh()
 
 
 async def _async_rediscover(hass: HomeAssistant, entry: RutosConfigEntry) -> None:

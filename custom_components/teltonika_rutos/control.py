@@ -8,10 +8,15 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .api import RutosConnectionError, RutosError, RutosPermissionError
 from .const import DOMAIN, LOGGER
-from .coordinator import RutosCoordinator
+from .coordinator import FirmwareCoordinator, RutosCoordinator
 
 
-async def async_put(coordinator: RutosCoordinator, path: str, data: Any) -> None:
+async def async_put(
+    coordinator: RutosCoordinator | FirmwareCoordinator,
+    path: str,
+    data: Any,
+    denied_key: str = "network_permission_denied",
+) -> None:
     """PUT ``{"data": data}``; raise a translated error the UI can show."""
     try:
         await coordinator.api.request("PUT", path, json={"data": data})
@@ -22,7 +27,7 @@ async def async_put(coordinator: RutosCoordinator, path: str, data: Any) -> None
         LOGGER.debug("Permission denied for %s: %s", path, err)
         raise HomeAssistantError(
             translation_domain=DOMAIN,
-            translation_key="network_permission_denied",
+            translation_key=denied_key,
         ) from err
     except RutosError as err:
         raise HomeAssistantError(

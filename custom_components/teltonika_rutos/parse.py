@@ -1002,3 +1002,34 @@ def speedtest_servers(options: Any, last: Any = None, limit: int = 3) -> list[st
     if isinstance(last, str) and last.strip() and last.strip() not in out:
         out.append(last.strip())
     return out
+
+
+@dataclass(slots=True)
+class FotaConfig:
+    """The router's own FOTA settings (System > Firmware > FOTA Settings)."""
+
+    section: str = "general"
+    enabled: bool | None = None
+    # Offer "latest" firmware instead of "stable".
+    latest: bool | None = None
+    notify: bool | None = None
+
+
+def _flag(value: Any) -> bool | None:
+    if value is None:
+        return None
+    return str(value).strip().lower() in ("1", "true", "on", "yes")
+
+
+def parse_fota(data: Any) -> FotaConfig | None:
+    """fota/config: a list with one section ("general") or the section itself."""
+    if isinstance(data, list):
+        data = next((d for d in data if isinstance(d, dict)), None)
+    if not isinstance(data, dict):
+        return None
+    return FotaConfig(
+        section=str(data.get("id") or data.get(".name") or "general"),
+        enabled=_flag(data.get("enabled")),
+        latest=_flag(data.get("latest")),
+        notify=_flag(data.get("notify")),
+    )

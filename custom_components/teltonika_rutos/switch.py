@@ -12,8 +12,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import RutosConfigEntry
 from .catalog import EP_INTERFACES_CONFIG, GROUP_WAN_CONTROL
 from .control import async_put
-from .coordinator import RutosCoordinator
-from .entity import RutosEntity
+from .coordinator import FirmwareCoordinator, RutosCoordinator
+from .entity import RutosEntity, RutosFotaEntity
 from .parse import WanLink
 
 PARALLEL_UPDATES = 1
@@ -69,6 +69,25 @@ class RutosWanSwitch(RutosEntity, SwitchEntity):
         await self._set(False)
 
 
+class RutosFotaSwitch(RutosFotaEntity, SwitchEntity):
+    """FOTA on/off in the router (e.g. off on a slow connection)."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, firmware: FirmwareCoordinator, router: RutosCoordinator) -> None:
+        super().__init__(firmware, router, "enabled")
+
+    @property
+    def is_on(self) -> bool | None:
+        return self.fota.enabled if self.fota else None
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._async_write("enabled", True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._async_write("enabled", False)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: RutosConfigEntry,
@@ -76,6 +95,7 @@ async def async_setup_entry(
 ) -> None:
     """Set up one switch per internet connection; add new ones as they appear."""
     coordinator = entry.runtime_data.coordinator
+    async_add_entities([RutosFotaSwitch(entry.runtime_data.firmware, coordinator)])
     known: set[str] = set()
 
     @callback

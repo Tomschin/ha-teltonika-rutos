@@ -73,6 +73,8 @@ EP_TOPOLOGY = "topology/status"
 EP_TOPOLOGY_START_SCAN = "topology/actions/start_scan"
 EP_FW_DEVICE = "firmware/device/status"
 EP_FW_UPDATES = "firmware/device/updates/status"
+# The router's own FOTA settings (enable, stable/latest, notifications).
+EP_FOTA_CONFIG = "fota/config"
 EP_FW_PROGRESS = "firmware/device/progress/status"
 EP_FW_FOTA_DOWNLOAD = "firmware/actions/fota_download"
 EP_FW_UPGRADE = "firmware/actions/upgrade"

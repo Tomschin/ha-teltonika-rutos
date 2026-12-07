@@ -79,7 +79,8 @@ def test_options_pages_have_texts():
         assert "{name}" in feature["title"]
         tiers = steps["read_intervals"]["data"]
         assert set(tiers) == {f"tier_{n}" for n in catalog.TIERS}
-        assert {"speed", "firmware_channel"} <= set(steps["firmware_updates"]["data"])
+        assert "speed" in steps["firmware_updates"]["data"]
+        assert "{channel}" in steps["firmware_updates"]["description"]
         assert "firmware" in _strings(name)["selector"]["groups"]["options"]
 
 

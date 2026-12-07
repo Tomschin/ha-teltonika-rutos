@@ -12,10 +12,10 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import RutosConfigEntry
 from .catalog import EP_FAILOVER_MEMBERS, EP_INTERFACES_CONFIG, GROUP_WAN_CONTROL
-from .const import DOMAIN
+from .const import DOMAIN, FIRMWARE_CHANNELS
 from .control import async_put
-from .coordinator import RutosCoordinator
-from .entity import RutosEntity
+from .coordinator import FirmwareCoordinator, RutosCoordinator
+from .entity import RutosEntity, RutosFotaEntity
 from .parse import primary_link, reorder_metrics, to_float
 
 PARALLEL_UPDATES = 1
@@ -89,6 +89,26 @@ class RutosPrimaryWanSelect(RutosEntity, SelectEntity):
         await self.coordinator.async_reread_group(GROUP_WAN_CONTROL)
 
 
+class RutosFotaChannelSelect(RutosFotaEntity, SelectEntity):
+    """Which firmware the router's FOTA offers: stable or latest."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_options = FIRMWARE_CHANNELS
+
+    def __init__(self, firmware: FirmwareCoordinator, router: RutosCoordinator) -> None:
+        super().__init__(firmware, router, "channel")
+
+    @property
+    def current_option(self) -> str | None:
+        fota = self.fota
+        if fota is None or fota.latest is None:
+            return None
+        return "latest" if fota.latest else "stable"
+
+    async def async_select_option(self, option: str) -> None:
+        await self._async_write("latest", option == "latest")
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: RutosConfigEntry,
@@ -96,5 +116,6 @@ async def async_setup_entry(
 ) -> None:
     """Set up the select while WAN control is selected."""
     coordinator = entry.runtime_data.coordinator
+    async_add_entities([RutosFotaChannelSelect(entry.runtime_data.firmware, coordinator)])
     if GROUP_WAN_CONTROL in {g.key for g in coordinator.active_groups()}:
         async_add_entities([RutosPrimaryWanSelect(coordinator)])

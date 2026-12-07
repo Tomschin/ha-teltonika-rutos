@@ -24,6 +24,7 @@ from .api import (
 )
 from .catalog import (
     CATALOG,
+    DEFAULT_FIRMWARE_TIER,
     DEFAULT_GROUPS,
     EP_FAILOVER_MEMBERS,
     EP_FAILOVER_POLICIES,
@@ -61,6 +62,7 @@ from .const import (
     CONF_GROUPS_OFFERED,
     DEFAULT_FIRMWARE_CHANNEL,
     DOMAIN,
+    EP_FOTA_CONFIG,
     EP_FW_DEVICE,
     EP_FW_UPDATES,
     EP_SYSTEM_DEVICE,
@@ -73,6 +75,7 @@ from .parse import (
     Client,
     DataUsage,
     DeviceInfo,
+    FotaConfig,
     GpsFix,
     IoPin,
     Modem,
@@ -85,6 +88,7 @@ from .parse import (
     parse_available_firmware,
     parse_clients,
     parse_device,
+    parse_fota,
     parse_gps,
     parse_hardware,
     parse_io,
@@ -142,6 +146,8 @@ class FirmwareState:
     installed: str | None = None
     latest: str | None = None
     channel: str = DEFAULT_FIRMWARE_CHANNEL
+    # Router's FOTA settings; None if not readable.
+    fota: FotaConfig | None = None
 
 
 class _BaseCoordinator[T](DataUpdateCoordinator[T]):
@@ -585,30 +591,33 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
 
 
 class FirmwareCoordinator(_BaseCoordinator[FirmwareState]):
-    """Asks the router what Teltonika's FOTA server offers (speed chosen in the
-    options, Normal by default).
+    """Reads the router's FOTA settings and asks it what Teltonika's FOTA
+    server offers (speed "Check" in the options, Normal by default).
 
-    Whether the router queries the server live or answers from its own cached
-    FOTA check (System > Firmware > FOTA Settings) is not known yet.
+    The FOTA settings are always read (switch and select depend on them);
+    with Check off, or FOTA off in the router, no update is looked for.
     """
 
     def __init__(self, hass: HomeAssistant, entry: RutosConfigEntry, api: RutosApi) -> None:
         tier = firmware_tier(entry.options)
-        self._check_interval = (
-            timedelta(seconds=tier_seconds(entry.options, tier)) if tier else None
+        # Check off: still read the FOTA settings at the default speed.
+        self.check_updates = tier is not None
+        self._check_interval = timedelta(
+            seconds=tier_seconds(entry.options, tier or DEFAULT_FIRMWARE_TIER)
         )
         super().__init__(hass, entry, api, "teltonika_rutos_firmware", self._check_interval)
 
     async def _async_update_data(self) -> FirmwareState:
         try:
-            current = await self._optional(EP_FW_DEVICE)
-            updates = await self._optional(EP_FW_UPDATES)
+            fota = parse_fota(await self._optional(EP_FOTA_CONFIG))
+            wanted = self.check_updates and not (fota and fota.enabled is False)
+            current = await self._optional(EP_FW_DEVICE) if wanted else None
+            updates = await self._optional(EP_FW_UPDATES) if wanted else None
         except RutosAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except RutosError as err:
             # Try again soon, not only at the next regular check.
-            if self._check_interval:
-                self.update_interval = min(FIRMWARE_RETRY_INTERVAL, self._check_interval)
+            self.update_interval = min(FIRMWARE_RETRY_INTERVAL, self._check_interval)
             raise UpdateFailed(str(err)) from err
         self.update_interval = self._check_interval
 
@@ -620,10 +629,17 @@ class FirmwareCoordinator(_BaseCoordinator[FirmwareState]):
         if not installed and self.config_entry.runtime_data.coordinator.data:
             installed = self.config_entry.runtime_data.coordinator.data.device.firmware
 
-        channel = self.config_entry.options.get(CONF_FIRMWARE_CHANNEL, DEFAULT_FIRMWARE_CHANNEL)
-        latest = parse_available_firmware(updates, channel)
+        # The router's preference decides; the old option only if unreadable.
+        if fota and fota.latest is not None:
+            channel = "latest" if fota.latest else DEFAULT_FIRMWARE_CHANNEL
+        else:
+            channel = self.config_entry.options.get(
+                CONF_FIRMWARE_CHANNEL, DEFAULT_FIRMWARE_CHANNEL
+            )
+        latest = parse_available_firmware(updates, channel) if updates is not None else None
         return FirmwareState(
             installed=str(installed) if installed else None,
             latest=latest or (str(installed) if installed else None),
             channel=channel,
+            fota=fota,
         )

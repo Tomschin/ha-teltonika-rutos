@@ -305,16 +305,6 @@ CATALOG: tuple[Group, ...] = (
         curated=True,
         covered=frozenset({"version", "update_exists"}),
     ),
-    # Router's own FOTA settings (System > Firmware > FOTA Settings); read
-    # only for now, switch and select to follow.
-    Group(
-        "fota",
-        ("fota/config",),
-        menu=MENU_SYSTEM,
-        interval=3600,
-        default=False,
-        enabled=("*",),
-    ),
     Group(
         "services",
         ("services/status",),

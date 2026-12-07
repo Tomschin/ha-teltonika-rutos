@@ -59,7 +59,18 @@ Home Assistant has no back button in these dialogs).
 | A feature | Read speed | see below | How often the feature is read, or *Off*. Features set to Off are not read and their entities are removed. |
 | A feature | Sensors for all values, GPS home location | off | Only for features that have these settings. |
 | Read intervals | Very fast … Very rare | 30 s, 1 min, 5 min, 15 min, 1 h, 6 h | How long each read speed is; each one at least as long as the faster one. *Fast* also reads the router itself (device status). All reads go over the local network (no mobile data). |
-| System → Firmware updates | Check, Firmware channel | Normal (5 min), Stable | How often the integration asks the router whether Teltonika offers new firmware (or *Off*: no update entity), and which firmware is offered. |
+| System → Firmware updates | Check | Normal (5 min) | How often Home Assistant asks the router whether Teltonika offers new firmware (or *Off*: no update entity). The page also shows the router's FOTA channel and the packages whose updates are checked. The channel is set in the router or with the entities below. |
+
+### FOTA (router's own update check)
+
+The router's FOTA settings (*System → Firmware → FOTA Settings*) are always read
+with the firmware check and become entities on the router device:
+
+* **FOTA** (switch): on/off, e.g. switched off by an automation on a slow connection. With FOTA off, Home Assistant does not look for updates.
+* **Firmware update preference** (select): *stable* or *latest*; the firmware update entity offers this channel.
+* **Firmware update notifications** (binary sensor, display only).
+
+Changing them needs **write** access to *System → Firmware* for the router user's group.
 
 ## What is read: features
 

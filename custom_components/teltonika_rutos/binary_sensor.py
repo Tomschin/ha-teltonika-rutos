@@ -15,8 +15,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import RutosConfigEntry
-from .coordinator import RutosCoordinator, RutosState
-from .entity import RutosEntity, RutosModemEntity
+from .coordinator import FirmwareCoordinator, RutosCoordinator, RutosState
+from .entity import RutosEntity, RutosFotaEntity, RutosModemEntity
 from .parse import IoPin, to_bool
 
 PARALLEL_UPDATES = 0
@@ -122,6 +122,19 @@ class RutosIoBinary(RutosEntity, BinarySensorEntity):
         return {"pin": pin.id, "direction": pin.direction, "router_state": pin.state_text}
 
 
+class RutosFotaNotify(RutosFotaEntity, BinarySensorEntity):
+    """Router's own firmware update notifications on (display only)."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, firmware: FirmwareCoordinator, router: RutosCoordinator) -> None:
+        super().__init__(firmware, router, "notify")
+
+    @property
+    def is_on(self) -> bool | None:
+        return self.fota.notify if self.fota else None
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: RutosConfigEntry,
@@ -142,4 +155,5 @@ async def async_setup_entry(
             if to_bool(modem.get(desc.key)) is not None
         )
     entities.extend(RutosIoBinary(coordinator, pin_id) for pin_id in data.io)
+    entities.append(RutosFotaNotify(entry.runtime_data.firmware, coordinator))
     async_add_entities(entities)

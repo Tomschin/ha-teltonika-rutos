@@ -396,7 +396,7 @@ async def async_setup_entry(
         for name in _installed_packages(runtime.coordinator)
     )
     async_add_entities(RutosModemUpdate(runtime.coordinator, m) for m in _modems(runtime.coordinator))
-    if runtime.firmware.update_interval is None:
+    if not runtime.firmware.check_updates:
         return  # firmware check switched off in the options
     # The FOTA check runs in the background after setup; the router's own
     # firmware version is enough to create the entity.

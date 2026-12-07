@@ -177,14 +177,12 @@
       },
       "firmware_updates": {
         "title": "Firmware-Updates",
-        "description": "Home Assistant fragt nie selbst bei Teltonika nach, sondern fragt den Router, was Teltonikas Update-Server anbietet. **Prüfen** ganz unten legt fest, wie oft Home Assistant den Router fragt, nicht wie oft der Router bei Teltonika nachfragt.\n\n**Geräte-Update**\nRouter-Firmware. Angezeigt und installiert über die Firmware-Update-Entität; der Kanal darunter bestimmt, welche Firmware angeboten wird.\n\n**Modem-Update**\nNoch nicht umgesetzt. Ist die Funktion *Modem-Firmware* (System) an, wird ein verfügbares Update angezeigt; installieren im Router unter System → Firmware → Modem update.\n\n**Paket-Updates**\nGeprüft wird für diese installierten Pakete (Funktion *Pakete*, System):\n{packages}",
+        "description": "Home Assistant fragt nie selbst bei Teltonika nach, sondern fragt den Router, was Teltonikas Update-Server anbietet. **Prüfen** ganz unten legt fest, wie oft Home Assistant den Router fragt, nicht wie oft der Router bei Teltonika nachfragt.\n\n**Geräte-Update**\nRouter-Firmware, angezeigt und installiert über die Firmware-Update-Entität.\nKanal: **{channel}** (im Router eingestellt; ändern über die Entität *Firmware-Update-Präferenz* am Router-Gerät, oder FOTA mit dem Schalter *FOTA* ausschalten).\n\n**Modem-Update**\nNoch nicht umgesetzt. Ist die Funktion *Modem-Firmware* (System) an, wird ein verfügbares Update angezeigt; installieren im Router unter System → Firmware → Modem update.\n\n**Paket-Updates**\nGeprüft wird für diese installierten Pakete (Funktion *Pakete*, System):\n{packages}",
         "data": {
-          "firmware_channel": "Kanal für Geräte-Updates",
           "speed": "Prüfen",
-          "no_packages": "- keine (Funktion Pakete ist aus oder hat keine Berechtigung)"
-        },
-        "data_description": {
-          "firmware_channel": "Stable ist breit erprobt und empfohlen. Latest hat nur Teltonikas interne Tests durchlaufen – zum Testen, nicht für Router, auf die du dich verlässt."
+          "no_packages": "- keine (Funktion Pakete ist aus oder hat keine Berechtigung)",
+          "channel_unknown": "unbekannt (FOTA-Einstellungen nicht lesbar)",
+          "channel_off": "FOTA ist im Router aus: es wird nicht nach Updates gesucht"
         }
       },
       "clients_confirm": {
@@ -237,8 +235,7 @@
         "modem_firmware": "Modem-Firmware",
         "services": "Dienste (Status aller Router-Dienste)",
         "profiles": "Konfigurationsprofil",
-        "firmware": "Firmware-Updates (nach neuer Router-Firmware suchen)",
-        "fota": "FOTA-Einstellungen (eigene Update-Prüfung des Routers, nur lesen)"
+        "firmware": "Firmware-Updates (nach neuer Router-Firmware suchen)"
       }
     },
     "group_status": {
@@ -295,6 +292,9 @@
       },
       "data_connected": {
         "name": "Mobile Daten"
+      },
+      "fota_notify": {
+        "name": "Firmware-Update-Benachrichtigungen"
       }
     },
     "button": {
@@ -314,11 +314,21 @@
     "select": {
       "primary_wan": {
         "name": "Erste Internetverbindung"
+      },
+      "fota_channel": {
+        "name": "Firmware-Update-Präferenz",
+        "state": {
+          "stable": "Stable (empfohlen)",
+          "latest": "Latest (nicht breit erprobt)"
+        }
       }
     },
     "switch": {
       "wan_link": {
         "name": "Internet über {name}"
+      },
+      "fota_enabled": {
+        "name": "FOTA"
       }
     },
     "device_tracker": {

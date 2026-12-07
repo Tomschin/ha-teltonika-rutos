@@ -82,7 +82,6 @@ from .const import (
     DEFAULT_USERNAME,
     DOMAIN,
     EP_SYSTEM_DEVICE,
-    FIRMWARE_CHANNELS,
     LOGGER,
     SUBENTRY_CUSTOM_VALUE,
     VALUE_TYPE_NUMBER,
@@ -500,7 +499,7 @@ class RutosOptionsFlow(OptionsFlow):
         return SelectSelector(
             SelectSelectorConfig(
                 options=[SelectOptionDict(value=s, label=self._speed_label(s)) for s in speeds],
-                mode=SelectSelectorMode.LIST,
+                mode=SelectSelectorMode.DROPDOWN,
             )
         )
 
@@ -509,9 +508,6 @@ class RutosOptionsFlow(OptionsFlow):
         assert self._draft is not None
         if user_input is not None:
             self._draft[FIRMWARE_SPEED] = user_input[CONF_SPEED]
-            self._draft[SECTION_FIRMWARE] = {
-                CONF_FIRMWARE_CHANNEL: user_input[CONF_FIRMWARE_CHANNEL]
-            }
             self._save()
             return await self._back()
         return self.async_show_form(
@@ -519,22 +515,28 @@ class RutosOptionsFlow(OptionsFlow):
             data_schema=vol.Schema(
                 {
                     vol.Required(
-                        CONF_FIRMWARE_CHANNEL,
-                        default=self._draft[SECTION_FIRMWARE][CONF_FIRMWARE_CHANNEL],
-                    ): SelectSelector(
-                        SelectSelectorConfig(
-                            options=FIRMWARE_CHANNELS,
-                            mode=SelectSelectorMode.LIST,
-                            translation_key=CONF_FIRMWARE_CHANNEL,
-                        )
-                    ),
-                    vol.Required(
                         CONF_SPEED, default=self._draft[FIRMWARE_SPEED]
                     ): self._speed_selector(),
                 }
             ),
-            description_placeholders={"packages": self._packages()},
+            description_placeholders={
+                "packages": self._packages(),
+                "channel": self._channel(),
+            },
         )
+
+    def _channel(self) -> str:
+        """The router's FOTA setting: off, stable or latest (display only)."""
+        runtime = getattr(self.config_entry, "runtime_data", None)
+        data = runtime.firmware.data if runtime else None
+        fota = data.fota if data else None
+        prefix = "options.step.firmware_updates.data"
+        if fota is None:
+            return self._text(f"{prefix}.channel_unknown", "unknown")
+        if fota.enabled is False:
+            return self._text(f"{prefix}.channel_off", "FOTA is off in the router")
+        channel = "latest" if fota.latest else "stable"
+        return self._text(f"selector.firmware_channel.options.{channel}", channel)
 
     def _packages(self) -> str:
         """Installed packages whose updates are checked, one per line."""

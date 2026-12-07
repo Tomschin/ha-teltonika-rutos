@@ -9,9 +9,9 @@ from homeassistant.helpers.device_registry import (
 )
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, MANUFACTURER
-from .coordinator import RutosCoordinator
-from .parse import Modem
+from .const import DOMAIN, EP_FOTA_CONFIG, MANUFACTURER
+from .coordinator import FirmwareCoordinator, RutosCoordinator
+from .parse import FotaConfig, Modem
 
 
 def router_device_info(coordinator: RutosCoordinator) -> DeviceInfo:
@@ -80,3 +80,42 @@ class RutosModemEntity(RutosEntity):
     def available(self) -> bool:
         """Modem still reported?"""
         return super().available and self.modem is not None
+
+
+class RutosFotaEntity(CoordinatorEntity[FirmwareCoordinator]):
+    """One of the router's FOTA settings (System > Firmware > FOTA Settings),
+    read with the firmware check; on the router device."""
+
+    _attr_has_entity_name = True
+
+    def __init__(
+        self, firmware: FirmwareCoordinator, router: RutosCoordinator, key: str
+    ) -> None:
+        super().__init__(firmware)
+        base = firmware.config_entry.unique_id or firmware.config_entry.entry_id
+        self._attr_unique_id = f"{base}_fota_{key}"
+        self._attr_translation_key = f"fota_{key}"
+        self._attr_device_info = router_device_info(router)
+
+    @property
+    def fota(self) -> FotaConfig | None:
+        return self.coordinator.data.fota if self.coordinator.data else None
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.fota is not None
+
+    async def _async_write(self, field: str, value: bool) -> None:
+        """Change one setting on the router (needs write access to System >
+        Firmware), then read the settings again."""
+        from .control import async_put
+
+        fota = self.fota
+        section = fota.section if fota else "general"
+        await async_put(
+            self.coordinator,
+            f"{EP_FOTA_CONFIG}/{section}",
+            {field: "1" if value else "0"},
+            denied_key="firmware_permission_denied",
+        )
+        await self.coordinator.async_request_refresh()
