@@ -334,6 +334,8 @@ async def async_setup_entry(
         RutosPackageUpdate(runtime.coordinator, name)
         for name in _installed_packages(runtime.coordinator)
     )
+    if runtime.firmware.update_interval is None:
+        return  # firmware check switched off in the options
     # The FOTA check runs in the background after setup; the router's own
     # firmware version is enough to create the entity.
     if not runtime.coordinator.data.device.firmware and (

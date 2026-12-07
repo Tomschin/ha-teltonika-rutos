@@ -67,11 +67,9 @@ def test_flatten():
 def test_options_pages_have_texts():
     for name in ("strings.json", "translations/de.json"):
         steps = _strings(name)["options"]["step"]
-        assert set(steps["init"]["menu_options"]) == {
-            "read_intervals",
-            "firmware_updates",
-            "save",
-        }
+        assert set(steps["init"]["menu_options"]) == {*catalog.MENUS, "read_intervals"}
+        assert "init" in steps["menu"]["menu_options"]
+        assert "tier_order" in _strings(name)["options"]["error"]
         feature = steps["feature"]
         for field in ("speed", "home_follows_gps", "all_values"):
             assert field in feature["data"], (name, field)
@@ -79,14 +77,20 @@ def test_options_pages_have_texts():
         assert "{name}" in feature["title"]
         tiers = steps["read_intervals"]["data"]
         assert set(tiers) == {f"tier_{n}" for n in catalog.TIERS}
-        assert "firmware_channel" in steps["firmware_updates"]["data"]
+        assert {"speed", "firmware_channel"} <= set(steps["firmware_updates"]["data"])
+        assert "firmware" in _strings(name)["selector"]["groups"]["options"]
 
 
 def test_read_speeds():
     by_key = catalog.GROUPS_BY_KEY
     assert catalog.default_tier(by_key[catalog.GROUP_MOBILE]) == 2
     assert catalog.default_tier(by_key[catalog.GROUP_PACKAGES]) == 6
-    assert all(v in catalog.TIER_CHOICES for v in catalog.DEFAULT_TIER_SECONDS.values())
+    for n, seconds in catalog.DEFAULT_TIER_SECONDS.items():
+        assert seconds in catalog.TIER_OPTIONS[n]
+    assert all(g.menu in catalog.MENUS for g in catalog.CATALOG)
+    assert catalog.firmware_tier({}) == 3
+    assert catalog.firmware_tier({"speed_firmware": 0}) is None
+    assert catalog.firmware_tier({"speed_firmware": 5}) == 5
     # Older options: the general interval becomes speed 2.
     assert catalog.tier_seconds({"scan_interval": 120}, 2) == 120
     assert catalog.tier_seconds({"scan_interval": 120, "tier_2": 30}, 2) == 30

@@ -46,14 +46,19 @@ from .api import (
 from .catalog import (
     CONF_SPEED_PREFIX,
     CONF_TIER_PREFIX,
+    DEFAULT_FIRMWARE_TIER,
     DEFAULT_TIER_SECONDS,
+    FIRMWARE_KEY,
     GROUP_GNSS,
     GROUPS_BY_KEY,
+    MENU_SYSTEM,
+    MENUS,
     SELECTABLE,
     STATUS_OK,
-    TIER_CHOICES,
+    TIER_OPTIONS,
     TIERS,
     default_tier,
+    firmware_tier,
     group_tier,
     tier_seconds,
 )
@@ -241,10 +246,11 @@ SECTION_INTERVALS = "read_intervals"
 SECTION_FIRMWARE = "firmware_updates"
 SECTION_GROUP_PREFIX = "group_"
 STEP_FEATURE_PREFIX = "feature_"
-STEP_SAVE = "save"
+STEP_MENU_PREFIX = "menu_"
 SPEED_OFF = "off"
 # On-demand features (speed test): read once, then only when asked.
 SPEED_ON = "on"
+FIRMWARE_SPEED = f"{CONF_SPEED_PREFIX}{FIRMWARE_KEY}"
 
 
 def _duration(seconds: int, tr: Mapping[str, str]) -> str:
@@ -260,9 +266,9 @@ def _duration(seconds: int, tr: Mapping[str, str]) -> str:
 
 
 class RutosOptionsFlow(OptionsFlow):
-    """A menu page with one button per feature (its label shows the current
-    read speed), a page per feature, the length of each speed and the
-    firmware channel. Nothing is stored before "Save and close"."""
+    """Overview with the router's top menus (Status, Network, Services,
+    System); each opens a list of its features with their current setting;
+    each feature has its own page. Submitting a page saves at once."""
 
     def __init__(self) -> None:
         # Form values of all pages, in the shape _apply() reads.
@@ -276,15 +282,22 @@ class RutosOptionsFlow(OptionsFlow):
         self._feature = ""
 
     def __getattr__(self, name: str) -> Any:
-        """Menu buttons lead to async_step_feature_<key>."""
+        """Menu buttons lead to async_step_menu_<menu> / _feature_<key>."""
         key = name.removeprefix(f"async_step_{STEP_FEATURE_PREFIX}")
-        if key != name and key in GROUPS_BY_KEY:
+        if key != name and (key in GROUPS_BY_KEY or key == FIRMWARE_KEY):
 
-            async def step(user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+            async def feature(user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
                 self._feature = key
                 return await self.async_step_feature()
 
-            return step
+            return feature
+        menu = name.removeprefix(f"async_step_{STEP_MENU_PREFIX}")
+        if menu != name and menu in MENUS:
+
+            async def show(user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+                return await self._show_menu(menu)
+
+            return show
         raise AttributeError(name)
 
     async def _load(self) -> None:
@@ -303,6 +316,7 @@ class RutosOptionsFlow(OptionsFlow):
                 )
             )
         current = self.config_entry.options
+        fw_tier = firmware_tier(current)
         draft: dict[str, Any] = {
             SECTION_INTERVALS: {
                 f"{CONF_TIER_PREFIX}{n}": str(tier_seconds(current, n)) for n in TIERS
@@ -310,6 +324,7 @@ class RutosOptionsFlow(OptionsFlow):
             SECTION_FIRMWARE: {
                 CONF_FIRMWARE_CHANNEL: current.get(CONF_FIRMWARE_CHANNEL, DEFAULT_FIRMWARE_CHANNEL)
             },
+            FIRMWARE_SPEED: str(fw_tier) if fw_tier else SPEED_OFF,
         }
         for key in self._selectable:
             group = GROUPS_BY_KEY[key]
@@ -354,23 +369,77 @@ class RutosOptionsFlow(OptionsFlow):
         name = self._text(f"selector.groups.options.{key}", key)
         return name.split(" (")[0] if short else name
 
+    def _speed(self, key: str) -> str | None:
+        """Current speed of a feature, None if not available."""
+        assert self._draft is not None
+        if key == FIRMWARE_KEY:
+            return self._draft[FIRMWARE_SPEED]
+        if key not in self._selectable:
+            return None
+        return self._draft[f"{CONF_SPEED_PREFIX}{key}"]
+
+    def _features(self, menu: str) -> list[str]:
+        """Features of a top menu: on first, then off, then not available."""
+        keys = [k for k in self._available if GROUPS_BY_KEY[k].menu == menu]
+        if menu == MENU_SYSTEM:
+            keys.append(FIRMWARE_KEY)
+
+        def order(key: str) -> int:
+            speed = self._speed(key)
+            return 2 if speed is None else 1 if speed == SPEED_OFF else 0
+
+        return sorted(keys, key=order)
+
+    def _save(self) -> None:
+        """Store the draft; the integration reloads with it."""
+        assert self._draft is not None
+        self.hass.config_entries.async_update_entry(
+            self.config_entry, options=self._apply(self._draft, self._selectable)
+        )
+
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Overview: one button per feature with its current speed."""
+        """Overview: the router's top menus, then the read intervals."""
         if self._draft is None:
             await self._load()
-        assert self._draft is not None
         menu: dict[str, str] = {}
-        for key in self._available:
-            if key in self._selectable:
-                state = self._speed_label(self._draft[f"{CONF_SPEED_PREFIX}{key}"])
-            else:
-                state = self._unavailable(key)
-            menu[f"{STEP_FEATURE_PREFIX}{key}"] = f"{self._feature_name(key, True)}: {state}"
-        for step in (SECTION_INTERVALS, SECTION_FIRMWARE, STEP_SAVE):
-            menu[step] = self._text(f"options.step.init.menu_options.{step}", step)
+        for name in MENUS:
+            features = self._features(name)
+            if not features:
+                continue
+            on = sum(self._speed(k) not in (None, SPEED_OFF) for k in features)
+            label = self._text(f"options.step.init.menu_options.{name}", name)
+            summary = self._text("options.step.init.data.summary", "{on} of {total} on")
+            menu[f"{STEP_MENU_PREFIX}{name}"] = (
+                f"{label}: {summary.format(on=on, total=len(features))}"
+            )
+        menu[SECTION_INTERVALS] = self._text(
+            f"options.step.init.menu_options.{SECTION_INTERVALS}", SECTION_INTERVALS
+        )
         return self.async_show_menu(step_id="init", menu_options=menu)
+
+    async def _show_menu(self, name: str) -> ConfigFlowResult:
+        """Features of one top menu, each with its current setting."""
+        menu: dict[str, str] = {}
+        for key in self._features(name):
+            speed = self._speed(key)
+            state = self._unavailable(key) if speed is None else self._speed_label(speed)
+            menu[f"{STEP_FEATURE_PREFIX}{key}"] = f"{self._feature_name(key, True)}: {state}"
+        menu["init"] = self._text("options.step.menu.menu_options.init", "Back")
+        return self.async_show_menu(
+            step_id="menu",
+            menu_options=menu,
+            description_placeholders={
+                "name": self._text(f"options.step.init.menu_options.{name}", name)
+            },
+        )
+
+    async def _back(self) -> ConfigFlowResult:
+        """After a feature page: back to the list it came from."""
+        if self._feature == FIRMWARE_KEY:
+            return await self._show_menu(MENU_SYSTEM)
+        return await self._show_menu(GROUPS_BY_KEY[self._feature].menu)
 
     async def async_step_feature(
         self, user_input: dict[str, Any] | None = None
@@ -378,6 +447,8 @@ class RutosOptionsFlow(OptionsFlow):
         """Read speed and the other settings of one feature."""
         assert self._draft is not None
         key = self._feature
+        if key == FIRMWARE_KEY:
+            return await self._firmware(user_input)
         group = GROUPS_BY_KEY[key]
         speed_key = f"{CONF_SPEED_PREFIX}{key}"
         values_key = f"{SECTION_GROUP_PREFIX}{key}"
@@ -397,31 +468,21 @@ class RutosOptionsFlow(OptionsFlow):
                     and not self._consented
                 ):
                     return await self.async_step_clients_confirm()
-            return await self.async_step_init()
+                self._save()
+            return await self._back()
 
         name = self._feature_name(key)
+        placeholders = {"name": self._feature_name(key, True), "about": name}
         if key not in self._selectable:
+            placeholders["about"] = f"{name}\n\n{self._unavailable(key)}."
             return self.async_show_form(
                 step_id="feature",
                 data_schema=vol.Schema({}),
-                description_placeholders={
-                    "name": self._feature_name(key, True),
-                    "about": f"{name}\n\n{self._unavailable(key)}.",
-                },
+                description_placeholders=placeholders,
             )
-        if group.on_demand:
-            speeds = [SPEED_OFF, SPEED_ON]
-        else:
-            speeds = [SPEED_OFF, *(str(n) for n in TIERS)]
+        speeds = [SPEED_OFF, SPEED_ON] if group.on_demand else None
         schema: dict[Any, Any] = {
-            vol.Required(CONF_SPEED, default=self._draft[speed_key]): SelectSelector(
-                SelectSelectorConfig(
-                    options=[
-                        SelectOptionDict(value=s, label=self._speed_label(s)) for s in speeds
-                    ],
-                    mode=SelectSelectorMode.LIST,
-                )
-            )
+            vol.Required(CONF_SPEED, default=self._draft[speed_key]): self._speed_selector(speeds)
         }
         values = self._draft[values_key]
         if key == GROUP_GNSS:
@@ -433,46 +494,40 @@ class RutosOptionsFlow(OptionsFlow):
         return self.async_show_form(
             step_id="feature",
             data_schema=vol.Schema(schema),
-            description_placeholders={"name": self._feature_name(key, True), "about": name},
+            description_placeholders=placeholders,
         )
 
-    async def async_step_read_intervals(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """How long each read speed is."""
-        assert self._draft is not None
-        if user_input is not None:
-            self._draft[SECTION_INTERVALS] = dict(user_input)
-            return await self.async_step_init()
-        schema: dict[Any, Any] = {}
-        for n in TIERS:
-            seconds = self._seconds(n)
-            values = sorted({*TIER_CHOICES, seconds})
-            schema[vol.Required(f"{CONF_TIER_PREFIX}{n}", default=str(seconds))] = SelectSelector(
-                SelectSelectorConfig(
-                    options=[
-                        SelectOptionDict(value=str(v), label=_duration(v, self._tr))
-                        for v in values
-                    ],
-                    mode=SelectSelectorMode.DROPDOWN,
-                )
+    def _speed_selector(self, speeds: list[str] | None = None) -> SelectSelector:
+        """Off and the six speeds with their length."""
+        speeds = speeds or [SPEED_OFF, *(str(n) for n in TIERS)]
+        return SelectSelector(
+            SelectSelectorConfig(
+                options=[SelectOptionDict(value=s, label=self._speed_label(s)) for s in speeds],
+                mode=SelectSelectorMode.LIST,
             )
-        return self.async_show_form(step_id=SECTION_INTERVALS, data_schema=vol.Schema(schema))
+        )
 
-    async def async_step_firmware_updates(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Which firmware is offered as an update."""
+    async def _firmware(self, user_input: dict[str, Any] | None) -> ConfigFlowResult:
+        """How often to look for new firmware, and which channel."""
         assert self._draft is not None
         if user_input is not None:
-            self._draft[SECTION_FIRMWARE] = dict(user_input)
-            return await self.async_step_init()
-        channel = self._draft[SECTION_FIRMWARE][CONF_FIRMWARE_CHANNEL]
+            self._draft[FIRMWARE_SPEED] = user_input[CONF_SPEED]
+            self._draft[SECTION_FIRMWARE] = {
+                CONF_FIRMWARE_CHANNEL: user_input[CONF_FIRMWARE_CHANNEL]
+            }
+            self._save()
+            return await self._back()
         return self.async_show_form(
             step_id=SECTION_FIRMWARE,
             data_schema=vol.Schema(
                 {
-                    vol.Required(CONF_FIRMWARE_CHANNEL, default=channel): SelectSelector(
+                    vol.Required(
+                        CONF_SPEED, default=self._draft[FIRMWARE_SPEED]
+                    ): self._speed_selector(),
+                    vol.Required(
+                        CONF_FIRMWARE_CHANNEL,
+                        default=self._draft[SECTION_FIRMWARE][CONF_FIRMWARE_CHANNEL],
+                    ): SelectSelector(
                         SelectSelectorConfig(
                             options=FIRMWARE_CHANNELS,
                             mode=SelectSelectorMode.LIST,
@@ -483,15 +538,52 @@ class RutosOptionsFlow(OptionsFlow):
             ),
         )
 
-    async def async_step_save(
+    async def async_step_firmware_updates(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Store everything and close."""
+        """Submit of the firmware page."""
+        self._feature = FIRMWARE_KEY
+        return await self._firmware(user_input)
+
+    async def async_step_read_intervals(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """How long each read speed is; each at least as long as the one before."""
         assert self._draft is not None
-        return self.async_create_entry(data=self._apply(self._draft, self._selectable))
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            previous = 0
+            for n in TIERS:
+                name = f"{CONF_TIER_PREFIX}{n}"
+                seconds = int(user_input[name])
+                if seconds < previous:
+                    errors[name] = "tier_order"
+                previous = max(previous, seconds)
+            if not errors:
+                self._draft[SECTION_INTERVALS] = dict(user_input)
+                self._save()
+                return await self.async_step_init()
+        chosen = user_input or self._draft[SECTION_INTERVALS]
+        schema: dict[Any, Any] = {}
+        for n in TIERS:
+            name = f"{CONF_TIER_PREFIX}{n}"
+            seconds = int(chosen[name])
+            values = sorted({*TIER_OPTIONS[n], seconds})
+            schema[vol.Required(name, default=str(seconds))] = SelectSelector(
+                SelectSelectorConfig(
+                    options=[
+                        SelectOptionDict(value=str(v), label=_duration(v, self._tr))
+                        for v in values
+                    ],
+                    mode=SelectSelectorMode.DROPDOWN,
+                )
+            )
+        return self.async_show_form(
+            step_id=SECTION_INTERVALS, data_schema=vol.Schema(schema), errors=errors
+        )
 
     def _apply(self, user_input: dict[str, Any], selectable: list[str]) -> dict[str, Any]:
-        """Flat options from the form; speeds only stored if they differ from
+        """Flat options from the pages; speeds only stored if they differ from
         the default."""
         options: dict[str, Any] = {
             k: v
@@ -500,6 +592,12 @@ class RutosOptionsFlow(OptionsFlow):
             if k != CONF_SCAN_INTERVAL and not k.startswith(CONF_INTERVAL_PREFIX)
         }
         options.update(user_input.get(SECTION_FIRMWARE) or {})
+        fw_speed = user_input.get(FIRMWARE_SPEED, str(DEFAULT_FIRMWARE_TIER))
+        fw_tier = 0 if fw_speed == SPEED_OFF else int(fw_speed)
+        if fw_tier == DEFAULT_FIRMWARE_TIER:
+            options.pop(FIRMWARE_SPEED, None)
+        else:
+            options[FIRMWARE_SPEED] = fw_tier
         for name, value in (user_input.get(SECTION_INTERVALS) or {}).items():
             tier = int(name.removeprefix(CONF_TIER_PREFIX))
             if int(value) == DEFAULT_TIER_SECONDS[tier]:
@@ -541,14 +639,15 @@ class RutosOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Explicit consent before tracking other people's devices. Without
-        it the feature goes back to off."""
+        it the feature stays off."""
         assert self._draft is not None
         if user_input is not None:
             if user_input.get(CONF_CONFIRM):
                 self._consented = True
+                self._save()
             else:
                 self._draft[f"{CONF_SPEED_PREFIX}{self._feature}"] = SPEED_OFF
-            return await self.async_step_init()
+            return await self._back()
         return self.async_show_form(
             step_id="clients_confirm",
             data_schema=vol.Schema(

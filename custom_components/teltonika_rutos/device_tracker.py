@@ -85,15 +85,19 @@ class RutosClientTracker(CoordinatorEntity[RutosCoordinator], ScannerEntity):
     """Home/away of one device: associated with the router's Wi-Fi, or found
     on the cable by the router's LAN scan.
 
-    Like other router integrations, new devices start disabled; the user
-    enables the ones worth tracking. Each tracked device gets a device entry
+    The user consented in the options, so every device starts enabled. Each tracked device gets a device entry
     (MAC connection), named after the same device in another integration if
     there is one (e.g. a Shelly), else after its DHCP host name.
     """
 
     _attr_has_entity_name = True
     _attr_name = None
-    _attr_entity_registry_enabled_default = False
+
+    @property
+    def entity_registry_enabled_default(self) -> bool:
+        """Enabled: tracking was confirmed in the options (ScannerEntity
+        would disable devices unknown to Home Assistant)."""
+        return True
 
     def __init__(self, coordinator: RutosCoordinator, mac: str) -> None:
         super().__init__(coordinator)
@@ -105,11 +109,6 @@ class RutosClientTracker(CoordinatorEntity[RutosCoordinator], ScannerEntity):
     def unique_id(self) -> str | None:
         """Per router, so two routers can track the same device."""
         return self._attr_unique_id
-
-    @property
-    def entity_registry_enabled_default(self) -> bool:
-        """New devices start disabled."""
-        return False
 
     def _device_name(self) -> str:
         """Best name: the device as another integration knows it, else DHCP."""
@@ -212,8 +211,13 @@ async def async_setup_entry(
     # Devices seen before (also while they are away), then new ones as they come.
     prefix = f"{entry.unique_id or entry.entry_id}_{CLIENT_KEY}"
     known: set[str] = set()
-    for ent in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id):
+    registry = er.async_get(hass)
+    for ent in er.async_entries_for_config_entry(registry, entry.entry_id):
         if ent.domain == "device_tracker" and ent.unique_id.startswith(prefix):
+            # Older versions created trackers disabled; the consent in the
+            # options is enough. Trackers the user disabled stay disabled.
+            if ent.disabled_by is er.RegistryEntryDisabler.INTEGRATION:
+                registry.async_update_entity(ent.entity_id, disabled_by=None)
             raw = ent.unique_id.removeprefix(prefix)
             if len(raw) == 12:
                 known.add(":".join(raw[i : i + 2] for i in range(0, 12, 2)))

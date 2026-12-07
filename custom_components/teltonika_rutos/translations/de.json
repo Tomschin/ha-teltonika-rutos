@@ -101,11 +101,16 @@
     "step": {
       "init": {
         "title": "Router-Einstellungen",
-        "description": "Wähle eine Funktion, um einzustellen, wie oft Home Assistant sie über dein lokales Netz vom Router liest (kein mobiles Datenvolumen), oder um sie auszuschalten. Jeder Knopf zeigt die aktuelle Einstellung.\n\nÄnderungen werden erst mit **Speichern und schließen** wirksam. Schließt du den Dialog mit X, werden sie verworfen.",
+        "description": "Die Funktionen sind gruppiert wie die Menüs in der Weboberfläche des Routers. Wähle ein Menü und dann eine Funktion, um einzustellen, wie oft Home Assistant sie über dein lokales Netz vom Router liest (kein mobiles Datenvolumen), oder um sie auszuschalten.\n\nAbsenden einer Seite speichert sofort. Schließe den Dialog mit X, wenn du fertig bist.",
         "menu_options": {
-          "read_intervals": "Abfrage-Intervalle",
-          "firmware_updates": "Firmware-Updates",
-          "save": "Speichern und schließen"
+          "status": "Status",
+          "network": "Netzwerk",
+          "services": "Dienste",
+          "system": "System",
+          "read_intervals": "Abfrage-Intervalle"
+        },
+        "data": {
+          "summary": "{on} von {total} an"
         }
       },
       "feature": {
@@ -124,7 +129,7 @@
       },
       "read_intervals": {
         "title": "Abfrage-Intervalle",
-        "description": "Wie lang jede Abfrage-Stufe ist. Kürzere Intervalle liefern frischere Werte, aber mehr Datenbank-Einträge und Last auf dem Router. Absenden führt zurück zur Übersicht.",
+        "description": "Wie lang jede Abfrage-Stufe ist. Kürzere Intervalle liefern frischere Werte, aber mehr Datenbank-Einträge und Last auf dem Router. Jede Stufe muss mindestens so lang sein wie die darüber.",
         "data": {
           "tier_1": "Sehr schnell",
           "tier_2": "Schnell",
@@ -144,8 +149,9 @@
       },
       "firmware_updates": {
         "title": "Firmware-Updates",
-        "description": "Diese Integration fragt den Router alle 6 Stunden, ob Teltonika neue Firmware anbietet (festes Intervall, unabhängig von den FOTA-Einstellungen im Router). Hier wählst du, welche Firmware als Update angeboten wird. Absenden führt zurück zur Übersicht.",
+        "description": "Wie oft diese Integration den Router fragt, ob Teltonika neue Firmware anbietet, und welche Firmware als Update angeboten wird. Aus: keine Prüfung, keine Update-Entität.",
         "data": {
+          "speed": "Prüfen",
           "firmware_channel": "Firmware-Kanal"
         },
         "data_description": {
@@ -154,9 +160,16 @@
       },
       "clients_confirm": {
         "title": "Geräte im Netz verfolgen?",
-        "description": "Diese Funktionen zeigen, welche Geräte im Netz des Routers sind (im WLAN, oder per Netzwerk-Scan alle paar Minuten am Kabel), samt Namen und Adressen. Home Assistant kann daraus erkennen, wann jemand nach Hause kommt oder geht.\n\nDas sind Daten über andere Personen (Familie, Gäste, Mitarbeiter). Schalte sie nur ein, wenn du diese Geräte überwachen darfst und die Nutzer davon wissen.\n\nJedes Gerät bekommt einen Tracker, der zunächst deaktiviert ist. Aktiviere die gewünschten unter Router-Gerät → Entitäten. Abwählen beider Funktionen entfernt alle Tracker. Der Diagnose-Download enthält diese Daten nie.\n\nOhne Häkchen bleibt die Funktion aus.",
+        "description": "Diese Funktionen zeigen, welche Geräte im Netz des Routers sind (im WLAN, oder per Netzwerk-Scan alle paar Minuten am Kabel), samt Namen und Adressen. Home Assistant kann daraus erkennen, wann jemand nach Hause kommt oder geht.\n\nDas sind Daten über andere Personen (Familie, Gäste, Mitarbeiter). Schalte sie nur ein, wenn du diese Geräte überwachen darfst und die Nutzer davon wissen.\n\nJedes Gerät bekommt einen Tracker. Nicht benötigte deaktivierst du unter Router-Gerät → Entitäten. Abwählen beider Funktionen entfernt alle Tracker. Der Diagnose-Download enthält diese Daten nie.\n\nOhne Häkchen bleibt die Funktion aus.",
         "data": {
           "confirm": "Ich darf diese Geräte verfolgen, und die Nutzer wissen davon"
+        }
+      },
+      "menu": {
+        "title": "{name}",
+        "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
+        "menu_options": {
+          "init": "← Zurück zur Übersicht"
         }
       }
     },
@@ -165,7 +178,8 @@
       "cannot_connect": "Der Router ist nicht erreichbar."
     },
     "error": {
-      "not_a_number": "Der Wert „{value}“ ist keine Zahl. Wähle „Text“."
+      "not_a_number": "Der Wert „{value}“ ist keine Zahl. Wähle „Text“.",
+      "tier_order": "Muss mindestens so lang sein wie die schnellere Stufe darüber."
     }
   },
   "selector": {
@@ -200,7 +214,8 @@
         "wireless": "WLAN-Funkmodule",
         "modem_firmware": "Modem-Firmware",
         "services": "Dienste (Status aller Router-Dienste)",
-        "profiles": "Konfigurationsprofil"
+        "profiles": "Konfigurationsprofil",
+        "firmware": "Firmware-Updates (nach neuer Router-Firmware suchen)"
       }
     },
     "group_status": {

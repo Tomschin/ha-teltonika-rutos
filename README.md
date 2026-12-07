@@ -15,7 +15,7 @@ without GPS simply gets no tracker.
 
 | Platform | Entities |
 |---|---|
-| `update` | **Firmware**: asks the router every 6 h whether Teltonika's FOTA server offers new firmware and installs updates (keeps settings) with progress. Offers the *stable* channel by default; *latest* can be chosen in the integration options |
+| `update` | **Firmware**: asks the router regularly (default every 5 min, adjustable or off) whether Teltonika's FOTA server offers new firmware and installs updates (keeps settings) with progress. Offers the *stable* channel by default; *latest* can be chosen in the integration options |
 | `device_tracker` | **Location** from the built-in GNSS receiver |
 | `sensor` | Router: last boot, WAN IP, WAN interface, WAN type, mobile data today / this month; GPS: speed, altitude, course, satellites |
 | `sensor` (per modem) | Operator, network type, band, RSSI, RSRP, RSRQ, SINR, signal quality, modem temperature, modem/SIM state, network registration, active SIM, cell ID, ICCID, IMEI |
@@ -44,18 +44,22 @@ Copy `custom_components/teltonika_rutos` into your `config/custom_components/` a
 ## Options
 
 *Settings → Devices & services → Teltonika RutOS → Configure* opens an
-overview with one button per feature. Each button shows the current setting,
-e.g. *Mobile: Fast (1 min)* or *Packages: Not available: no permission*.
-A button opens the page of that feature; submitting it takes you back to the
-overview. Changes take effect only with **Save and close**; closing the dialog
-with X discards them.
+overview grouped like the menus of the router's web interface: *Status*,
+*Network*, *Services*, *System* (each with e.g. *6 of 9 on*) and *Read
+intervals*. A menu lists its features with their current setting, e.g.
+*Mobile: Fast (1 min)* or *Packages: Not available: no permission* (features
+that are on come first). A feature opens its own page.
+
+**Submitting a page saves at once** and the integration reloads. Close the
+dialog with X when you are done (the X always closes the whole dialog;
+Home Assistant has no back button in these dialogs).
 
 | Page | Option | Default | Meaning |
 | --- | --- | --- | --- |
 | A feature | Read speed | see below | How often the feature is read, or *Off*. Features set to Off are not read and their entities are removed. |
 | A feature | Sensors for all values, GPS home location | off | Only for features that have these settings. |
-| Read intervals | Very fast … Very rare | 30 s, 1 min, 5 min, 15 min, 1 h, 6 h | How long each read speed is, from 10 s to 30 days. *Fast* also reads the router itself (device status). All reads go over the local network (no mobile data). |
-| Firmware updates | Firmware channel | Stable | Which firmware is offered as an update. The integration asks the router every 6 hours whether Teltonika offers new firmware (fixed; independent of this option and of the router's own FOTA settings). |
+| Read intervals | Very fast … Very rare | 30 s, 1 min, 5 min, 15 min, 1 h, 6 h | How long each read speed is; each one at least as long as the faster one. *Fast* also reads the router itself (device status). All reads go over the local network (no mobile data). |
+| System → Firmware updates | Check, Firmware channel | Normal (5 min), Stable | How often the integration asks the router whether Teltonika offers new firmware (or *Off*: no update entity), and which firmware is offered. |
 
 ## What is read: features
 
@@ -106,8 +110,9 @@ router's Wi-Fi, like the router integrations for FRITZ!Box and others. It is
 off by default; switching it on asks you to confirm that you may track these
 devices, because this is data about other people.
 
-* Every device that connects gets a `device_tracker` (home / away), **disabled
-  at first**. Enable the ones you need under *Device → Entities*. Names and IPv4
+* Every device that connects gets a `device_tracker` (home / away),
+  enabled (you agreed to tracking in the options). Disable the ones you don't
+  need under *Device → Entities*. Names and IPv4
   addresses come from the router's DHCP leases.
 * *Wi-Fi clients* counts the devices connected right now.
 * Each tracker shows how the device is connected: attribute `connection`

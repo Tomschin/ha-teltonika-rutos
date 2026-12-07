@@ -72,6 +72,9 @@ class Group:
     # Generic values enabled by default, as fnmatch patterns on "endpoint:path".
     enabled: tuple[str, ...] = ()
     meta: tuple[FieldMeta, ...] = field(default=())
+    # Top menu of the router's web interface the feature is found under; the
+    # options group the features the same way.
+    menu: str = "network"
 
     @property
     def generic(self) -> bool:
@@ -92,6 +95,13 @@ class Group:
         last = path.rsplit(".", 1)[-1]
         return next((m for m in self.meta if fnmatchcase(last, m.pattern)), None)
 
+
+# Top menus of the router's web interface.
+MENU_STATUS = "status"
+MENU_NETWORK = "network"
+MENU_SERVICES = "services"
+MENU_SYSTEM = "system"
+MENUS = (MENU_STATUS, MENU_NETWORK, MENU_SERVICES, MENU_SYSTEM)
 
 GROUP_MOBILE = "mobile"
 GROUP_GNSS = "gnss"
@@ -134,6 +144,7 @@ CATALOG: tuple[Group, ...] = (
     Group(
         GROUP_GNSS,
         ("gps/position/status",),
+        menu=MENU_SERVICES,
         hardware="gnss",
         curated=True,
         covered=frozenset(
@@ -142,19 +153,21 @@ CATALOG: tuple[Group, ...] = (
     ),
     Group(GROUP_WAN, ("interfaces/status",), curated=True),
     # Time series (one row per day) - no single values to show.
-    Group(GROUP_DATA_USAGE, ("data_usage/month/status",), curated=True, extras=False),
+    Group(GROUP_DATA_USAGE, ("data_usage/month/status",), menu=MENU_STATUS, curated=True, extras=False),
     Group(
         GROUP_IO,
         ("io/status",),
+        menu=MENU_SERVICES,
         hardware="io",
         curated=True,
         covered=frozenset({"value", "hr_state", "io_name", "direction", "custom_name"}),
     ),
-    Group(GROUP_PACKAGES, (EP_PACKAGES,), interval=6 * 3600, curated=True, extras=False),
+    Group(GROUP_PACKAGES, (EP_PACKAGES,), menu=MENU_SYSTEM, interval=6 * 3600, curated=True, extras=False),
     # Devices in the network (presence): Wi-Fi clients, names from DHCP leases.
     Group(
         GROUP_CLIENTS,
         (EP_WIFI_INTERFACES, EP_DHCP_LEASES),
+        menu=MENU_STATUS,
         hardware="wifi",
         default=False,
         curated=True,
@@ -166,6 +179,7 @@ CATALOG: tuple[Group, ...] = (
     Group(
         GROUP_CLIENTS_WIRED,
         (EP_TOPOLOGY_SCAN,),
+        menu=MENU_STATUS,
         interval=300,
         default=False,
         curated=True,
@@ -209,12 +223,14 @@ CATALOG: tuple[Group, ...] = (
     Group(
         "impulse_counter",
         ("impulse_counter/global", "impulse_counter/status"),
+        menu=MENU_SERVICES,
         hardware="io",
         enabled=("impulse_counter/status:*", "impulse_counter/global:enabled"),
     ),
     Group(
         "io_scheduler",
         ("io/scheduler/global",),
+        menu=MENU_SERVICES,
         interval=300,
         hardware="io",
         default=False,
@@ -225,6 +241,7 @@ CATALOG: tuple[Group, ...] = (
     Group(
         GROUP_SPEEDTEST,
         (EP_SPEEDTEST_STATUS,),
+        menu=MENU_SYSTEM,
         on_demand=True,
         default=False,
         enabled=("*:avgDownloadSpeed", "*:avgUploadSpeed", "*:isp", "*:state"),
@@ -245,14 +262,16 @@ CATALOG: tuple[Group, ...] = (
     Group(
         "tailscale",
         ("tailscale/status",),
+        menu=MENU_SERVICES,
         interval=300,
         package=True,
         enabled=("*.status", "*.message"),
     ),
-    Group("starlink", ("starlink/status",), package=True, enabled=("*",)),
+    Group("starlink", ("starlink/status",), menu=MENU_SERVICES, package=True, enabled=("*",)),
     Group(
         "vpn",
         ("openvpn/status", "ipsec/status"),
+        menu=MENU_SERVICES,
         interval=300,
         enabled=("*.status", "*.state"),
     ),
@@ -267,6 +286,7 @@ CATALOG: tuple[Group, ...] = (
     Group(
         "modem_firmware",
         ("firmware/modem/status", "firmware/modem/updates/status"),
+        menu=MENU_SYSTEM,
         interval=6 * 3600,
         hardware="mobile",
         default=False,
@@ -275,6 +295,7 @@ CATALOG: tuple[Group, ...] = (
     Group(
         "services",
         ("services/status",),
+        menu=MENU_STATUS,
         interval=3600,
         default=False,
         enabled=("*.status",),
@@ -282,6 +303,7 @@ CATALOG: tuple[Group, ...] = (
     Group(
         "profiles",
         ("profiles/status",),
+        menu=MENU_SYSTEM,
         interval=3600,
         default=False,
         enabled=("*",),
@@ -300,13 +322,15 @@ LEGACY_GROUPS = [GROUP_MOBILE, GROUP_GNSS, GROUP_WAN, GROUP_DATA_USAGE, GROUP_IO
 TIERS = (1, 2, 3, 4, 5, 6)
 TIER_ROUTER = 2
 DEFAULT_TIER_SECONDS = {1: 30, 2: 60, 3: 300, 4: 900, 5: 3600, 6: 21600}
-# Durations offered for a speed (seconds).
-TIER_CHOICES = (
-    10, 15, 20, 30,
-    60, 120, 300, 600, 900, 1200, 1800,
-    3600, 7200, 14400, 21600, 43200,
-    86400, 172800, 259200, 604800, 1209600, 1814400, 2592000,
-)  # fmt: skip
+# Durations offered per speed (seconds); a stored value outside is kept.
+TIER_OPTIONS = {
+    1: (10, 15, 20, 30, 60),
+    2: (30, 60, 120, 300),
+    3: (120, 300, 600, 900),
+    4: (600, 900, 1200, 1800, 3600),
+    5: (1800, 3600, 7200, 14400),
+    6: (14400, 21600, 43200, 86400, 172800, 259200, 604800, 1209600, 1814400, 2592000),
+}
 # Option keys: tier_<n> = seconds of speed n; speed_<group> = speed of a group.
 CONF_TIER_PREFIX = "tier_"
 CONF_SPEED_PREFIX = "speed_"
@@ -338,6 +362,23 @@ def group_tier(options: Mapping[str, Any], group: Group) -> int:
     except (TypeError, ValueError):
         tier = 0
     return tier if tier in TIERS else default_tier(group)
+
+
+# How often the integration asks the router whether new firmware is offered
+# (router and modem); speed_firmware = a speed, or 0 for never.
+FIRMWARE_KEY = "firmware"
+DEFAULT_FIRMWARE_TIER = 3
+
+
+def firmware_tier(options: Mapping[str, Any]) -> int | None:
+    """Speed of the firmware check, None if switched off."""
+    try:
+        tier = int(options.get(f"{CONF_SPEED_PREFIX}{FIRMWARE_KEY}", DEFAULT_FIRMWARE_TIER))
+    except (TypeError, ValueError):
+        tier = DEFAULT_FIRMWARE_TIER
+    if tier == 0:
+        return None
+    return tier if tier in TIERS else DEFAULT_FIRMWARE_TIER
 
 # List items are keyed by the first of these fields, so entity ids stay
 # stable when the router reorders a list.

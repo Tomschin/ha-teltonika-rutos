@@ -312,7 +312,8 @@ async def _async_after_start(hass: HomeAssistant, entry: RutosConfigEntry, fast:
         await _async_rediscover(hass, entry)
     # Firmware check talks to Teltonika's FOTA server via the router (slow on
     # mobile links).
-    await runtime.firmware.async_refresh()
+    if runtime.firmware.update_interval is not None:
+        await runtime.firmware.async_refresh()
 
 
 async def _async_rediscover(hass: HomeAssistant, entry: RutosConfigEntry) -> None:

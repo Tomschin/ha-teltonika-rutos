@@ -101,11 +101,16 @@
     "step": {
       "init": {
         "title": "Router settings",
-        "description": "Choose a feature to set how often Home Assistant reads it from the router over your local network (no mobile data), or to switch it off. Each button shows the current setting.\n\nChanges take effect only with **Save and close**. Closing the dialog with X discards them.",
+        "description": "The features are grouped like the menus in the router's web interface. Choose a menu, then a feature, to set how often Home Assistant reads it from the router over your local network (no mobile data), or to switch it off.\n\nSubmitting a page saves at once. Close the dialog with X when you are done.",
         "menu_options": {
-          "read_intervals": "Read intervals",
-          "firmware_updates": "Firmware updates",
-          "save": "Save and close"
+          "status": "Status",
+          "network": "Network",
+          "services": "Services",
+          "system": "System",
+          "read_intervals": "Read intervals"
+        },
+        "data": {
+          "summary": "{on} of {total} on"
         }
       },
       "feature": {
@@ -124,7 +129,7 @@
       },
       "read_intervals": {
         "title": "Read intervals",
-        "description": "How long each read speed is. Shorter intervals give fresher values, but more database entries and load on the router. Submit takes you back to the overview.",
+        "description": "How long each read speed is. Shorter intervals give fresher values, but more database entries and load on the router. Each speed must be at least as long as the one above.",
         "data": {
           "tier_1": "Very fast",
           "tier_2": "Fast",
@@ -144,8 +149,9 @@
       },
       "firmware_updates": {
         "title": "Firmware updates",
-        "description": "This integration asks the router every 6 hours whether Teltonika offers new firmware (fixed interval, independent of the router's FOTA settings). Choose which firmware is offered as an update. Submit takes you back to the overview.",
+        "description": "How often this integration asks the router whether Teltonika offers new firmware, and which firmware is offered as an update. Off: no checks, no update entity.",
         "data": {
+          "speed": "Check",
           "firmware_channel": "Firmware channel"
         },
         "data_description": {
@@ -154,9 +160,16 @@
       },
       "clients_confirm": {
         "title": "Track devices in the network?",
-        "description": "These features show which devices are in the router's network (on its Wi-Fi, or on the cable by a network scan every few minutes), with their names and addresses. Home Assistant can then tell when a person comes home or leaves.\n\nThat is data about other people (family, guests, employees). Only switch it on if you may monitor these devices and the people using them are informed.\n\nEvery device gets a tracker, disabled at first. Enable the ones you need under the router device → Entities. Deselecting both features removes all trackers. The diagnostics download never contains this data.\n\nWithout the tick the feature stays off.",
+        "description": "These features show which devices are in the router's network (on its Wi-Fi, or on the cable by a network scan every few minutes), with their names and addresses. Home Assistant can then tell when a person comes home or leaves.\n\nThat is data about other people (family, guests, employees). Only switch it on if you may monitor these devices and the people using them are informed.\n\nEvery device gets a tracker. Disable the ones you don't need under the router device → Entities. Deselecting both features removes all trackers. The diagnostics download never contains this data.\n\nWithout the tick the feature stays off.",
         "data": {
           "confirm": "I may track these devices, and the people using them know about it"
+        }
+      },
+      "menu": {
+        "title": "{name}",
+        "description": "Each button shows the current setting. Submitting a page saves at once and brings you back here.",
+        "menu_options": {
+          "init": "← Back to the overview"
         }
       }
     },
@@ -165,7 +178,8 @@
       "cannot_connect": "Could not reach the router."
     },
     "error": {
-      "not_a_number": "The value \"{value}\" is not a number. Choose \"Text\"."
+      "not_a_number": "The value \"{value}\" is not a number. Choose \"Text\".",
+      "tier_order": "Must be at least as long as the faster speed above."
     }
   },
   "selector": {
@@ -200,7 +214,8 @@
         "wireless": "Wi-Fi radios",
         "modem_firmware": "Modem firmware",
         "services": "Services (status of all router services)",
-        "profiles": "Configuration profile"
+        "profiles": "Configuration profile",
+        "firmware": "Firmware updates (check for new router firmware)"
       }
     },
     "group_status": {
