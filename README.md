@@ -43,12 +43,17 @@ Copy `custom_components/teltonika_rutos` into your `config/custom_components/` a
 
 ## Options
 
-*Settings → Devices & services → Teltonika RutOS → Configure* opens one page:
+*Settings → Devices & services → Teltonika RutOS → Configure* opens an
+overview with one button per feature. Each button shows the current setting,
+e.g. *Mobile: Fast (1 min)* or *Packages: Not available: no permission*.
+A button opens the page of that feature; submitting it takes you back to the
+overview. Changes take effect only with **Save and close**; closing the dialog
+with X discards them.
 
-| Part | Option | Default | Meaning |
+| Page | Option | Default | Meaning |
 | --- | --- | --- | --- |
-| One line per feature | Read speed | see below | How often the feature is read, or *Off*. Features set to Off are not read and their entities are removed. |
-| *Options* below a feature | Sensors for all values, GPS home location | off | Only for features that have more settings. |
+| A feature | Read speed | see below | How often the feature is read, or *Off*. Features set to Off are not read and their entities are removed. |
+| A feature | Sensors for all values, GPS home location | off | Only for features that have these settings. |
 | Read intervals | Very fast … Very rare | 30 s, 1 min, 5 min, 15 min, 1 h, 6 h | How long each read speed is, from 10 s to 30 days. *Fast* also reads the router itself (device status). All reads go over the local network (no mobile data). |
 | Firmware updates | Firmware channel | Stable | Which firmware is offered as an update. The integration asks the router every 6 hours whether Teltonika offers new firmware (fixed; independent of this option and of the router's own FOTA settings). |
 
@@ -56,7 +61,7 @@ Copy `custom_components/teltonika_rutos` into your `config/custom_components/` a
 
 On setup the integration asks the router once for every feature it knows and
 offers what the router answers. Features the router cannot deliver stay visible
-in the options as *Not available* with the reason (no permission, package not
+in the options overview as *Not available* with the reason (no permission, package not
 installed, no device found). Features your hardware lacks (e.g. GPS) are not shown.
 If a feature you selected loses its permission, a notice appears under
 *Settings → Repairs*. After changing rights or installing packages on the
@@ -65,7 +70,7 @@ router, reload the integration.
 Features with hand-made entities have proper names and units. For the other
 features the useful values become sensors named after the router's field.
 
-Features that get generic sensors have an *Options* section with
+The page of a feature that gets generic sensors has the switch
 **Create sensors for all values**: off by default. When on, every value the
 router delivers for that feature becomes a sensor (new ones start disabled,
 enable them under *Device → Entities*). Turning it off removes them again.
@@ -183,8 +188,8 @@ Wi-Fi used as WAN) and a select *First internet connection*.
 
 ### GPS: home location follows the router
 
-For routers in vans, boats or other vehicles: in the *Options* below
-*GPS/GNSS* in the options, switch on *Move Home Assistant's home location with the router*. The
+For routers in vans, boats or other vehicles: on the page *GPS/GNSS* in the
+options, switch on *Move Home Assistant's home location with the router*. The
 home location (and with it the home zone) then follows the router's position,
 so "home" means "at the vehicle".
 

@@ -64,16 +64,22 @@ def test_flatten():
     assert all(isinstance(k, str) for k in flat)
 
 
-def test_every_feature_has_a_speed_field():
+def test_options_pages_have_texts():
     for name in ("strings.json", "translations/de.json"):
-        step = _strings(name)["options"]["step"]["init"]
-        for group in catalog.CATALOG:
-            assert f"speed_{group.key}" in step["data"], (name, group.key)
-            if group.generic:
-                sec = step["sections"][f"group_{group.key}"]
-                assert f"all_values_{group.key}" in sec["data"], (name, group.key)
-        tiers = step["sections"]["read_intervals"]["data"]
+        steps = _strings(name)["options"]["step"]
+        assert set(steps["init"]["menu_options"]) == {
+            "read_intervals",
+            "firmware_updates",
+            "save",
+        }
+        feature = steps["feature"]
+        for field in ("speed", "home_follows_gps", "all_values"):
+            assert field in feature["data"], (name, field)
+            assert field in feature["data_description"], (name, field)
+        assert "{name}" in feature["title"]
+        tiers = steps["read_intervals"]["data"]
         assert set(tiers) == {f"tier_{n}" for n in catalog.TIERS}
+        assert "firmware_channel" in steps["firmware_updates"]["data"]
 
 
 def test_read_speeds():
@@ -88,13 +94,6 @@ def test_read_speeds():
     opts = {"speed_mobile": 4}
     assert catalog.group_tier(opts, by_key[catalog.GROUP_MOBILE]) == 4
     assert catalog.group_tier({"speed_mobile": "x"}, by_key[catalog.GROUP_MOBILE]) == 2
-
-
-def test_gps_section_has_home_option():
-    for name in ("strings.json", "translations/de.json"):
-        sec = _strings(name)["options"]["step"]["init"]["sections"]["group_gnss"]
-        assert "home_follows_gps" in sec["data"]
-        assert "home_follows_gps" in sec["data_description"]
 
 
 def test_on_demand_groups_have_on_label():

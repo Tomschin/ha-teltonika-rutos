@@ -101,261 +101,60 @@
     "step": {
       "init": {
         "title": "Router-Einstellungen",
-        "description": "Wähle für jede Funktion, wie oft Home Assistant sie über dein lokales Netz vom Router liest (kein mobiles Datenvolumen), oder Aus. Funktionen auf Aus werden nicht gelesen, ihre Entitäten werden entfernt. Wie lang jede Stufe ist, stellst du unten unter Abfrage-Intervalle ein. Funktionen mit weiteren Einstellungen haben direkt darunter einen Bereich Optionen.",
+        "description": "Wähle eine Funktion, um einzustellen, wie oft Home Assistant sie über dein lokales Netz vom Router liest (kein mobiles Datenvolumen), oder um sie auszuschalten. Jeder Knopf zeigt die aktuelle Einstellung.\n\nÄnderungen werden erst mit **Speichern und schließen** wirksam. Schließt du den Dialog mit X, werden sie verworfen.",
+        "menu_options": {
+          "read_intervals": "Abfrage-Intervalle",
+          "firmware_updates": "Firmware-Updates",
+          "save": "Speichern und schließen"
+        }
+      },
+      "feature": {
+        "title": "{name}",
+        "description": "{about}",
         "data": {
-          "speed_mobile": "Mobilfunk (Signal, Betreiber, Band, SIM, Modem-Knöpfe)",
-          "speed_gnss": "GPS/GNSS (Position, Geschwindigkeit, Satelliten)",
-          "speed_wan": "WAN (Verbindung, IP, Schnittstelle, letzter Start)",
-          "speed_data_usage": "Datenverbrauch (heute, Monat)",
-          "speed_io": "Digitale Ein-/Ausgänge (Pins am Stromstecker)",
-          "speed_packages": "Pakete (Update-Hinweis für installierte Pakete)",
-          "speed_clients": "Geräte im Netz (Präsenz: wer ist im WLAN)",
-          "speed_clients_wired": "Geräte am Kabel (Präsenz per Netzwerk-Scan)",
-          "speed_wan_control": "Internetverbindungen und Failover-Reihenfolge (Schalten braucht Schreibrechte)",
-          "speed_internet_connection": "Internetverbindung (IPv4, IPv6, DNS online)",
-          "speed_failover": "Failover (welches WAN online ist)",
-          "speed_sim_cards": "SIM-Karten (primäre SIM, PIN-Sperre)",
-          "speed_sim_switch": "SIM-Wechsel (Fehlzähler der Regeln)",
-          "speed_impulse_counter": "Impulszähler (digitaler Eingang)",
-          "speed_io_scheduler": "I/O-Zeitsteuerung",
-          "speed_speedtest": "Speedtest (Knopf zum Starten, letztes Ergebnis)",
-          "speed_data_limit": "Mobilfunk-Datenlimit",
-          "speed_tailscale": "Tailscale",
-          "speed_starlink": "Starlink",
-          "speed_vpn": "VPN (OpenVPN, IPsec)",
-          "speed_wireless": "WLAN-Funkmodule",
-          "speed_modem_firmware": "Modem-Firmware",
-          "speed_services": "Dienste (Status aller Router-Dienste)",
-          "speed_profiles": "Konfigurationsprofil"
+          "speed": "Abfrage-Stufe",
+          "home_follows_gps": "HA-Heimatort mit dem Router mitziehen",
+          "all_values": "Sensoren für alle Werte"
         },
-        "sections": {
-          "group_mobile": {
-            "name": "Optionen",
-            "description": "Weitere Einstellungen dieser Funktion.",
-            "data": {
-              "all_values_mobile": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "all_values_mobile": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_gnss": {
-            "name": "Optionen",
-            "description": "Weitere Einstellungen dieser Funktion.",
-            "data": {
-              "home_follows_gps": "HA-Heimatort mit dem Router mitziehen",
-              "all_values_gnss": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "home_follows_gps": "Für Router in Fahrzeugen: Der Heimatort (und die Zone „Zuhause“) folgt der GPS-Position des Routers, „zu Hause“ heißt dann „beim Fahrzeug“. Verschoben wird ab 100 m Abstand, während der Fahrt höchstens alle 10 Minuten. Aus: Der Heimatort bleibt, wo du ihn eingestellt hast.",
-              "all_values_gnss": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_wan": {
-            "name": "Optionen",
-            "description": "Weitere Einstellungen dieser Funktion.",
-            "data": {
-              "all_values_wan": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "all_values_wan": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_io": {
-            "name": "Optionen",
-            "description": "Weitere Einstellungen dieser Funktion.",
-            "data": {
-              "all_values_io": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "all_values_io": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_internet_connection": {
-            "name": "Optionen",
-            "description": "Weitere Einstellungen dieser Funktion.",
-            "data": {
-              "all_values_internet_connection": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "all_values_internet_connection": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_failover": {
-            "name": "Optionen",
-            "description": "Weitere Einstellungen dieser Funktion.",
-            "data": {
-              "all_values_failover": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "all_values_failover": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_sim_cards": {
-            "name": "Optionen",
-            "description": "Weitere Einstellungen dieser Funktion.",
-            "data": {
-              "all_values_sim_cards": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "all_values_sim_cards": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_sim_switch": {
-            "name": "Optionen",
-            "description": "Weitere Einstellungen dieser Funktion.",
-            "data": {
-              "all_values_sim_switch": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "all_values_sim_switch": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_impulse_counter": {
-            "name": "Optionen",
-            "description": "Weitere Einstellungen dieser Funktion.",
-            "data": {
-              "all_values_impulse_counter": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "all_values_impulse_counter": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_io_scheduler": {
-            "name": "Optionen",
-            "description": "Weitere Einstellungen dieser Funktion.",
-            "data": {
-              "all_values_io_scheduler": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "all_values_io_scheduler": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_speedtest": {
-            "name": "Optionen",
-            "description": "Weitere Einstellungen dieser Funktion.",
-            "data": {
-              "all_values_speedtest": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "all_values_speedtest": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_data_limit": {
-            "name": "Optionen",
-            "description": "Weitere Einstellungen dieser Funktion.",
-            "data": {
-              "all_values_data_limit": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "all_values_data_limit": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_tailscale": {
-            "name": "Optionen",
-            "description": "Weitere Einstellungen dieser Funktion.",
-            "data": {
-              "all_values_tailscale": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "all_values_tailscale": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_starlink": {
-            "name": "Optionen",
-            "description": "Weitere Einstellungen dieser Funktion.",
-            "data": {
-              "all_values_starlink": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "all_values_starlink": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_vpn": {
-            "name": "Optionen",
-            "description": "Weitere Einstellungen dieser Funktion.",
-            "data": {
-              "all_values_vpn": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "all_values_vpn": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_wireless": {
-            "name": "Optionen",
-            "description": "Weitere Einstellungen dieser Funktion.",
-            "data": {
-              "all_values_wireless": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "all_values_wireless": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_modem_firmware": {
-            "name": "Optionen",
-            "description": "Weitere Einstellungen dieser Funktion.",
-            "data": {
-              "all_values_modem_firmware": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "all_values_modem_firmware": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_services": {
-            "name": "Optionen",
-            "description": "Weitere Einstellungen dieser Funktion.",
-            "data": {
-              "all_values_services": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "all_values_services": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "group_profiles": {
-            "name": "Optionen",
-            "description": "Weitere Einstellungen dieser Funktion.",
-            "data": {
-              "all_values_profiles": "Sensoren für alle Werte"
-            },
-            "data_description": {
-              "all_values_profiles": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-            }
-          },
-          "read_intervals": {
-            "name": "Abfrage-Intervalle",
-            "description": "Wie lang jede Abfrage-Stufe ist. Kürzere Intervalle liefern frischere Werte, aber mehr Datenbank-Einträge und Last auf dem Router.",
-            "data": {
-              "tier_1": "Sehr schnell",
-              "tier_2": "Schnell",
-              "tier_3": "Normal",
-              "tier_4": "Langsam",
-              "tier_5": "Selten",
-              "tier_6": "Sehr selten"
-            },
-            "data_description": {
-              "tier_1": "Standard: 30 s.",
-              "tier_2": "Standard: 1 min. Gilt auch für den Router selbst.",
-              "tier_3": "Standard: 5 min.",
-              "tier_4": "Standard: 15 min.",
-              "tier_5": "Standard: 1 h.",
-              "tier_6": "Standard: 6 h."
-            }
-          },
-          "firmware_updates": {
-            "name": "Firmware-Updates",
-            "description": "Diese Integration fragt den Router alle 6 Stunden, ob Teltonika neue Firmware anbietet (festes Intervall, unabhängig von den FOTA-Einstellungen im Router). Hier wählst du, welche Firmware als Update angeboten wird.",
-            "data": {
-              "firmware_channel": "Firmware-Kanal"
-            },
-            "data_description": {
-              "firmware_channel": "Stable ist breit erprobt und empfohlen. Latest hat nur Teltonikas interne Tests durchlaufen – zum Testen, nicht für Router, auf die du dich verlässt."
-            }
-          }
+        "data_description": {
+          "speed": "Aus: Die Funktion wird nicht gelesen, ihre Entitäten werden entfernt. Wie lang jede Stufe ist, stellst du in der Übersicht unter Abfrage-Intervalle ein.",
+          "home_follows_gps": "Für Router in Fahrzeugen: Der Heimatort (und die Zone „Zuhause“) folgt der GPS-Position des Routers, „zu Hause“ heißt dann „beim Fahrzeug“. Verschoben wird ab 100 m Abstand, während der Fahrt höchstens alle 10 Minuten. Aus: Der Heimatort bleibt, wo du ihn eingestellt hast.",
+          "all_values": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
+        }
+      },
+      "read_intervals": {
+        "title": "Abfrage-Intervalle",
+        "description": "Wie lang jede Abfrage-Stufe ist. Kürzere Intervalle liefern frischere Werte, aber mehr Datenbank-Einträge und Last auf dem Router. Absenden führt zurück zur Übersicht.",
+        "data": {
+          "tier_1": "Sehr schnell",
+          "tier_2": "Schnell",
+          "tier_3": "Normal",
+          "tier_4": "Langsam",
+          "tier_5": "Selten",
+          "tier_6": "Sehr selten"
+        },
+        "data_description": {
+          "tier_1": "Standard: 30 s.",
+          "tier_2": "Standard: 1 min. Gilt auch für den Router selbst.",
+          "tier_3": "Standard: 5 min.",
+          "tier_4": "Standard: 15 min.",
+          "tier_5": "Standard: 1 h.",
+          "tier_6": "Standard: 6 h."
+        }
+      },
+      "firmware_updates": {
+        "title": "Firmware-Updates",
+        "description": "Diese Integration fragt den Router alle 6 Stunden, ob Teltonika neue Firmware anbietet (festes Intervall, unabhängig von den FOTA-Einstellungen im Router). Hier wählst du, welche Firmware als Update angeboten wird. Absenden führt zurück zur Übersicht.",
+        "data": {
+          "firmware_channel": "Firmware-Kanal"
+        },
+        "data_description": {
+          "firmware_channel": "Stable ist breit erprobt und empfohlen. Latest hat nur Teltonikas interne Tests durchlaufen – zum Testen, nicht für Router, auf die du dich verlässt."
         }
       },
       "clients_confirm": {
         "title": "Geräte im Netz verfolgen?",
-        "description": "Diese Funktionen zeigen, welche Geräte im Netz des Routers sind (im WLAN, oder per Netzwerk-Scan alle paar Minuten am Kabel), samt Namen und Adressen. Home Assistant kann daraus erkennen, wann jemand nach Hause kommt oder geht.\n\nDas sind Daten über andere Personen (Familie, Gäste, Mitarbeiter). Schalte sie nur ein, wenn du diese Geräte überwachen darfst und die Nutzer davon wissen.\n\nJedes Gerät bekommt einen Tracker, der zunächst deaktiviert ist. Aktiviere die gewünschten unter Router-Gerät → Entitäten. Abwählen beider Funktionen entfernt alle Tracker. Der Diagnose-Download enthält diese Daten nie.",
+        "description": "Diese Funktionen zeigen, welche Geräte im Netz des Routers sind (im WLAN, oder per Netzwerk-Scan alle paar Minuten am Kabel), samt Namen und Adressen. Home Assistant kann daraus erkennen, wann jemand nach Hause kommt oder geht.\n\nDas sind Daten über andere Personen (Familie, Gäste, Mitarbeiter). Schalte sie nur ein, wenn du diese Geräte überwachen darfst und die Nutzer davon wissen.\n\nJedes Gerät bekommt einen Tracker, der zunächst deaktiviert ist. Aktiviere die gewünschten unter Router-Gerät → Entitäten. Abwählen beider Funktionen entfernt alle Tracker. Der Diagnose-Download enthält diese Daten nie.\n\nOhne Häkchen bleibt die Funktion aus.",
         "data": {
           "confirm": "Ich darf diese Geräte verfolgen, und die Nutzer wissen davon"
         }
@@ -366,7 +165,6 @@
       "cannot_connect": "Der Router ist nicht erreichbar."
     },
     "error": {
-      "confirm_required": "Bitte bestätigen, oder den Dialog schließen, dann bleibt die Funktion aus.",
       "not_a_number": "Der Wert „{value}“ ist keine Zahl. Wähle „Text“."
     }
   },

@@ -101,261 +101,60 @@
     "step": {
       "init": {
         "title": "Router settings",
-        "description": "Choose for every feature how often Home Assistant reads it from the router over your local network (no mobile data), or Off. Features set to Off are not read and their entities are removed. How long each speed is, is set under Read intervals at the bottom. Features with more settings have an Options section right below them.",
+        "description": "Choose a feature to set how often Home Assistant reads it from the router over your local network (no mobile data), or to switch it off. Each button shows the current setting.\n\nChanges take effect only with **Save and close**. Closing the dialog with X discards them.",
+        "menu_options": {
+          "read_intervals": "Read intervals",
+          "firmware_updates": "Firmware updates",
+          "save": "Save and close"
+        }
+      },
+      "feature": {
+        "title": "{name}",
+        "description": "{about}",
         "data": {
-          "speed_mobile": "Mobile (signal, operator, band, SIM, modem buttons)",
-          "speed_gnss": "GPS/GNSS (location, speed, satellites)",
-          "speed_wan": "WAN (connection, IP, interface, last boot)",
-          "speed_data_usage": "Data usage (today, month)",
-          "speed_io": "Digital I/O (input and output pins on the power connector)",
-          "speed_packages": "Packages (update notice for installed packages)",
-          "speed_clients": "Devices in the network (presence: who is on the Wi-Fi)",
-          "speed_clients_wired": "Wired devices (presence by network scan)",
-          "speed_wan_control": "Internet connections and failover order (switching needs write access)",
-          "speed_internet_connection": "Internet connection (IPv4, IPv6, DNS online)",
-          "speed_failover": "Failover (which WAN is online)",
-          "speed_sim_cards": "SIM cards (primary SIM, PIN lock)",
-          "speed_sim_switch": "SIM switch (rule fail counters)",
-          "speed_impulse_counter": "Impulse counter (digital input)",
-          "speed_io_scheduler": "I/O scheduler",
-          "speed_speedtest": "Speed test (start button, last result)",
-          "speed_data_limit": "Mobile data limit",
-          "speed_tailscale": "Tailscale",
-          "speed_starlink": "Starlink",
-          "speed_vpn": "VPN (OpenVPN, IPsec)",
-          "speed_wireless": "Wi-Fi radios",
-          "speed_modem_firmware": "Modem firmware",
-          "speed_services": "Services (status of all router services)",
-          "speed_profiles": "Configuration profile"
+          "speed": "Read speed",
+          "home_follows_gps": "Move Home Assistant's home location with the router",
+          "all_values": "Sensors for all values"
         },
-        "sections": {
-          "group_mobile": {
-            "name": "Options",
-            "description": "More settings of this feature.",
-            "data": {
-              "all_values_mobile": "Sensors for all values"
-            },
-            "data_description": {
-              "all_values_mobile": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_gnss": {
-            "name": "Options",
-            "description": "More settings of this feature.",
-            "data": {
-              "home_follows_gps": "Move Home Assistant's home location with the router",
-              "all_values_gnss": "Sensors for all values"
-            },
-            "data_description": {
-              "home_follows_gps": "For routers in vehicles: the home location (and the home zone) follows the router's GPS position, so \"home\" means \"at the vehicle\". Moves after more than 100 m; while driving at most every 10 minutes. Off: the home location stays where you set it.",
-              "all_values_gnss": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_wan": {
-            "name": "Options",
-            "description": "More settings of this feature.",
-            "data": {
-              "all_values_wan": "Sensors for all values"
-            },
-            "data_description": {
-              "all_values_wan": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_io": {
-            "name": "Options",
-            "description": "More settings of this feature.",
-            "data": {
-              "all_values_io": "Sensors for all values"
-            },
-            "data_description": {
-              "all_values_io": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_internet_connection": {
-            "name": "Options",
-            "description": "More settings of this feature.",
-            "data": {
-              "all_values_internet_connection": "Sensors for all values"
-            },
-            "data_description": {
-              "all_values_internet_connection": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_failover": {
-            "name": "Options",
-            "description": "More settings of this feature.",
-            "data": {
-              "all_values_failover": "Sensors for all values"
-            },
-            "data_description": {
-              "all_values_failover": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_sim_cards": {
-            "name": "Options",
-            "description": "More settings of this feature.",
-            "data": {
-              "all_values_sim_cards": "Sensors for all values"
-            },
-            "data_description": {
-              "all_values_sim_cards": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_sim_switch": {
-            "name": "Options",
-            "description": "More settings of this feature.",
-            "data": {
-              "all_values_sim_switch": "Sensors for all values"
-            },
-            "data_description": {
-              "all_values_sim_switch": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_impulse_counter": {
-            "name": "Options",
-            "description": "More settings of this feature.",
-            "data": {
-              "all_values_impulse_counter": "Sensors for all values"
-            },
-            "data_description": {
-              "all_values_impulse_counter": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_io_scheduler": {
-            "name": "Options",
-            "description": "More settings of this feature.",
-            "data": {
-              "all_values_io_scheduler": "Sensors for all values"
-            },
-            "data_description": {
-              "all_values_io_scheduler": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_speedtest": {
-            "name": "Options",
-            "description": "More settings of this feature.",
-            "data": {
-              "all_values_speedtest": "Sensors for all values"
-            },
-            "data_description": {
-              "all_values_speedtest": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_data_limit": {
-            "name": "Options",
-            "description": "More settings of this feature.",
-            "data": {
-              "all_values_data_limit": "Sensors for all values"
-            },
-            "data_description": {
-              "all_values_data_limit": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_tailscale": {
-            "name": "Options",
-            "description": "More settings of this feature.",
-            "data": {
-              "all_values_tailscale": "Sensors for all values"
-            },
-            "data_description": {
-              "all_values_tailscale": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_starlink": {
-            "name": "Options",
-            "description": "More settings of this feature.",
-            "data": {
-              "all_values_starlink": "Sensors for all values"
-            },
-            "data_description": {
-              "all_values_starlink": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_vpn": {
-            "name": "Options",
-            "description": "More settings of this feature.",
-            "data": {
-              "all_values_vpn": "Sensors for all values"
-            },
-            "data_description": {
-              "all_values_vpn": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_wireless": {
-            "name": "Options",
-            "description": "More settings of this feature.",
-            "data": {
-              "all_values_wireless": "Sensors for all values"
-            },
-            "data_description": {
-              "all_values_wireless": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_modem_firmware": {
-            "name": "Options",
-            "description": "More settings of this feature.",
-            "data": {
-              "all_values_modem_firmware": "Sensors for all values"
-            },
-            "data_description": {
-              "all_values_modem_firmware": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_services": {
-            "name": "Options",
-            "description": "More settings of this feature.",
-            "data": {
-              "all_values_services": "Sensors for all values"
-            },
-            "data_description": {
-              "all_values_services": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "group_profiles": {
-            "name": "Options",
-            "description": "More settings of this feature.",
-            "data": {
-              "all_values_profiles": "Sensors for all values"
-            },
-            "data_description": {
-              "all_values_profiles": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
-            }
-          },
-          "read_intervals": {
-            "name": "Read intervals",
-            "description": "How long each read speed is. Shorter intervals give fresher values, but more database entries and load on the router.",
-            "data": {
-              "tier_1": "Very fast",
-              "tier_2": "Fast",
-              "tier_3": "Normal",
-              "tier_4": "Slow",
-              "tier_5": "Rare",
-              "tier_6": "Very rare"
-            },
-            "data_description": {
-              "tier_1": "Default: 30 s.",
-              "tier_2": "Default: 1 min. Also used for the router itself.",
-              "tier_3": "Default: 5 min.",
-              "tier_4": "Default: 15 min.",
-              "tier_5": "Default: 1 h.",
-              "tier_6": "Default: 6 h."
-            }
-          },
-          "firmware_updates": {
-            "name": "Firmware updates",
-            "description": "This integration asks the router every 6 hours whether Teltonika offers new firmware (fixed interval, independent of the router's FOTA settings). Choose which firmware is offered as an update.",
-            "data": {
-              "firmware_channel": "Firmware channel"
-            },
-            "data_description": {
-              "firmware_channel": "Stable is widely tested and recommended. Latest has only passed Teltonika's internal tests – for testing, not for routers you rely on."
-            }
-          }
+        "data_description": {
+          "speed": "Off: the feature is not read and its entities are removed. How long each speed is, is set under Read intervals in the overview.",
+          "home_follows_gps": "For routers in vehicles: the home location (and the home zone) follows the router's GPS position, so \"home\" means \"at the vehicle\". Moves after more than 100 m; while driving at most every 10 minutes. Off: the home location stays where you set it.",
+          "all_values": "Off: only the useful values become sensors. On: every value the router delivers for this feature becomes a sensor (new ones start disabled; enable them under Device → Entities). Turning it off removes the extra sensors again."
+        }
+      },
+      "read_intervals": {
+        "title": "Read intervals",
+        "description": "How long each read speed is. Shorter intervals give fresher values, but more database entries and load on the router. Submit takes you back to the overview.",
+        "data": {
+          "tier_1": "Very fast",
+          "tier_2": "Fast",
+          "tier_3": "Normal",
+          "tier_4": "Slow",
+          "tier_5": "Rare",
+          "tier_6": "Very rare"
+        },
+        "data_description": {
+          "tier_1": "Default: 30 s.",
+          "tier_2": "Default: 1 min. Also used for the router itself.",
+          "tier_3": "Default: 5 min.",
+          "tier_4": "Default: 15 min.",
+          "tier_5": "Default: 1 h.",
+          "tier_6": "Default: 6 h."
+        }
+      },
+      "firmware_updates": {
+        "title": "Firmware updates",
+        "description": "This integration asks the router every 6 hours whether Teltonika offers new firmware (fixed interval, independent of the router's FOTA settings). Choose which firmware is offered as an update. Submit takes you back to the overview.",
+        "data": {
+          "firmware_channel": "Firmware channel"
+        },
+        "data_description": {
+          "firmware_channel": "Stable is widely tested and recommended. Latest has only passed Teltonika's internal tests – for testing, not for routers you rely on."
         }
       },
       "clients_confirm": {
         "title": "Track devices in the network?",
-        "description": "These features show which devices are in the router's network (on its Wi-Fi, or on the cable by a network scan every few minutes), with their names and addresses. Home Assistant can then tell when a person comes home or leaves.\n\nThat is data about other people (family, guests, employees). Only switch it on if you may monitor these devices and the people using them are informed.\n\nEvery device gets a tracker, disabled at first. Enable the ones you need under the router device → Entities. Deselecting both features removes all trackers. The diagnostics download never contains this data.",
+        "description": "These features show which devices are in the router's network (on its Wi-Fi, or on the cable by a network scan every few minutes), with their names and addresses. Home Assistant can then tell when a person comes home or leaves.\n\nThat is data about other people (family, guests, employees). Only switch it on if you may monitor these devices and the people using them are informed.\n\nEvery device gets a tracker, disabled at first. Enable the ones you need under the router device → Entities. Deselecting both features removes all trackers. The diagnostics download never contains this data.\n\nWithout the tick the feature stays off.",
         "data": {
           "confirm": "I may track these devices, and the people using them know about it"
         }
@@ -366,7 +165,6 @@
       "cannot_connect": "Could not reach the router."
     },
     "error": {
-      "confirm_required": "Please confirm, or close this dialog to keep the feature switched off.",
       "not_a_number": "The value \"{value}\" is not a number. Choose \"Text\"."
     }
   },
