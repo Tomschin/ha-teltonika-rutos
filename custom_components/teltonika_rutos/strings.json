@@ -226,7 +226,8 @@
         "no_data": "no device found",
         "no_hardware": "not available",
         "ok": "available",
-        "error": "error"
+        "error": "error",
+        "needs_right": "Read right needed for the router user's group (router: System → Administration → Access Control): {right}. Then reload the integration."
       }
     },
     "firmware_channel": {

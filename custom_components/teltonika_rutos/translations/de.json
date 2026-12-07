@@ -226,7 +226,8 @@
         "no_data": "kein Gerät gefunden",
         "no_hardware": "nicht vorhanden",
         "ok": "verfügbar",
-        "error": "Fehler"
+        "error": "Fehler",
+        "needs_right": "Nötiges Leserecht für die Gruppe des Router-Benutzers (Router: System → Administration → Access Control): {right}. Danach die Integration neu laden."
       }
     },
     "firmware_channel": {

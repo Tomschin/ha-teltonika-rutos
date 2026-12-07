@@ -435,6 +435,13 @@ class RutosOptionsFlow(OptionsFlow):
             },
         )
 
+    async def async_step_menu(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Step id of the feature lists (Home Assistant needs the method;
+        the buttons lead elsewhere)."""
+        return await self.async_step_init()
+
     async def _back(self) -> ConfigFlowResult:
         """After a feature page: back to the list it came from."""
         if self._feature == FIRMWARE_KEY:

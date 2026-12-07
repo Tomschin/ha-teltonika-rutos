@@ -75,6 +75,9 @@ class Group:
     # Top menu of the router's web interface the feature is found under; the
     # options group the features the same way.
     menu: str = "network"
+    # Read right a router user needs beyond the default "user" group, as the
+    # menu path in System > Administration > Access Control.
+    right: str | None = None
 
     @property
     def generic(self) -> bool:
@@ -162,11 +165,12 @@ CATALOG: tuple[Group, ...] = (
         curated=True,
         covered=frozenset({"value", "hr_state", "io_name", "direction", "custom_name"}),
     ),
-    Group(GROUP_PACKAGES, (EP_PACKAGES,), menu=MENU_SYSTEM, interval=6 * 3600, curated=True, extras=False),
+    Group(GROUP_PACKAGES, (EP_PACKAGES,), right="System → Package Manager", menu=MENU_SYSTEM, interval=6 * 3600, curated=True, extras=False),
     # Devices in the network (presence): Wi-Fi clients, names from DHCP leases.
     Group(
         GROUP_CLIENTS,
         (EP_WIFI_INTERFACES, EP_DHCP_LEASES),
+        right="Network",
         menu=MENU_STATUS,
         hardware="wifi",
         default=False,
@@ -179,6 +183,7 @@ CATALOG: tuple[Group, ...] = (
     Group(
         GROUP_CLIENTS_WIRED,
         (EP_TOPOLOGY_SCAN,),
+        right="Status → Network → Topology",
         menu=MENU_STATUS,
         interval=300,
         default=False,
@@ -191,6 +196,7 @@ CATALOG: tuple[Group, ...] = (
     Group(
         GROUP_WAN_CONTROL,
         (EP_INTERFACES_CONFIG, EP_FAILOVER_RULES, EP_FAILOVER_POLICIES, EP_FAILOVER_MEMBERS),
+        right="Network",
         interval=300,
         default=False,
         curated=True,
@@ -205,6 +211,7 @@ CATALOG: tuple[Group, ...] = (
     Group(
         "failover",
         ("failover/status",),
+        right="Network",
         enabled=("*.online", "*.status"),
     ),
     Group(
@@ -217,6 +224,7 @@ CATALOG: tuple[Group, ...] = (
     Group(
         "sim_switch",
         ("sim_switch/status",),
+        right="Network",
         interval=300,
         hardware="mobile",
     ),
@@ -278,6 +286,7 @@ CATALOG: tuple[Group, ...] = (
     Group(
         "wireless",
         ("wireless/devices/status",),
+        right="Network",
         interval=300,
         hardware="wifi",
         default=False,
