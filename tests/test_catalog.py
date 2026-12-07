@@ -68,7 +68,9 @@ def test_options_pages_have_texts():
     for name in ("strings.json", "translations/de.json"):
         steps = _strings(name)["options"]["step"]
         assert set(steps["init"]["menu_options"]) == {*catalog.MENUS, "read_intervals"}
-        assert "init" in steps["menu"]["menu_options"]
+        for menu in catalog.MENUS:
+            assert "{" not in steps[f"menu_{menu}"]["title"]
+            assert "init" in steps[f"menu_{menu}"]["menu_options"]
         assert "tier_order" in _strings(name)["options"]["error"]
         feature = steps["feature"]
         for field in ("speed", "home_follows_gps", "all_values"):

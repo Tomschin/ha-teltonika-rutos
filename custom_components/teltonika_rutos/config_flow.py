@@ -48,6 +48,7 @@ from .catalog import (
     CONF_TIER_PREFIX,
     DEFAULT_FIRMWARE_TIER,
     DEFAULT_TIER_SECONDS,
+    EP_PACKAGES,
     FIRMWARE_KEY,
     GROUP_GNSS,
     GROUPS_BY_KEY,
@@ -426,21 +427,10 @@ class RutosOptionsFlow(OptionsFlow):
             speed = self._speed(key)
             state = self._unavailable(key) if speed is None else self._speed_label(speed)
             menu[f"{STEP_FEATURE_PREFIX}{key}"] = f"{self._feature_name(key, True)}: {state}"
-        menu["init"] = self._text("options.step.menu.menu_options.init", "Back")
-        return self.async_show_menu(
-            step_id="menu",
-            menu_options=menu,
-            description_placeholders={
-                "name": self._text(f"options.step.init.menu_options.{name}", name)
-            },
-        )
-
-    async def async_step_menu(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Step id of the feature lists (Home Assistant needs the method;
-        the buttons lead elsewhere)."""
-        return await self.async_step_init()
+        menu["init"] = self._text(f"options.step.{STEP_MENU_PREFIX}{name}.menu_options.init", "Back")
+        # One step id per menu: Home Assistant fills no placeholders in
+        # menu titles, so each menu has its own fixed title.
+        return self.async_show_menu(step_id=f"{STEP_MENU_PREFIX}{name}", menu_options=menu)
 
     async def _back(self) -> ConfigFlowResult:
         """After a feature page: back to the list it came from."""
@@ -529,9 +519,6 @@ class RutosOptionsFlow(OptionsFlow):
             data_schema=vol.Schema(
                 {
                     vol.Required(
-                        CONF_SPEED, default=self._draft[FIRMWARE_SPEED]
-                    ): self._speed_selector(),
-                    vol.Required(
                         CONF_FIRMWARE_CHANNEL,
                         default=self._draft[SECTION_FIRMWARE][CONF_FIRMWARE_CHANNEL],
                     ): SelectSelector(
@@ -541,9 +528,27 @@ class RutosOptionsFlow(OptionsFlow):
                             translation_key=CONF_FIRMWARE_CHANNEL,
                         )
                     ),
+                    vol.Required(
+                        CONF_SPEED, default=self._draft[FIRMWARE_SPEED]
+                    ): self._speed_selector(),
                 }
             ),
+            description_placeholders={"packages": self._packages()},
         )
+
+    def _packages(self) -> str:
+        """Installed packages whose updates are checked, one per line."""
+        runtime = getattr(self.config_entry, "runtime_data", None)
+        data = runtime.coordinator.data if runtime else None
+        packages = data.raw.get(EP_PACKAGES) if data else None
+        names = sorted(
+            str(p.get("tlt_name") or p["package"])
+            for p in packages or []
+            if isinstance(p, dict) and p.get("package") and p.get("installed_version")
+        )
+        if not names:
+            return self._text("options.step.firmware_updates.data.no_packages", "-")
+        return "\n".join(f"- {n}" for n in names)
 
     async def async_step_firmware_updates(
         self, user_input: dict[str, Any] | None = None

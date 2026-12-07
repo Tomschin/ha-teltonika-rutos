@@ -46,7 +46,6 @@ from .catalog import (
     GROUP_KEYS as GROUPS,
 )
 from .const import (
-    CONF_GROUPS,
     CONF_HOME_FOLLOWS_GPS,
     CONF_SCHEME,
     DOMAIN,
@@ -246,7 +245,7 @@ def _update_permission_issue(
 ) -> None:
     """Repairs entry when a group the user selected cannot be read."""
     issue_id = f"group_unavailable_{entry.entry_id}"
-    selected = entry.options.get(CONF_GROUPS) or []
+    selected = coordinator.enabled_groups()
     blocked = {
         status: sorted(g for g in selected if coordinator.group_status.get(g) == status)
         for status in (STATUS_NO_PERMISSION, STATUS_NOT_INSTALLED)
@@ -263,8 +262,11 @@ def _update_permission_issue(
         translation_key="group_unavailable",
         translation_placeholders={
             "router": entry.title,
-            "no_permission": ", ".join(names.get(g, g) for g in blocked[STATUS_NO_PERMISSION])
-            or "-",
+            "no_permission": "".join(
+                f"\n- {names.get(g, g)}: {GROUPS_BY_KEY[g].right or '?'}"
+                for g in blocked[STATUS_NO_PERMISSION]
+            )
+            or " -",
             "not_installed": ", ".join(names.get(g, g) for g in blocked[STATUS_NOT_INSTALLED])
             or "-",
         },

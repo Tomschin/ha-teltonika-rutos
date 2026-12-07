@@ -463,15 +463,28 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
             ]
             sem = asyncio.Semaphore(4)
 
-            async def read(endpoint: str) -> None:
+            lost: set[str] = set()
+
+            async def read(group: Group, endpoint: str) -> None:
                 async with sem:
                     status, data = await self._read(endpoint)
                 if status == STATUS_OK:
                     self._responses[endpoint] = data
                 elif status == STATUS_NO_DATA:
                     self._responses.pop(endpoint, None)
+                elif status == STATUS_NO_PERMISSION:
+                    # Right taken away on the router: stop reading the group;
+                    # the reload below shows it in the options and in Repairs.
+                    self._responses.pop(endpoint, None)
+                    lost.add(group.key)
 
-            await asyncio.gather(*(read(ep) for g in due for ep in g.endpoints))
+            await asyncio.gather(*(read(g, ep) for g in due for ep in g.endpoints))
+            if lost:
+                LOGGER.warning("No permission any more for %s; reloading", sorted(lost))
+                for key in lost:
+                    self.group_status[key] = STATUS_NO_PERMISSION
+                await self._async_save()
+                self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
             for group in due:
                 self._last_read[group.key] = now
 

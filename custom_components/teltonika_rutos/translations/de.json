@@ -113,6 +113,34 @@
           "summary": "{on} von {total} an"
         }
       },
+      "menu_status": {
+        "title": "Status",
+        "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
+        "menu_options": {
+          "init": "← Zurück zur Übersicht"
+        }
+      },
+      "menu_network": {
+        "title": "Netzwerk",
+        "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
+        "menu_options": {
+          "init": "← Zurück zur Übersicht"
+        }
+      },
+      "menu_services": {
+        "title": "Dienste",
+        "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
+        "menu_options": {
+          "init": "← Zurück zur Übersicht"
+        }
+      },
+      "menu_system": {
+        "title": "System",
+        "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
+        "menu_options": {
+          "init": "← Zurück zur Übersicht"
+        }
+      },
       "feature": {
         "title": "{name}",
         "description": "{about}",
@@ -149,10 +177,11 @@
       },
       "firmware_updates": {
         "title": "Firmware-Updates",
-        "description": "Wie oft diese Integration den Router fragt, ob Teltonika neue Firmware anbietet, und welche Firmware als Update angeboten wird. Aus: keine Prüfung, keine Update-Entität.",
+        "description": "Home Assistant fragt nie selbst bei Teltonika nach, sondern fragt den Router, was Teltonikas Update-Server anbietet. **Prüfen** ganz unten legt fest, wie oft Home Assistant den Router fragt, nicht wie oft der Router bei Teltonika nachfragt.\n\n**Geräte-Update**\nRouter-Firmware. Angezeigt und installiert über die Firmware-Update-Entität; der Kanal darunter bestimmt, welche Firmware angeboten wird.\n\n**Modem-Update**\nNoch nicht umgesetzt. Ist die Funktion *Modem-Firmware* (System) an, wird ein verfügbares Update angezeigt; installieren im Router unter System → Firmware → Modem update.\n\n**Paket-Updates**\nGeprüft wird für diese installierten Pakete (Funktion *Pakete*, System):\n{packages}",
         "data": {
+          "firmware_channel": "Kanal für Geräte-Updates",
           "speed": "Prüfen",
-          "firmware_channel": "Firmware-Kanal"
+          "no_packages": "- keine (Funktion Pakete ist aus oder hat keine Berechtigung)"
         },
         "data_description": {
           "firmware_channel": "Stable ist breit erprobt und empfohlen. Latest hat nur Teltonikas interne Tests durchlaufen – zum Testen, nicht für Router, auf die du dich verlässt."
@@ -163,13 +192,6 @@
         "description": "Diese Funktionen zeigen, welche Geräte im Netz des Routers sind (im WLAN, oder per Netzwerk-Scan alle paar Minuten am Kabel), samt Namen und Adressen. Home Assistant kann daraus erkennen, wann jemand nach Hause kommt oder geht.\n\nDas sind Daten über andere Personen (Familie, Gäste, Mitarbeiter). Schalte sie nur ein, wenn du diese Geräte überwachen darfst und die Nutzer davon wissen.\n\nJedes Gerät bekommt einen Tracker. Nicht benötigte deaktivierst du unter Router-Gerät → Entitäten. Abwählen beider Funktionen entfernt alle Tracker. Der Diagnose-Download enthält diese Daten nie.\n\nOhne Häkchen bleibt die Funktion aus.",
         "data": {
           "confirm": "Ich darf diese Geräte verfolgen, und die Nutzer wissen davon"
-        }
-      },
-      "menu": {
-        "title": "{name}",
-        "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
-        "menu_options": {
-          "init": "← Zurück zur Übersicht"
         }
       }
     },
@@ -215,7 +237,8 @@
         "modem_firmware": "Modem-Firmware",
         "services": "Dienste (Status aller Router-Dienste)",
         "profiles": "Konfigurationsprofil",
-        "firmware": "Firmware-Updates (nach neuer Router-Firmware suchen)"
+        "firmware": "Firmware-Updates (nach neuer Router-Firmware suchen)",
+        "fota": "FOTA-Einstellungen (eigene Update-Prüfung des Routers, nur lesen)"
       }
     },
     "group_status": {
@@ -227,7 +250,7 @@
         "no_hardware": "nicht vorhanden",
         "ok": "verfügbar",
         "error": "Fehler",
-        "needs_right": "Nötiges Leserecht für die Gruppe des Router-Benutzers (Router: System → Administration → Access Control): {right}. Danach die Integration neu laden."
+        "needs_right": "Nötiges Leserecht für die Gruppe des Router-Benutzers (Router: System → Administration → User Settings): {right}. Danach die Integration neu laden."
       }
     },
     "firmware_channel": {
@@ -400,6 +423,9 @@
     "update": {
       "firmware": {
         "name": "Firmware"
+      },
+      "modem_firmware": {
+        "name": "Modem-Firmware"
       }
     }
   },
@@ -456,7 +482,7 @@
     },
     "group_unavailable": {
       "title": "Funktionen von {router} nicht lesbar",
-      "description": "Home Assistant kann einige gewählte Funktionen nicht lesen.\n\nKeine Berechtigung: {no_permission}\nPaket nicht installiert: {not_installed}\n\nKeine Berechtigung: Router-Weboberfläche System → Administration → User Settings, die Gruppe des Router-Benutzers bearbeiten. Bei *Read action: Deny* ist die Liste *Read access* eine Sperrliste: die passenden Einträge entfernen (z. B. *Network*). Bei *Read action: Allow* ist sie eine Erlaubnisliste: hinzufügen.\nPaket nicht installiert: unter System → Package Manager installieren.\n\nDanach die Integration neu laden. Oder sie in den Optionen der Integration abwählen."
+      "description": "Home Assistant kann einige gewählte Funktionen nicht lesen.\n\nKeine Berechtigung (Funktion: nötiges Leserecht):{no_permission}\nPaket nicht installiert: {not_installed}\n\nKeine Berechtigung: Router-Weboberfläche System → Administration → User Settings, die Gruppe des Router-Benutzers bearbeiten. Bei *Read action: Deny* ist die Liste *Read access* eine Sperrliste: die passenden Einträge entfernen (z. B. *Network*). Bei *Read action: Allow* ist sie eine Erlaubnisliste: hinzufügen.\nPaket nicht installiert: unter System → Package Manager installieren.\n\nDanach die Integration neu laden. Oder sie in den Optionen der Integration abwählen."
     }
   }
 }

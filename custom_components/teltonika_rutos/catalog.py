@@ -129,6 +129,8 @@ EP_FAILOVER_POLICIES = "failover/policies/config"
 EP_FAILOVER_MEMBERS = "failover/members/config"
 # Last speed test; a new test is started by speedtest.py.
 EP_SPEEDTEST_STATUS = "speedtest/status"
+EP_MODEM_FW = "firmware/modem/status"
+EP_MODEM_FW_UPDATES = "firmware/modem/updates/status"
 
 # Raw modem fields behind the hand-made modem sensors (see parse.MODEM_FIELDS).
 _MODEM_COVERED = {
@@ -294,12 +296,24 @@ CATALOG: tuple[Group, ...] = (
     ),
     Group(
         "modem_firmware",
-        ("firmware/modem/status", "firmware/modem/updates/status"),
+        (EP_MODEM_FW, EP_MODEM_FW_UPDATES),
         menu=MENU_SYSTEM,
         interval=6 * 3600,
         hardware="mobile",
         default=False,
-        enabled=("*.version", "*.update_exists"),
+        # Version and update notice: update entity (display only).
+        curated=True,
+        covered=frozenset({"version", "update_exists"}),
+    ),
+    # Router's own FOTA settings (System > Firmware > FOTA Settings); read
+    # only for now, switch and select to follow.
+    Group(
+        "fota",
+        ("fota/config",),
+        menu=MENU_SYSTEM,
+        interval=3600,
+        default=False,
+        enabled=("*",),
     ),
     Group(
         "services",

@@ -113,6 +113,34 @@
           "summary": "{on} of {total} on"
         }
       },
+      "menu_status": {
+        "title": "Status",
+        "description": "Each button shows the current setting. Submitting a page saves at once and brings you back here.",
+        "menu_options": {
+          "init": "← Back to the overview"
+        }
+      },
+      "menu_network": {
+        "title": "Network",
+        "description": "Each button shows the current setting. Submitting a page saves at once and brings you back here.",
+        "menu_options": {
+          "init": "← Back to the overview"
+        }
+      },
+      "menu_services": {
+        "title": "Services",
+        "description": "Each button shows the current setting. Submitting a page saves at once and brings you back here.",
+        "menu_options": {
+          "init": "← Back to the overview"
+        }
+      },
+      "menu_system": {
+        "title": "System",
+        "description": "Each button shows the current setting. Submitting a page saves at once and brings you back here.",
+        "menu_options": {
+          "init": "← Back to the overview"
+        }
+      },
       "feature": {
         "title": "{name}",
         "description": "{about}",
@@ -149,10 +177,11 @@
       },
       "firmware_updates": {
         "title": "Firmware updates",
-        "description": "How often this integration asks the router whether Teltonika offers new firmware, and which firmware is offered as an update. Off: no checks, no update entity.",
+        "description": "Home Assistant never asks Teltonika itself: it asks the router what Teltonika's update server offers. **Check** at the bottom sets how often Home Assistant asks the router, not how often the router asks Teltonika.\n\n**Device update**\nRouter firmware. Shown and installed with the firmware update entity; the channel below decides which firmware is offered.\n\n**Modem update**\nNot implemented yet. If the feature *Modem firmware* (System) is on, an available update is shown; install it in the router under System → Firmware → Modem update.\n\n**Package updates**\nChecked for these installed packages (feature *Packages*, System):\n{packages}",
         "data": {
+          "firmware_channel": "Device update channel",
           "speed": "Check",
-          "firmware_channel": "Firmware channel"
+          "no_packages": "- none (feature Packages is off or has no permission)"
         },
         "data_description": {
           "firmware_channel": "Stable is widely tested and recommended. Latest has only passed Teltonika's internal tests – for testing, not for routers you rely on."
@@ -163,13 +192,6 @@
         "description": "These features show which devices are in the router's network (on its Wi-Fi, or on the cable by a network scan every few minutes), with their names and addresses. Home Assistant can then tell when a person comes home or leaves.\n\nThat is data about other people (family, guests, employees). Only switch it on if you may monitor these devices and the people using them are informed.\n\nEvery device gets a tracker. Disable the ones you don't need under the router device → Entities. Deselecting both features removes all trackers. The diagnostics download never contains this data.\n\nWithout the tick the feature stays off.",
         "data": {
           "confirm": "I may track these devices, and the people using them know about it"
-        }
-      },
-      "menu": {
-        "title": "{name}",
-        "description": "Each button shows the current setting. Submitting a page saves at once and brings you back here.",
-        "menu_options": {
-          "init": "← Back to the overview"
         }
       }
     },
@@ -215,7 +237,8 @@
         "modem_firmware": "Modem firmware",
         "services": "Services (status of all router services)",
         "profiles": "Configuration profile",
-        "firmware": "Firmware updates (check for new router firmware)"
+        "firmware": "Firmware updates (check for new router firmware)",
+        "fota": "FOTA settings (router's own update check, read only)"
       }
     },
     "group_status": {
@@ -227,7 +250,7 @@
         "no_hardware": "not available",
         "ok": "available",
         "error": "error",
-        "needs_right": "Read right needed for the router user's group (router: System → Administration → Access Control): {right}. Then reload the integration."
+        "needs_right": "Read right needed for the router user's group (router: System → Administration → User Settings): {right}. Then reload the integration."
       }
     },
     "firmware_channel": {
@@ -400,6 +423,9 @@
     "update": {
       "firmware": {
         "name": "Firmware"
+      },
+      "modem_firmware": {
+        "name": "Modem firmware"
       }
     }
   },
@@ -456,7 +482,7 @@
     },
     "group_unavailable": {
       "title": "Features of {router} cannot be read",
-      "description": "Home Assistant cannot read some features you selected.\n\nNo permission: {no_permission}\nPackage not installed: {not_installed}\n\nNo permission: router web UI System → Administration → User Settings, edit the group of the router user. With *Read action: Deny* the *Read access* list is a block list: remove the matching entries (e.g. *Network*). With *Read action: Allow* it is an allow list: add them.\nPackage not installed: install it under System → Package Manager.\n\nThen reload the integration. Or deselect them in the integration options."
+      "description": "Home Assistant cannot read some features you selected.\n\nNo permission (feature: read right needed):{no_permission}\nPackage not installed: {not_installed}\n\nNo permission: router web UI System → Administration → User Settings, edit the group of the router user. With *Read action: Deny* the *Read access* list is a block list: remove the matching entries (e.g. *Network*). With *Read action: Allow* it is an allow list: add them.\nPackage not installed: install it under System → Package Manager.\n\nThen reload the integration. Or deselect them in the integration options."
     }
   }
 }

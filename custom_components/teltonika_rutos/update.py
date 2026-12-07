@@ -18,7 +18,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import RutosConfigEntry
 from .api import RutosConnectionError, RutosError, RutosNoData, RutosPermissionError
-from .catalog import EP_PACKAGES, GROUP_PACKAGES
+from .catalog import EP_MODEM_FW, EP_MODEM_FW_UPDATES, EP_PACKAGES, GROUP_PACKAGES
 from .const import (
     CHANNEL_LATEST,
     DEFAULT_FIRMWARE_CHANNEL,
@@ -323,6 +323,67 @@ class RutosPackageUpdate(RutosEntity, UpdateEntity):
         return self._attr_name
 
 
+def _modems(coordinator: RutosCoordinator) -> dict[str, dict[str, Any]]:
+    """Modem firmware by modem id: version and update notice."""
+    raw = coordinator.data.raw if coordinator.data else {}
+
+    def by_id(data: Any) -> dict[str, dict[str, Any]]:
+        modems = data.get("modems") if isinstance(data, dict) else None
+        return {
+            str(m["id"]): m for m in modems or [] if isinstance(m, dict) and m.get("id")
+        }
+
+    updates = by_id(raw.get(EP_MODEM_FW_UPDATES))
+    return {
+        mid: {**info, **updates.get(mid, {})}
+        for mid, info in by_id(raw.get(EP_MODEM_FW)).items()
+    }
+
+
+class RutosModemUpdate(RutosEntity, UpdateEntity):
+    """Modem firmware: shows that Teltonika offers a new version (the router
+    does not say which). Installing is not implemented; it is done in the
+    router's web UI (System > Firmware > Modem update)."""
+
+    _attr_translation_key = "modem_firmware"
+
+    def __init__(self, coordinator: RutosCoordinator, modem: str) -> None:
+        super().__init__(coordinator, f"modem_firmware_{modem}")
+        self._modem = modem
+
+    @property
+    def _info(self) -> dict[str, Any] | None:
+        return _modems(self.coordinator).get(self._modem)
+
+    @property
+    def available(self) -> bool:
+        return super().available and self._info is not None
+
+    @property
+    def installed_version(self) -> str | None:
+        info = self._info
+        return str(info["version"]) if info and info.get("version") else None
+
+    @property
+    def latest_version(self) -> str | None:
+        """The router only says whether an update exists, not its version."""
+        installed = self.installed_version
+        info = self._info or {}
+        if installed and str(info.get("update_exists", "0")) in ("1", "true", "True"):
+            return f"{installed} (newer version available)"
+        return installed
+
+    @property
+    def release_summary(self) -> str | None:
+        if self.latest_version == self.installed_version:
+            return None
+        return (
+            "Install it in the router's web UI: System > Firmware > Modem update. "
+            "Warning: the router has no mobile connection during the update, and an "
+            "interrupted modem update can leave the modem unusable."
+        )
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: RutosConfigEntry,
@@ -334,6 +395,7 @@ async def async_setup_entry(
         RutosPackageUpdate(runtime.coordinator, name)
         for name in _installed_packages(runtime.coordinator)
     )
+    async_add_entities(RutosModemUpdate(runtime.coordinator, m) for m in _modems(runtime.coordinator))
     if runtime.firmware.update_interval is None:
         return  # firmware check switched off in the options
     # The FOTA check runs in the background after setup; the router's own
