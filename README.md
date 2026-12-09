@@ -110,6 +110,13 @@ enable them under *Device → Entities*). Turning it off removes them again.
 | Devices in the network (presence) | no, asks for consent | Fast (1 min) | *Network* (Wi-Fi clients); Wi-Fi hardware needed |
 | Wired devices (presence) | no, asks for consent | Normal (5 min, = scan interval) | read and **write** *Status → Network → Topology* (starts the network scan) |
 | Internet connections and failover order | no | Normal (5 min) | read *Network*; switching needs **write** *Network → WAN*, *Network → Mobile* and *Network → Failover* |
+| System usage (RAM, flash, load) | no | Fast (1 min) | not tested |
+| Ethernet ports (link, speed) | no | Fast (1 min) | not tested |
+| Network interfaces (traffic counters per interface) | no | Fast (1 min) | not tested |
+| 802.1X port authentication | no | Normal (5 min) | not tested |
+| SMS storage | no | Slow (15 min) | not tested |
+| Dynamic DNS, RMS | no | Normal (5 min) | not tested |
+| Network shares (Samba), Hotspot | no | Normal (5 min) | not tested; the package must be installed |
 
 The router's own answers decide: a feature with no permission is reported, not
 guessed. The table above was measured on a RUTC50 with RutOS 7.24.

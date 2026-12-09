@@ -235,6 +235,15 @@
         "modem_firmware": "Modem-Firmware",
         "services": "Dienste (Status aller Router-Dienste)",
         "profiles": "Konfigurationsprofil",
+        "system_usage": "Systemauslastung (RAM, Flash, Last)",
+        "ports": "Ethernet-Ports (Verbindung, Geschwindigkeit)",
+        "network_devices": "Netzwerk-Schnittstellen (Datenzähler)",
+        "dot1x": "802.1X-Port-Authentifizierung",
+        "sms_storage": "SMS-Speicher (belegt, gesamt)",
+        "ddns": "Dynamisches DNS",
+        "samba": "Netzwerkfreigaben (Samba)",
+        "hotspot": "Hotspot",
+        "rms": "RMS (Teltonika-Fernverwaltung)",
         "firmware": "Firmware-Updates (nach neuer Router-Firmware suchen)"
       }
     },

@@ -235,6 +235,15 @@
         "modem_firmware": "Modem firmware",
         "services": "Services (status of all router services)",
         "profiles": "Configuration profile",
+        "system_usage": "System usage (RAM, flash, load)",
+        "ports": "Ethernet ports (link, speed)",
+        "network_devices": "Network interfaces (traffic counters)",
+        "dot1x": "802.1X port authentication",
+        "sms_storage": "SMS storage (used, total)",
+        "ddns": "Dynamic DNS",
+        "samba": "Network shares (Samba)",
+        "hotspot": "Hotspot",
+        "rms": "RMS (Teltonika remote management)",
         "firmware": "Firmware updates (check for new router firmware)"
       }
     },

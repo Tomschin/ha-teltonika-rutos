@@ -131,6 +131,7 @@ EP_FAILOVER_MEMBERS = "failover/members/config"
 EP_SPEEDTEST_STATUS = "speedtest/status"
 EP_MODEM_FW = "firmware/modem/status"
 EP_MODEM_FW_UPDATES = "firmware/modem/updates/status"
+EP_MODEM_FW_PROGRESS = "firmware/modem/progress/status"
 
 # Raw modem fields behind the hand-made modem sensors (see parse.MODEM_FIELDS).
 _MODEM_COVERED = {
@@ -296,11 +297,12 @@ CATALOG: tuple[Group, ...] = (
     ),
     Group(
         "modem_firmware",
-        (EP_MODEM_FW, EP_MODEM_FW_UPDATES),
+        (EP_MODEM_FW, EP_MODEM_FW_UPDATES, EP_MODEM_FW_PROGRESS),
         menu=MENU_SYSTEM,
         interval=6 * 3600,
         hardware="mobile",
         default=False,
+        enabled=(f"{EP_MODEM_FW_PROGRESS}:status",),
         # Version and update notice: update entity (display only).
         curated=True,
         covered=frozenset({"version", "update_exists"}),
@@ -318,6 +320,99 @@ CATALOG: tuple[Group, ...] = (
         ("profiles/status",),
         menu=MENU_SYSTEM,
         interval=3600,
+        default=False,
+        enabled=("*",),
+    ),
+    # --- added with the full API dump (RutOS 7.26, API v1.18) ---
+    Group(
+        "system_usage",
+        ("system/device/usage/status", "integrity/status"),
+        menu=MENU_SYSTEM,
+        interval=60,
+        default=False,
+        enabled=(
+            "*:memory.ram_percentage",
+            "*:memory.flash_percentage",
+            "*:load.min1",
+            "*:load.min5",
+            "*:load.min15",
+        ),
+        meta=(
+            FieldMeta("*_percentage", "%"),
+            FieldMeta("ram_*", "MB", "data_size"),
+            FieldMeta("flash_*", "MB", "data_size"),
+            FieldMeta("min*"),
+            FieldMeta("loadavg"),
+            FieldMeta("uptime_seconds", "s", "duration", "total_increasing"),
+        ),
+    ),
+    Group(
+        "ports",
+        ("ports_settings/status",),
+        interval=60,
+        default=False,
+        enabled=("*.state", "*.speed"),
+        meta=(FieldMeta("speed", "Mbit/s", "data_rate"),),
+    ),
+    Group(
+        "network_devices",
+        ("network/devices/status",),
+        interval=60,
+        default=False,
+        enabled=("*.statistics.rx_bytes", "*.statistics.tx_bytes"),
+        meta=(
+            FieldMeta("*_bytes", "MB", "data_size", "total_increasing", scale=1e-6),
+            FieldMeta("*_packets", None, None, "total_increasing"),
+            FieldMeta("*_errors", None, None, "total_increasing"),
+            FieldMeta("*_dropped", None, None, "total_increasing"),
+        ),
+    ),
+    Group(
+        "dot1x",
+        ("dot1x/ports/status",),
+        interval=300,
+        default=False,
+    ),
+    Group(
+        "sms_storage",
+        ("messages/storage/status",),
+        menu=MENU_SERVICES,
+        interval=900,
+        hardware="mobile",
+        default=False,
+        enabled=("*.used", "*.total"),
+    ),
+    Group(
+        "ddns",
+        ("ddns/status",),
+        menu=MENU_SERVICES,
+        interval=300,
+        default=False,
+        enabled=("*.is_up", "*.datelast"),
+    ),
+    Group(
+        "samba",
+        ("samba/status",),
+        menu=MENU_SERVICES,
+        interval=300,
+        package=True,
+        default=False,
+        enabled=("*:running",),
+    ),
+    Group(
+        "hotspot",
+        ("hotspot/status",),
+        menu=MENU_SERVICES,
+        interval=300,
+        package=True,
+        default=False,
+        enabled=("*",),
+    ),
+    Group(
+        "rms",
+        ("rms/status",),
+        menu=MENU_SYSTEM,
+        interval=300,
         default=False,
         enabled=("*",),
     ),
@@ -395,9 +490,12 @@ def firmware_tier(options: Mapping[str, Any]) -> int | None:
 
 # List items are keyed by the first of these fields, so entity ids stay
 # stable when the router reorders a list.
-_ITEM_KEYS = ("id", "service", "name", "interface", "sim", "section_name")
+_ITEM_KEYS = (
+    "id", "service", "name", "interface", "sim", "section_name", "modem_id", "port", "section"
+)
 # Fields never turned into entities (keys, bookkeeping).
-_SKIP_FIELDS = {".type", ".name", "section_name", "path", "url"}
+# config_file: whole config texts; active_sessions: who is connected (personal).
+_SKIP_FIELDS = {".type", ".name", "section_name", "path", "url", "config_file", "active_sessions"}
 
 
 def flatten(data: object) -> dict[str, object]:

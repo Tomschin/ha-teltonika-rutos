@@ -26,6 +26,7 @@ EXACT = frozenset(
         "token",
         # identity of device and SIM
         "sn",
+        "eid",  # eSIM id
         "number",
         # location: GNSS and cell (cell id + area + physical id locate the user)
         "lat",
@@ -80,7 +81,7 @@ PARTS = (
 
 # Values that are addresses whatever key they sit under (e.g. topology "ipv6").
 _ADDRESS_RE = re.compile(
-    r"^(\d{1,3}(\.\d{1,3}){3}(/\d{1,2})?"  # IPv4, optional prefix
+    r"^(\d{1,3}(\.\d{1,3}){3}(/\d{1,2}|:\d{1,5})?"  # IPv4, prefix or port
     r"|[0-9a-fA-F]{0,4}(:[0-9a-fA-F]{0,4}){3,7}(/\d{1,3})?"  # IPv6 (4+ groups)
     r"|[0-9a-fA-F:]*::[0-9a-fA-F:]*(/\d{1,3})?"  # IPv6 with ::
     r"|[0-9a-fA-F]{2}([:-][0-9a-fA-F]{2}){5})$"  # MAC
