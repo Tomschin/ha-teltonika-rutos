@@ -12,14 +12,14 @@ from homeassistant.components.device_tracker import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
+from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import RutosConfigEntry
-from .catalog import GROUP_CLIENTS, GROUP_CLIENTS_WIRED
+from .catalog import DEVICE_WIFI, DEVICE_WIRED, GROUP_CLIENTS, GROUP_CLIENTS_WIRED
 from .coordinator import RutosCoordinator
-from .entity import RutosEntity
+from .entity import RutosEntity, device_info
 from .parse import Client
 
 PARALLEL_UPDATES = 0
@@ -91,7 +91,6 @@ class RutosClientTracker(CoordinatorEntity[RutosCoordinator], ScannerEntity):
     """
 
     _attr_has_entity_name = True
-    _attr_name = None
 
     @property
     def entity_registry_enabled_default(self) -> bool:
@@ -121,13 +120,17 @@ class RutosClientTracker(CoordinatorEntity[RutosCoordinator], ScannerEntity):
         return (client.hostname if client else None) or self._mac.upper()
 
     async def async_prepare_to_add_to_hass(self) -> None:
-        """Describe the tracked device (HA requires it from 2027.11 on)."""
-        # Reached through the router (DeviceInfo.via_device is deprecated).
-        self._attr_device_info = DeviceInfo(
-            connections={(CONNECTION_NETWORK_MAC, self._mac)},
-            name=self._device_name(),
-            via_device_id=self.coordinator.config_entry.runtime_data.router_device_id,
+        """On the router's child device "Wi-Fi devices" or "Wired devices"
+        (how it was connected when Home Assistant started), named after the
+        device."""
+        client = self._current
+        wired = (client.wired and not client.wifi) if client and client.connected else (
+            self._mac in self.coordinator.wired_macs
         )
+        self._attr_device_info = device_info(
+            self.coordinator, DEVICE_WIRED if wired else DEVICE_WIFI
+        )
+        self._attr_name = self._device_name()
         await super().async_prepare_to_add_to_hass()
 
     @property

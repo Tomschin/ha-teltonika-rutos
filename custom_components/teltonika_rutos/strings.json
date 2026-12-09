@@ -110,7 +110,8 @@
           "read_intervals": "Read intervals"
         },
         "data": {
-          "summary": "{on} of {total} on"
+          "summary": "{on} of {total} on",
+          "fota_off": "Off (FOTA off in the router)"
         }
       },
       "menu_status": {
@@ -187,13 +188,14 @@
           "packages_none": "**Package updates**: {reason}.",
           "no_packages": "none found yet",
           "channel_unknown": "unknown (FOTA settings not readable)",
-          "channel_off": "FOTA is off in the router: no update is looked for"
+          "channel_off": "FOTA is off in the router: no update is looked for",
+          "fota_off": "**FOTA is off in the router**, so it does not look for updates: router firmware, modem firmware and packages are not checked. Switch it on with the switch *FOTA* or in the router under System → Firmware → FOTA; then the choices appear here."
         },
         "data_description": {
           "speed": "Off: no updates are looked for (router, modem and packages).",
           "firmware_router": "New firmware for the router itself, shown and installed with the update entity *Firmware*. Channel: **{channel}**. Change it with the entity *Firmware update preference* or in the router under System → Firmware → FOTA.",
           "modem_firmware": "New firmware for the mobile modem, shown with the update entity *Modem firmware*. Install it in the router under System → Firmware → Modem update.",
-          "packages": "Checks for updates of the installed packages ({packages}). One update entity per package."
+          "packages": "Checks for updates of these installed packages:\n{packages}\n\nOne update entity per package."
         }
       },
       "clients_confirm": {
@@ -332,6 +334,15 @@
     },
     "io": {
       "name": "{router} I/O"
+    },
+    "services": {
+      "name": "{router} Service status"
+    },
+    "wifi_devices": {
+      "name": "{router} Wi-Fi devices"
+    },
+    "wired_devices": {
+      "name": "{router} Wired devices"
     }
   },
   "entity": {
@@ -542,6 +553,9 @@
     },
     "channel_latest": {
       "message": "Channel: Latest. This firmware has only passed Teltonika's internal testing, not wide deployment; use Stable for production routers. Change it with the entity *Firmware update preference* or in the router under System → Firmware → FOTA."
+    },
+    "fota_off": {
+      "message": "FOTA is off in the router: no update is looked for (router, modem, packages). Switch it on with the switch *FOTA* or in the router under System → Firmware → FOTA."
     }
   },
   "issues": {

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from homeassistant.helpers.device_registry import (
     CONNECTION_NETWORK_MAC,
+    ChildDeviceInfo,
     DeviceInfo,
     format_mac,
 )
@@ -39,24 +40,22 @@ def topic_device_id(base: str, topic: str) -> str:
     return f"{base}_topic_{topic}"
 
 
-def device_info(coordinator: RutosCoordinator, topic: str | None) -> DeviceInfo:
-    """The router, or one of its topic sub-devices (named in strings.json,
-    device.<topic>), reached through the router."""
-    if topic is None:
-        return router_device_info(coordinator)
+def device_info(
+    coordinator: RutosCoordinator, topic: str | None
+) -> DeviceInfo | ChildDeviceInfo:
+    """The router, or one of its topics (Mobile, Internet, ...): a child device
+    of the router, shown below it as a tree (names in strings.json, device.<topic>)."""
     entry = coordinator.config_entry
+    router_id = entry.runtime_data.router_device_id
+    if topic is None or not router_id:
+        return router_device_info(coordinator)
     base = entry.unique_id or entry.entry_id
-    info = DeviceInfo(
+    return ChildDeviceInfo(
         identifiers={(DOMAIN, topic_device_id(base, topic))},
-        manufacturer=MANUFACTURER,
-        model=coordinator.data.device.model,
+        parent_device_id=router_id,
         translation_key=topic,
         translation_placeholders={"router": entry.title},
     )
-    router_id = entry.runtime_data.router_device_id
-    if router_id:
-        info["via_device_id"] = router_id
-    return info
 
 
 class RutosEntity(CoordinatorEntity[RutosCoordinator]):

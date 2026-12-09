@@ -24,7 +24,6 @@ from homeassistant.helpers.translation import async_get_translations
 from .api import RutosApi, RutosAuthError, RutosError
 from .catalog import (
     CATALOG,
-    DEVICES,
     GROUP_CLIENTS_WIRED,
     GROUP_GNSS,
     GROUP_MOBILE,
@@ -48,7 +47,7 @@ from .const import (
     LOGGER,
 )
 from .coordinator import FirmwareCoordinator, RutosCoordinator
-from .entity import router_device_info, topic_device_id
+from .entity import router_device_info
 from .home import async_setup_home_follow
 from .rights import page
 from .scan import TopologyScanner
@@ -154,14 +153,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: RutosConfigEntry) -> boo
 
 @callback
 def _remove_empty_topic_devices(hass: HomeAssistant, entry: RutosConfigEntry) -> None:
-    """Drop topic sub-devices (Mobile, Internet, ...) left without entities."""
+    """Drop devices of this router left without entities: topic sub-devices
+    (Mobile, Internet, ...) and devices in the network that older versions
+    created for their trackers (now on "Wi-Fi devices" / "Wired devices")."""
     dev_reg = dr.async_get(hass)
     ent_reg = er.async_get(hass)
-    base = entry.unique_id or entry.entry_id
-    for topic in DEVICES:
-        device = dev_reg.async_get_device({(DOMAIN, topic_device_id(base, topic))})
-        if device and not er.async_entries_for_device(
-            ent_reg, device.id, include_disabled_entities=True
+    router_id = entry.runtime_data.router_device_id
+    devices = [
+        *dr.async_entries_for_config_entry(dev_reg, entry.entry_id),
+        *dr.async_child_entries_for_config_entry(dev_reg, entry.entry_id),
+    ]
+    for device in devices:
+        # Never a device another integration shares (older registries).
+        shared = set(getattr(device, "config_entries", ())) - {entry.entry_id}
+        if device.id != router_id and not shared and not (
+            er.async_entries_for_device(ent_reg, device.id, include_disabled_entities=True)
         ):
             dev_reg.async_remove_device(device.id)
 

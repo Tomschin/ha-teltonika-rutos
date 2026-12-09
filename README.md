@@ -24,20 +24,20 @@ without GPS simply gets no tracker.
 | `switch` | Feature *Internet connections*: one switch per internet connection (SIM, cable, Wi-Fi) |
 | `select` | Feature *Internet connections*: which connection is used first |
 
-The entities are grouped on sub-devices of the router, so each device page
-stays short: *Firmware*, *Mobile*, *Internet*, *Local network*, *VPN and remote
-access*, *GPS* and *I/O*. System values (reboot, uptime, RAM, ...) stay on the
+The entities are grouped on child devices of the router (shown as a tree
+below it), so each device page stays short: *Firmware*, *Mobile*, *Internet*, *Local network*, *VPN and remote
+access*, *GPS*, *I/O*, *Service status*, *Wi-Fi devices* and *Wired devices*. System values (reboot, uptime, RAM, ...) stay on the
 router device. Routers with two modems (e.g. RUTX50 dual-modem variants, RUTM)
 get one sub-device per modem instead of *Mobile* for the modem values.
 
 ## Installation
 
-Requires Home Assistant 2026.8 or newer.
+Requires Home Assistant 2026.9 or newer.
 
 ### Marketplace / HACS (custom repository)
 1. Add `https://github.com/Tomschin/ha-teltonika-rutos` as a custom repository, category *Integration*:
    - Home Assistant 2026.11+: *Settings → Marketplace → Add from link*.
-   - Home Assistant 2026.8–2026.10 with HACS: HACS → ⋮ → *Custom repositories*.
+   - Home Assistant 2026.9–2026.10 with HACS: HACS → ⋮ → *Custom repositories*.
 2. Install **Teltonika RutOS**, restart Home Assistant.
 3. *Settings → Devices & services → Add integration → Teltonika RutOS*.
 
@@ -145,7 +145,10 @@ devices, because this is data about other people.
 * Every device that connects gets a `device_tracker` (home / away),
   enabled (you agreed to tracking in the options). Disable the ones you don't
   need under *Device → Entities*. Names and IPv4
-  addresses come from the router's DHCP leases.
+  addresses come from the router's DHCP leases; a device another integration
+  knows (e.g. a Shelly) keeps that name.
+* The trackers are on the router's child devices *Wi-Fi devices* and *Wired
+  devices* (how the device was connected when Home Assistant started).
 * *Wi-Fi clients* counts the devices connected right now.
 * Each tracker shows how the device is connected: attribute `connection`
   (`wifi` with `ssid`, `band` and `signal_strength`, or `wired` with the LAN

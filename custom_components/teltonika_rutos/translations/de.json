@@ -110,7 +110,8 @@
           "read_intervals": "Abfrage-Intervalle"
         },
         "data": {
-          "summary": "{on} von {total} an"
+          "summary": "{on} von {total} an",
+          "fota_off": "Aus (FOTA im Router aus)"
         }
       },
       "menu_status": {
@@ -187,13 +188,14 @@
           "packages_none": "**Paket-Updates**: {reason}.",
           "no_packages": "noch keine gefunden",
           "channel_unknown": "unbekannt (FOTA-Einstellungen nicht lesbar)",
-          "channel_off": "FOTA ist im Router aus: es wird nicht nach Updates gesucht"
+          "channel_off": "FOTA ist im Router aus: es wird nicht nach Updates gesucht",
+          "fota_off": "**FOTA ist im Router aus**, er sucht also nicht nach Updates: Router-Firmware, Modem-Firmware und Pakete werden nicht geprüft. Einschalten mit dem Schalter *FOTA* oder im Router unter System → Firmware → FOTA; dann erscheint hier die Auswahl."
         },
         "data_description": {
           "speed": "Aus: Es wird nach keinen Updates gesucht (Router, Modem und Pakete).",
           "firmware_router": "Neue Firmware für den Router selbst, angezeigt und installiert mit der Update-Entität *Firmware*. Kanal: **{channel}**. Ändern mit der Entität *Firmware-Update-Präferenz* oder im Router unter System → Firmware → FOTA.",
           "modem_firmware": "Neue Firmware für das Mobilfunkmodem, angezeigt mit der Update-Entität *Modem-Firmware*. Installieren im Router unter System → Firmware → Modem update.",
-          "packages": "Prüft auf Updates der installierten Pakete ({packages}). Eine Update-Entität pro Paket."
+          "packages": "Prüft diese installierten Pakete auf Updates:\n{packages}\n\nEine Update-Entität pro Paket."
         }
       },
       "clients_confirm": {
@@ -332,6 +334,15 @@
     },
     "io": {
       "name": "{router} Ein-/Ausgänge"
+    },
+    "services": {
+      "name": "{router} Dienststatus"
+    },
+    "wifi_devices": {
+      "name": "{router} WLAN-Geräte"
+    },
+    "wired_devices": {
+      "name": "{router} Kabel-Geräte"
     }
   },
   "entity": {
@@ -542,6 +553,9 @@
     },
     "channel_latest": {
       "message": "Kanal: Latest. Diese Firmware hat nur Teltonikas interne Tests bestanden, keinen breiten Einsatz; für Produktivrouter Stable verwenden. Ändern mit der Entität *Firmware-Update-Präferenz* oder im Router unter System → Firmware → FOTA."
+    },
+    "fota_off": {
+      "message": "FOTA ist im Router aus: Es wird nach keinen Updates gesucht (Router, Modem, Pakete). Einschalten mit dem Schalter *FOTA* oder im Router unter System → Firmware → FOTA."
     }
   },
   "issues": {

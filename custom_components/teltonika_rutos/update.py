@@ -110,7 +110,13 @@ class RutosFirmwareUpdate(CoordinatorEntity[FirmwareCoordinator], UpdateEntity):
     @property
     def release_summary(self) -> str | None:
         """The channel offered and where to change it; a warning for latest."""
-        key = "channel_latest" if self._channel == CHANNEL_LATEST else "channel_stable"
+        data = self.coordinator.data
+        if data and data.fota and data.fota.enabled is False:
+            key = "fota_off"
+        elif self._channel == CHANNEL_LATEST:
+            key = "channel_latest"
+        else:
+            key = "channel_stable"
         return async_get_exception_message(DOMAIN, key)
 
     @property
@@ -284,7 +290,24 @@ def _installed_packages(coordinator: RutosCoordinator) -> dict[str, dict[str, An
     }
 
 
-class RutosPackageUpdate(RutosEntity, UpdateEntity):
+def fota_off(coordinator: RutosCoordinator) -> bool:
+    """FOTA switched off in the router: no update is looked for at all, so
+    modem and package updates are shown as unknown too."""
+    data = coordinator.config_entry.runtime_data.firmware.data
+    return bool(data and data.fota and data.fota.enabled is False)
+
+
+class _FotaGated(RutosEntity, UpdateEntity):
+    """Update entity whose news depend on FOTA being on in the router."""
+
+    async def async_added_to_hass(self) -> None:
+        """Follow FOTA being switched on or off."""
+        await super().async_added_to_hass()
+        firmware = self.coordinator.config_entry.runtime_data.firmware
+        self.async_on_remove(firmware.async_add_listener(self.async_write_ha_state))
+
+
+class RutosPackageUpdate(_FotaGated):
     """An installed RutOS package (Package Manager); shows available updates.
 
     Installing is done in the router's web UI for now.
@@ -315,7 +338,7 @@ class RutosPackageUpdate(RutosEntity, UpdateEntity):
     def latest_version(self) -> str | None:
         """Version the package manager offers."""
         info = self._info
-        if not info:
+        if not info or fota_off(self.coordinator):
             return None
         return str(info.get("version") or info["installed_version"])
 
@@ -342,7 +365,7 @@ def _modems(coordinator: RutosCoordinator) -> dict[str, dict[str, Any]]:
     }
 
 
-class RutosModemUpdate(RutosEntity, UpdateEntity):
+class RutosModemUpdate(_FotaGated):
     """Modem firmware: shows that Teltonika offers a new version (the router
     does not say which). Installing is not implemented; it is done in the
     router's web UI (System > Firmware > Modem update)."""
@@ -370,6 +393,8 @@ class RutosModemUpdate(RutosEntity, UpdateEntity):
     def latest_version(self) -> str | None:
         """The router only says whether an update exists, not its version."""
         installed = self.installed_version
+        if fota_off(self.coordinator):
+            return None
         info = self._info or {}
         if installed and str(info.get("update_exists", "0")) in ("1", "true", "True"):
             return f"{installed} (newer version available)"
@@ -377,7 +402,7 @@ class RutosModemUpdate(RutosEntity, UpdateEntity):
 
     @property
     def release_summary(self) -> str | None:
-        if self.latest_version == self.installed_version:
+        if self.latest_version in (None, self.installed_version):
             return None
         return (
             "Install it in the router's web UI: System > Firmware > Modem update. "

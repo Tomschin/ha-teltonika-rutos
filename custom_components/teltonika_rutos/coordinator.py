@@ -643,7 +643,8 @@ class FirmwareCoordinator(_BaseCoordinator[FirmwareState]):
         latest = parse_available_firmware(updates, channel) if updates is not None else None
         return FirmwareState(
             installed=str(installed) if installed else None,
-            latest=latest or (str(installed) if installed else None),
+            # Not looked for: unknown, so nothing looks "up to date".
+            latest=(latest or (str(installed) if installed else None)) if wanted else None,
             channel=channel,
             fota=fota,
         )

@@ -473,7 +473,11 @@ class RutosOptionsFlow(OptionsFlow):
         menu: dict[str, str] = {
             f"{STEP_FEATURE_PREFIX}{FIRMWARE_KEY}": (
                 f"{self._feature_name(FIRMWARE_KEY, True)}: "
-                f"{self._speed_label(self._draft[FIRMWARE_SPEED])}"
+                + (
+                    self._text("options.step.init.data.fota_off", "Off (FOTA off in the router)")
+                    if self._fota_off()
+                    else self._speed_label(self._draft[FIRMWARE_SPEED])
+                )
             )
         }
         for name in MENUS:
@@ -593,24 +597,40 @@ class RutosOptionsFlow(OptionsFlow):
         if user_input is not None:
             speed = user_input[CONF_SPEED]
             self._draft[FIRMWARE_SPEED] = speed
-            section[CONF_FIRMWARE_ROUTER] = bool(user_input.get(CONF_FIRMWARE_ROUTER, True))
+            # FOTA off: the ticks are not shown; keep what was set.
+            if CONF_FIRMWARE_ROUTER in user_input:
+                section[CONF_FIRMWARE_ROUTER] = bool(user_input[CONF_FIRMWARE_ROUTER])
             for key in groups:
+                if key not in user_input:
+                    continue
                 on = speed != SPEED_OFF and bool(user_input.get(key))
                 self._draft[f"{CONF_SPEED_PREFIX}{key}"] = speed if on else SPEED_OFF
             self._save()
             return await self._back()
         schema: dict[Any, Any] = {
             vol.Required(CONF_SPEED, default=self._draft[FIRMWARE_SPEED]): self._speed_selector(),
-            vol.Required(
-                CONF_FIRMWARE_ROUTER, default=section[CONF_FIRMWARE_ROUTER]
-            ): BooleanSelector(),
         }
-        for key in groups:
-            schema[vol.Required(key, default=self._speed(key) != SPEED_OFF)] = BooleanSelector()
         prefix = "options.step.firmware_updates.data"
         # Explanations go below the switches (data_description); only what
         # cannot be ticked is said above them.
         notes: list[str] = []
+        fota_off = self._fota_off()
+        if fota_off:
+            # The router does not look for anything: no ticks that would
+            # suggest otherwise.
+            notes.append(
+                '<ha-alert alert-type="warning">'
+                + self._text(f"{prefix}.fota_off", "FOTA is off in the router.")
+                + "</ha-alert>"
+            )
+        else:
+            schema[
+                vol.Required(CONF_FIRMWARE_ROUTER, default=section[CONF_FIRMWARE_ROUTER])
+            ] = BooleanSelector()
+            for key in groups:
+                schema[vol.Required(key, default=self._speed(key) != SPEED_OFF)] = (
+                    BooleanSelector()
+                )
         for key in FIRMWARE_GROUPS:
             if key in self._available and key not in groups:
                 notes.append(
@@ -633,6 +653,12 @@ class RutosOptionsFlow(OptionsFlow):
             },
         )
 
+    def _fota_off(self) -> bool:
+        """FOTA switched off in the router: nothing is looked for."""
+        runtime = getattr(self.config_entry, "runtime_data", None)
+        data = runtime.firmware.data if runtime else None
+        return bool(data and data.fota and data.fota.enabled is False)
+
     def _channel(self) -> str:
         """The router's FOTA setting: off, stable or latest (display only)."""
         runtime = getattr(self.config_entry, "runtime_data", None)
@@ -647,7 +673,7 @@ class RutosOptionsFlow(OptionsFlow):
         return self._text(f"selector.firmware_channel.options.{channel}", channel)
 
     def _packages(self) -> str:
-        """Installed packages whose updates are checked, comma separated."""
+        """Installed packages whose updates are checked, one per line."""
         runtime = getattr(self.config_entry, "runtime_data", None)
         data = runtime.coordinator.data if runtime else None
         packages = data.raw.get(EP_PACKAGES) if data else None
