@@ -14,11 +14,18 @@ from homeassistant.components.update import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.translation import async_get_exception_message
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import RutosConfigEntry
 from .api import RutosConnectionError, RutosError, RutosNoData, RutosPermissionError
-from .catalog import EP_MODEM_FW, EP_MODEM_FW_UPDATES, EP_PACKAGES, GROUP_PACKAGES
+from .catalog import (
+    DEVICE_FIRMWARE,
+    EP_MODEM_FW,
+    EP_MODEM_FW_UPDATES,
+    EP_PACKAGES,
+    GROUP_PACKAGES,
+)
 from .const import (
     CHANNEL_LATEST,
     DEFAULT_FIRMWARE_CHANNEL,
@@ -32,7 +39,7 @@ from .const import (
     LOGGER,
 )
 from .coordinator import FirmwareCoordinator, RutosCoordinator
-from .entity import RutosEntity, router_device_info
+from .entity import RutosEntity, device_info
 from .parse import parse_progress, version_tuple
 
 PARALLEL_UPDATES = 1
@@ -55,7 +62,7 @@ class RutosFirmwareUpdate(CoordinatorEntity[FirmwareCoordinator], UpdateEntity):
         self._router = router
         base = firmware.config_entry.unique_id or firmware.config_entry.entry_id
         self._attr_unique_id = f"{base}_firmware"
-        self._attr_device_info = router_device_info(router)
+        self._attr_device_info = device_info(router, DEVICE_FIRMWARE)
         self._router_firmware: str | None = None
 
     async def async_added_to_hass(self) -> None:
@@ -102,14 +109,9 @@ class RutosFirmwareUpdate(CoordinatorEntity[FirmwareCoordinator], UpdateEntity):
 
     @property
     def release_summary(self) -> str | None:
-        """Warn when the unvetted latest channel is selected."""
-        if self._channel == CHANNEL_LATEST:
-            return (
-                "Latest channel: this firmware has only passed Teltonika's internal "
-                "testing, not wide deployment. Use the stable channel for "
-                "production routers (integration options)."
-            )
-        return None
+        """The channel offered and where to change it; a warning for latest."""
+        key = "channel_latest" if self._channel == CHANNEL_LATEST else "channel_stable"
+        return async_get_exception_message(DOMAIN, key)
 
     @property
     def _channel(self) -> str:

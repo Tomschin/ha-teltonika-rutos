@@ -111,6 +111,8 @@ from .rights import (
     parse_acls,
 )
 
+FIRMWARE_NOTE = {GROUP_MODEM_FIRMWARE: "modem", GROUP_PACKAGES: "packages"}
+
 USER_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_HOST, default="192.168.1.1"): str,
@@ -597,7 +599,6 @@ class RutosOptionsFlow(OptionsFlow):
                 self._draft[f"{CONF_SPEED_PREFIX}{key}"] = speed if on else SPEED_OFF
             self._save()
             return await self._back()
-        checking = self._draft[FIRMWARE_SPEED] != SPEED_OFF
         schema: dict[Any, Any] = {
             vol.Required(CONF_SPEED, default=self._draft[FIRMWARE_SPEED]): self._speed_selector(),
             vol.Required(
@@ -607,30 +608,16 @@ class RutosOptionsFlow(OptionsFlow):
         for key in groups:
             schema[vol.Required(key, default=self._speed(key) != SPEED_OFF)] = BooleanSelector()
         prefix = "options.step.firmware_updates.data"
-
-        def part(key: str, on: bool, default: str) -> str:
-            return self._text(f"{prefix}.{key}_{'on' if on else 'off'}", default)
-
-        router_on = checking and section[CONF_FIRMWARE_ROUTER]
-        router = part("router", router_on, "Router firmware").format(channel=self._channel())
-        modem = ""  # router without a modem: nothing to say
-        if GROUP_MODEM_FIRMWARE in groups:
-            modem_on = checking and self._speed(GROUP_MODEM_FIRMWARE) != SPEED_OFF
-            modem = part("modem", modem_on, "Modem firmware")
-        elif GROUP_MODEM_FIRMWARE in self._available:
-            modem = self._text(f"{prefix}.modem_none", "-").format(
-                reason=self._unavailable(GROUP_MODEM_FIRMWARE)
-            )
-        packages = ""
-        if GROUP_PACKAGES in groups:
-            packages_on = checking and self._speed(GROUP_PACKAGES) != SPEED_OFF
-            packages = part("packages", packages_on, "Packages").format(
-                packages=self._packages()
-            )
-        elif GROUP_PACKAGES in self._available:
-            packages = self._text(f"{prefix}.packages_none", "-").format(
-                reason=self._unavailable(GROUP_PACKAGES)
-            )
+        # Explanations go below the switches (data_description); only what
+        # cannot be ticked is said above them.
+        notes: list[str] = []
+        for key in FIRMWARE_GROUPS:
+            if key in self._available and key not in groups:
+                notes.append(
+                    self._text(f"{prefix}.{FIRMWARE_NOTE[key]}_none", "-").format(
+                        reason=self._unavailable(key)
+                    )
+                )
         reads = list(FIRMWARE_READS)
         for key in FIRMWARE_GROUPS:
             if key in self._available:
@@ -639,9 +626,9 @@ class RutosOptionsFlow(OptionsFlow):
             step_id=SECTION_FIRMWARE,
             data_schema=vol.Schema(schema),
             description_placeholders={
-                "router": router,
-                "modem": modem,
-                "packages": packages,
+                "channel": self._channel(),
+                "packages": self._packages(),
+                "notes": "".join(f"{n}\n\n" for n in notes),
                 "rights": self._rights(tuple(reads), FIRMWARE_WRITES, None),
             },
         )
@@ -660,7 +647,7 @@ class RutosOptionsFlow(OptionsFlow):
         return self._text(f"selector.firmware_channel.options.{channel}", channel)
 
     def _packages(self) -> str:
-        """Installed packages whose updates are checked, one per line."""
+        """Installed packages whose updates are checked, comma separated."""
         runtime = getattr(self.config_entry, "runtime_data", None)
         data = runtime.coordinator.data if runtime else None
         packages = data.raw.get(EP_PACKAGES) if data else None

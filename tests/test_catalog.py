@@ -81,10 +81,10 @@ def test_options_pages_have_texts():
         assert set(tiers) == {f"tier_{n}" for n in catalog.TIERS}
         assert "speed" in steps["firmware_updates"]["data"]
         firmware = steps["firmware_updates"]
-        for part in ("{router}", "{modem}", "{packages}", "{rights}"):
+        for part in ("{notes}", "{rights}"):
             assert part in firmware["description"], (name, part)
-        assert "{channel}" in firmware["data"]["router_on"]
-        assert "{packages}" in firmware["data"]["packages_on"]
+        assert "{channel}" in firmware["data_description"]["firmware_router"]
+        assert "{packages}" in firmware["data_description"]["packages"]
         for field in ("firmware_router", *catalog.FIRMWARE_GROUPS):
             assert field in firmware["data"], (name, field)
         assert "{rights}" in feature["description"]
@@ -167,3 +167,24 @@ def test_all_values_only_where_there_are_more_values():
     for key in ("internet_connection", "samba", "hotspot", "rms", "profiles", "modem_firmware"):
         assert not by_key[key].offers_all_values, key
     assert by_key["mobile"].offers_all_values
+
+
+def test_entities_on_topic_devices():
+    """Every feature lands on a known sub-device or the router itself."""
+    device = catalog.entity_device
+    assert device("modem_1-1_rssi") == catalog.DEVICE_MOBILE
+    assert device("default_sim_2-1") == catalog.DEVICE_MOBILE
+    assert device("sim_switching_3") == catalog.DEVICE_MOBILE
+    assert device("modem_firmware_2-1") == catalog.DEVICE_FIRMWARE
+    assert device("pkg_tailscale") == catalog.DEVICE_FIRMWARE
+    assert device("fota_enabled") == catalog.DEVICE_FIRMWARE
+    assert device("wanctl_mob1s1a1") == catalog.DEVICE_INTERNET
+    assert device("g_io_scheduler_io/scheduler/status:x") == catalog.DEVICE_IO
+    assert device("last_boot") is None
+    assert device("reboot") is None
+    assert set(catalog.GROUP_DEVICE.values()) <= set(catalog.DEVICES)
+    assert set(catalog.GROUP_DEVICE) <= set(catalog.GROUP_KEYS)
+    for path in ("strings.json", "translations/en.json", "translations/de.json"):
+        names = _strings(path)["device"]
+        assert set(names) == set(catalog.DEVICES), path
+        assert all("{router}" in n["name"] for n in names.values()), path

@@ -177,29 +177,23 @@
       },
       "firmware_updates": {
         "title": "Firmware updates",
-        "description": "Home Assistant never asks Teltonika itself: it asks the router what Teltonika's update server offers. **Check** sets how often Home Assistant asks the router, not how often the router asks Teltonika. Tick below what to look for.\n\n{router}\n\n{modem}\n\n{packages}\n\n{rights}",
+        "description": "Home Assistant never asks Teltonika itself: it asks the router what Teltonika's update server offers. **Check** sets how often Home Assistant asks the router, not how often the router asks Teltonika.\n\n{notes}{rights}",
         "data": {
           "speed": "Check",
           "firmware_router": "Router firmware",
           "modem_firmware": "Modem firmware",
           "packages": "Packages",
-          "router_on": "**Router firmware**\nShown and installed with the update entity *Firmware*. Channel: **{channel}** (set in the router; change it with the entity *Firmware update preference*, or switch FOTA off with the switch *FOTA*).",
-          "router_off": "**Router firmware**: not looked for.",
-          "modem_on": "**Modem firmware**\nAn available update is shown; install it in the router under System → Firmware → Modem update (installing from Home Assistant is not implemented yet).",
-          "modem_off": "**Modem firmware**: not looked for.",
           "modem_none": "**Modem firmware**: {reason}.",
-          "packages_on": "**Package updates**\nChecked for these installed packages:\n{packages}",
-          "packages_off": "**Package updates**: not looked for.",
           "packages_none": "**Package updates**: {reason}.",
-          "no_packages": "- none found yet",
+          "no_packages": "none found yet",
           "channel_unknown": "unknown (FOTA settings not readable)",
           "channel_off": "FOTA is off in the router: no update is looked for"
         },
         "data_description": {
           "speed": "Off: no updates are looked for (router, modem and packages).",
-          "firmware_router": "New firmware for the router itself (FOTA).",
-          "modem_firmware": "New firmware for the mobile modem.",
-          "packages": "Updates of installed packages (Package Manager)."
+          "firmware_router": "New firmware for the router itself, shown and installed with the update entity *Firmware*. Channel: **{channel}**. Change it with the entity *Firmware update preference* or in the router under System → Firmware → FOTA.",
+          "modem_firmware": "New firmware for the mobile modem, shown with the update entity *Modem firmware*. Install it in the router under System → Firmware → Modem update.",
+          "packages": "Checks for updates of the installed packages ({packages}). One update entity per package."
         }
       },
       "clients_confirm": {
@@ -315,6 +309,29 @@
         "missing": "Missing: {pages}",
         "where": "Rights are given in the router under System → Administration → User Settings (group of the user Home Assistant logs in with)."
       }
+    }
+  },
+  "device": {
+    "firmware": {
+      "name": "{router} Firmware"
+    },
+    "mobile": {
+      "name": "{router} Mobile"
+    },
+    "internet": {
+      "name": "{router} Internet"
+    },
+    "network": {
+      "name": "{router} Local network"
+    },
+    "remote": {
+      "name": "{router} VPN and remote access"
+    },
+    "gps": {
+      "name": "{router} GPS"
+    },
+    "io": {
+      "name": "{router} I/O"
     }
   },
   "entity": {
@@ -519,6 +536,12 @@
     },
     "speedtest_permission_denied": {
       "message": "The router user is not allowed to start a speed test. In RutOS, give its group write access to System > Maintenance > Speed Test (System > Administration > User Settings), then try again."
+    },
+    "channel_stable": {
+      "message": "Channel: Stable. Change it with the entity *Firmware update preference* or in the router under System → Firmware → FOTA."
+    },
+    "channel_latest": {
+      "message": "Channel: Latest. This firmware has only passed Teltonika's internal testing, not wide deployment; use Stable for production routers. Change it with the entity *Firmware update preference* or in the router under System → Firmware → FOTA."
     }
   },
   "issues": {

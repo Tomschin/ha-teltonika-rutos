@@ -657,10 +657,14 @@ class WanLink:
     kind: str
     enabled: bool
     metric: int
+    # Slot number of a mobile link; older versions named eSIMs after it.
+    sim: str = ""
 
 
 def _wan_label(iface: dict[str, Any], kind: str) -> str:
     name = str(iface.get("name") or iface.get("id"))
+    if kind == "mobile" and iface.get("esim_profile"):
+        return f"eSIM {iface['esim_profile']}"
     if kind == "mobile" and iface.get("sim"):
         return f"SIM {iface['sim']}"
     if kind == "wifi":
@@ -692,6 +696,7 @@ def parse_wan_links(config: Any) -> list[WanLink]:
                 kind=kind,
                 enabled=to_bool(iface.get("enabled")) is not False,
                 metric=int(to_float(iface.get("metric")) or 0),
+                sim=str(iface.get("sim") or "") if kind == "mobile" else "",
             )
         )
     seen: dict[str, int] = {}
@@ -704,7 +709,9 @@ def parse_wan_links(config: Any) -> list[WanLink]:
     return links
 
 
-_WAN_CONFIG_KEYS = ("id", "name", "proto", "area_type", "enabled", "metric", "sim", "modem")
+_WAN_CONFIG_KEYS = (
+    "id", "name", "proto", "area_type", "enabled", "metric", "sim", "modem", "esim_profile",
+)
 
 
 def slim_interfaces_config(config: Any) -> Any:

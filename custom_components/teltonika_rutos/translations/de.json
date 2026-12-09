@@ -177,29 +177,23 @@
       },
       "firmware_updates": {
         "title": "Firmware-Updates",
-        "description": "Home Assistant fragt nie selbst bei Teltonika nach, sondern fragt den Router, was Teltonikas Update-Server anbietet. **Prüfen** legt fest, wie oft Home Assistant den Router fragt, nicht wie oft der Router bei Teltonika nachfragt. Hake unten an, wonach gesucht wird.\n\n{router}\n\n{modem}\n\n{packages}\n\n{rights}",
+        "description": "Home Assistant fragt nie selbst bei Teltonika: Es fragt den Router, was Teltonikas Update-Server anbietet. **Prüfen** legt fest, wie oft Home Assistant den Router fragt, nicht wie oft der Router bei Teltonika fragt.\n\n{notes}{rights}",
         "data": {
           "speed": "Prüfen",
           "firmware_router": "Router-Firmware",
           "modem_firmware": "Modem-Firmware",
           "packages": "Pakete",
-          "router_on": "**Router-Firmware**\nAngezeigt und installiert über die Update-Entität *Firmware*. Kanal: **{channel}** (im Router eingestellt; ändern über die Entität *Firmware-Update-Präferenz*, oder FOTA mit dem Schalter *FOTA* ausschalten).",
-          "router_off": "**Router-Firmware**: es wird nicht gesucht.",
-          "modem_on": "**Modem-Firmware**\nEin verfügbares Update wird angezeigt; installieren im Router unter System → Firmware → Modem update (Installieren aus Home Assistant ist noch nicht umgesetzt).",
-          "modem_off": "**Modem-Firmware**: es wird nicht gesucht.",
           "modem_none": "**Modem-Firmware**: {reason}.",
-          "packages_on": "**Paket-Updates**\nGeprüft wird für diese installierten Pakete:\n{packages}",
-          "packages_off": "**Paket-Updates**: es wird nicht gesucht.",
           "packages_none": "**Paket-Updates**: {reason}.",
-          "no_packages": "- noch keine gefunden",
+          "no_packages": "noch keine gefunden",
           "channel_unknown": "unbekannt (FOTA-Einstellungen nicht lesbar)",
           "channel_off": "FOTA ist im Router aus: es wird nicht nach Updates gesucht"
         },
         "data_description": {
           "speed": "Aus: Es wird nach keinen Updates gesucht (Router, Modem und Pakete).",
-          "firmware_router": "Neue Firmware für den Router selbst (FOTA).",
-          "modem_firmware": "Neue Firmware für das Mobilfunkmodem.",
-          "packages": "Updates installierter Pakete (Paketmanager)."
+          "firmware_router": "Neue Firmware für den Router selbst, angezeigt und installiert mit der Update-Entität *Firmware*. Kanal: **{channel}**. Ändern mit der Entität *Firmware-Update-Präferenz* oder im Router unter System → Firmware → FOTA.",
+          "modem_firmware": "Neue Firmware für das Mobilfunkmodem, angezeigt mit der Update-Entität *Modem-Firmware*. Installieren im Router unter System → Firmware → Modem update.",
+          "packages": "Prüft auf Updates der installierten Pakete ({packages}). Eine Update-Entität pro Paket."
         }
       },
       "clients_confirm": {
@@ -315,6 +309,29 @@
         "missing": "Es fehlt: {pages}",
         "where": "Rechte vergibst du im Router unter System → Administration → User Settings (Gruppe des Benutzers, mit dem sich Home Assistant anmeldet)."
       }
+    }
+  },
+  "device": {
+    "firmware": {
+      "name": "{router} Firmware"
+    },
+    "mobile": {
+      "name": "{router} Mobilfunk"
+    },
+    "internet": {
+      "name": "{router} Internet"
+    },
+    "network": {
+      "name": "{router} Lokales Netzwerk"
+    },
+    "remote": {
+      "name": "{router} VPN und Fernzugriff"
+    },
+    "gps": {
+      "name": "{router} GPS"
+    },
+    "io": {
+      "name": "{router} Ein-/Ausgänge"
     }
   },
   "entity": {
@@ -519,6 +536,12 @@
     },
     "speedtest_permission_denied": {
       "message": "Der Router-Benutzer darf keinen Speedtest starten. Gib seiner Gruppe in RutOS Schreibrechte für System > Maintenance > Speed Test (System > Administration > User Settings) und versuche es dann erneut."
+    },
+    "channel_stable": {
+      "message": "Kanal: Stable. Ändern mit der Entität *Firmware-Update-Präferenz* oder im Router unter System → Firmware → FOTA."
+    },
+    "channel_latest": {
+      "message": "Kanal: Latest. Diese Firmware hat nur Teltonikas interne Tests bestanden, keinen breiten Einsatz; für Produktivrouter Stable verwenden. Ändern mit der Entität *Firmware-Update-Präferenz* oder im Router unter System → Firmware → FOTA."
     }
   },
   "issues": {

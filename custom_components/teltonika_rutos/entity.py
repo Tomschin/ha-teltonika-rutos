@@ -9,6 +9,7 @@ from homeassistant.helpers.device_registry import (
 )
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .catalog import DEVICE_FIRMWARE, entity_device
 from .const import DOMAIN, EP_FOTA_CONFIG, MANUFACTURER
 from .coordinator import FirmwareCoordinator, RutosCoordinator
 from .parse import FotaConfig, Modem
@@ -33,8 +34,33 @@ def router_device_info(coordinator: RutosCoordinator) -> DeviceInfo:
     return info
 
 
+def topic_device_id(base: str, topic: str) -> str:
+    """Identifier of a topic sub-device (Mobile, Internet, ...)."""
+    return f"{base}_topic_{topic}"
+
+
+def device_info(coordinator: RutosCoordinator, topic: str | None) -> DeviceInfo:
+    """The router, or one of its topic sub-devices (named in strings.json,
+    device.<topic>), reached through the router."""
+    if topic is None:
+        return router_device_info(coordinator)
+    entry = coordinator.config_entry
+    base = entry.unique_id or entry.entry_id
+    info = DeviceInfo(
+        identifiers={(DOMAIN, topic_device_id(base, topic))},
+        manufacturer=MANUFACTURER,
+        model=coordinator.data.device.model,
+        translation_key=topic,
+        translation_placeholders={"router": entry.title},
+    )
+    router_id = entry.runtime_data.router_device_id
+    if router_id:
+        info["via_device_id"] = router_id
+    return info
+
+
 class RutosEntity(CoordinatorEntity[RutosCoordinator]):
-    """Entity attached to the router device."""
+    """Entity of the router, on the sub-device of its topic."""
 
     _attr_has_entity_name = True
 
@@ -42,7 +68,7 @@ class RutosEntity(CoordinatorEntity[RutosCoordinator]):
         super().__init__(coordinator)
         base = coordinator.config_entry.unique_id or coordinator.config_entry.entry_id
         self._attr_unique_id = f"{base}_{key}"
-        self._attr_device_info = router_device_info(coordinator)
+        self._attr_device_info = device_info(coordinator, entity_device(key))
 
 
 class RutosModemEntity(RutosEntity):
@@ -84,7 +110,7 @@ class RutosModemEntity(RutosEntity):
 
 class RutosFotaEntity(CoordinatorEntity[FirmwareCoordinator]):
     """One of the router's FOTA settings (System > Firmware > FOTA Settings),
-    read with the firmware check; on the router device."""
+    read with the firmware check; on the Firmware sub-device."""
 
     _attr_has_entity_name = True
 
@@ -95,7 +121,7 @@ class RutosFotaEntity(CoordinatorEntity[FirmwareCoordinator]):
         base = firmware.config_entry.unique_id or firmware.config_entry.entry_id
         self._attr_unique_id = f"{base}_fota_{key}"
         self._attr_translation_key = f"fota_{key}"
-        self._attr_device_info = router_device_info(router)
+        self._attr_device_info = device_info(router, DEVICE_FIRMWARE)
 
     @property
     def fota(self) -> FotaConfig | None:

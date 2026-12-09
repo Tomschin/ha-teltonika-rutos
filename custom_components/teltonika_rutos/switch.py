@@ -7,7 +7,9 @@ from typing import Any
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import slugify
 
 from . import RutosConfigEntry
 from .catalog import (
@@ -16,6 +18,7 @@ from .catalog import (
     GROUP_SIM_SWITCH,
     GROUP_WAN_CONTROL,
 )
+from .const import DOMAIN
 from .control import async_put
 from .coordinator import FirmwareCoordinator, RutosCoordinator
 from .entity import RutosEntity, RutosFotaEntity
@@ -141,6 +144,26 @@ class RutosFotaSwitch(RutosFotaEntity, SwitchEntity):
         await self._async_write("enabled", False)
 
 
+@callback
+def _rename_esim_entities(
+    hass: HomeAssistant, entry: RutosConfigEntry, links: list[WanLink]
+) -> None:
+    """Up to 0.1.1b28 an eSIM was named after its slot ("SIM 3"); now "eSIM 1".
+    Entity ids still made from the old name follow."""
+    ent_reg = er.async_get(hass)
+    base = entry.unique_id or entry.entry_id
+    for link in links:
+        if not link.sim or not link.label.startswith("eSIM "):
+            continue
+        entity_id = ent_reg.async_get_entity_id("switch", DOMAIN, f"{base}_wanctl_{link.id}")
+        old = f"_sim_{link.sim}"
+        if not entity_id or not entity_id.endswith(old):
+            continue
+        new = entity_id.removesuffix(old) + "_" + slugify(link.label)
+        if not ent_reg.async_get(new):
+            ent_reg.async_update_entity(entity_id, new_entity_id=new)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: RutosConfigEntry,
@@ -162,6 +185,7 @@ async def async_setup_entry(
         if new:
             async_add_entities(RutosWanSwitch(coordinator, link) for link in new)
 
+    _rename_esim_entities(hass, entry, coordinator.data.wan_links or [])
     add_new()
     entry.async_on_unload(coordinator.async_add_listener(add_new))
     if GROUP_SIM_SWITCH in {g.key for g in coordinator.active_groups()}:

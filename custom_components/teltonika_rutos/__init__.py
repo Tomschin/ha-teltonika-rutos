@@ -24,22 +24,18 @@ from homeassistant.helpers.translation import async_get_translations
 from .api import RutosApi, RutosAuthError, RutosError
 from .catalog import (
     CATALOG,
-    GROUP_CLIENTS,
+    DEVICES,
     GROUP_CLIENTS_WIRED,
-    GROUP_DATA_USAGE,
     GROUP_GNSS,
-    GROUP_IO,
     GROUP_MOBILE,
     GROUP_PACKAGES,
-    GROUP_SPEEDTEST,
-    GROUP_WAN,
-    GROUP_WAN_CONTROL,
     GROUPS_BY_KEY,
     STATUS_NO_DATA,
     STATUS_NO_PERMISSION,
     STATUS_NOT_INSTALLED,
     STATUS_OK,
     TIER_ROUTER,
+    entity_group,
     tier_seconds,
 )
 from .catalog import (
@@ -52,7 +48,7 @@ from .const import (
     LOGGER,
 )
 from .coordinator import FirmwareCoordinator, RutosCoordinator
-from .entity import router_device_info
+from .entity import router_device_info, topic_device_id
 from .home import async_setup_home_follow
 from .rights import page
 from .scan import TopologyScanner
@@ -151,40 +147,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: RutosConfigEntry) -> boo
     _update_packages_issue(hass, entry, coordinator, names)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    _remove_empty_topic_devices(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_reload_on_options))
     return True
 
 
-def _entity_group(key: str) -> str | None:
-    """Value group of an entity, from the key part of its unique id."""
-    if key.startswith("g_"):
-        # Generic sensor: g_<group>_<endpoint>:<path>
-        rest = key[2:]
-        # Longest key first: "io_scheduler" must not match "io".
-        groups = sorted(GROUPS, key=len, reverse=True)
-        return next((g for g in groups if rest.startswith(f"{g}_")), None)
-    if key.startswith("pkg_"):
-        return GROUP_PACKAGES
-    if key.startswith("client_") or key == "wifi_clients":
-        return GROUP_CLIENTS
-    if key.startswith("modem_firmware_"):
-        return "modem_firmware"
-    if key.startswith("modem_"):
-        return GROUP_MOBILE
-    if key == "gps" or key.startswith("gps_"):
-        return GROUP_GNSS
-    if key.startswith("wanctl_"):
-        return GROUP_WAN_CONTROL
-    if key == "speedtest_start":
-        return GROUP_SPEEDTEST
-    # last_boot falls back to the loopback uptime from interfaces/status.
-    if key.startswith("wan_") or key == "last_boot":
-        return GROUP_WAN
-    if key.startswith("data_"):
-        return GROUP_DATA_USAGE
-    if key.startswith("io_"):
-        return GROUP_IO
-    return None
+@callback
+def _remove_empty_topic_devices(hass: HomeAssistant, entry: RutosConfigEntry) -> None:
+    """Drop topic sub-devices (Mobile, Internet, ...) left without entities."""
+    dev_reg = dr.async_get(hass)
+    ent_reg = er.async_get(hass)
+    base = entry.unique_id or entry.entry_id
+    for topic in DEVICES:
+        device = dev_reg.async_get_device({(DOMAIN, topic_device_id(base, topic))})
+        if device and not er.async_entries_for_device(
+            ent_reg, device.id, include_disabled_entities=True
+        ):
+            dev_reg.async_remove_device(device.id)
 
 
 def _generic_value(key: str, group: str) -> tuple[str, str] | None:
@@ -214,7 +193,7 @@ def _remove_switched_off_entities(
             if key.removeprefix("custom_") not in entry.subentries:
                 ent_reg.async_remove(ent.entity_id)
             continue
-        group = _entity_group(key)
+        group = entity_group(key)
         if key.startswith("g_") and group is None:
             # Generic sensor of a feature that no longer exists.
             ent_reg.async_remove(ent.entity_id)

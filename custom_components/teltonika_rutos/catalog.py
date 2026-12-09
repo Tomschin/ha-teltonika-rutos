@@ -469,6 +469,98 @@ VALUE_NAMES = {f"{EP_MODEM_FW_PROGRESS}:status": "Modem update status"}
 # Groups switched on the "Firmware updates" page.
 FIRMWARE_GROUPS = (GROUP_MODEM_FIRMWARE, GROUP_PACKAGES)
 GROUP_KEYS = [g.key for g in CATALOG]
+
+# Sub-devices of the router: entities are grouped by topic so each device page
+# stays short. Features not listed stay on the router device itself (System).
+DEVICE_MOBILE = "mobile"
+DEVICE_INTERNET = "internet"
+DEVICE_NETWORK = "network"
+DEVICE_REMOTE = "remote"
+DEVICE_GPS = "gps"
+DEVICE_IO = "io"
+DEVICE_FIRMWARE = "firmware"
+DEVICES = (
+    DEVICE_FIRMWARE, DEVICE_MOBILE, DEVICE_INTERNET, DEVICE_NETWORK,
+    DEVICE_REMOTE, DEVICE_GPS, DEVICE_IO,
+)
+GROUP_DEVICE = {
+    GROUP_MOBILE: DEVICE_MOBILE,
+    GROUP_SIM_CARDS: DEVICE_MOBILE,
+    GROUP_SIM_SWITCH: DEVICE_MOBILE,
+    "data_limit": DEVICE_MOBILE,
+    GROUP_DATA_USAGE: DEVICE_MOBILE,
+    "sms_storage": DEVICE_MOBILE,
+    GROUP_WAN: DEVICE_INTERNET,
+    GROUP_WAN_CONTROL: DEVICE_INTERNET,
+    "failover": DEVICE_INTERNET,
+    "internet_connection": DEVICE_INTERNET,
+    GROUP_SPEEDTEST: DEVICE_INTERNET,
+    "starlink": DEVICE_INTERNET,
+    "ddns": DEVICE_INTERNET,
+    GROUP_CLIENTS: DEVICE_NETWORK,
+    GROUP_CLIENTS_WIRED: DEVICE_NETWORK,
+    "wireless": DEVICE_NETWORK,
+    "ports": DEVICE_NETWORK,
+    "network_devices": DEVICE_NETWORK,
+    "dot1x": DEVICE_NETWORK,
+    "hotspot": DEVICE_NETWORK,
+    "samba": DEVICE_NETWORK,
+    "vpn": DEVICE_REMOTE,
+    "tailscale": DEVICE_REMOTE,
+    "rms": DEVICE_REMOTE,
+    GROUP_GNSS: DEVICE_GPS,
+    GROUP_IO: DEVICE_IO,
+    "io_scheduler": DEVICE_IO,
+    "impulse_counter": DEVICE_IO,
+    GROUP_PACKAGES: DEVICE_FIRMWARE,
+    GROUP_MODEM_FIRMWARE: DEVICE_FIRMWARE,
+}
+
+
+def entity_group(key: str) -> str | None:
+    """Feature of an entity, from the key part of its unique id."""
+    if key.startswith("g_"):
+        # Generic sensor: g_<group>_<endpoint>:<path>
+        rest = key[2:]
+        # Longest key first: "io_scheduler" must not match "io".
+        groups = sorted(GROUP_KEYS, key=len, reverse=True)
+        return next((g for g in groups if rest.startswith(f"{g}_")), None)
+    if key.startswith("pkg_"):
+        return GROUP_PACKAGES
+    if key.startswith("client_") or key == "wifi_clients":
+        return GROUP_CLIENTS
+    if key.startswith("modem_firmware_"):
+        return GROUP_MODEM_FIRMWARE
+    if key.startswith("modem_"):
+        return GROUP_MOBILE
+    if key.startswith("default_sim_"):
+        return GROUP_SIM_CARDS
+    if key.startswith("sim_switching_"):
+        return GROUP_SIM_SWITCH
+    if key == "gps" or key.startswith("gps_"):
+        return GROUP_GNSS
+    if key.startswith("wanctl_"):
+        return GROUP_WAN_CONTROL
+    if key == "speedtest_start":
+        return GROUP_SPEEDTEST
+    # last_boot falls back to the loopback uptime from interfaces/status.
+    if key.startswith("wan_") or key == "last_boot":
+        return GROUP_WAN
+    if key.startswith("data_"):
+        return GROUP_DATA_USAGE
+    if key.startswith("io_"):
+        return GROUP_IO
+    return None
+
+
+def entity_device(key: str) -> str | None:
+    """Sub-device of an entity (None: the router device itself)."""
+    if key == "last_boot":
+        return None  # router uptime, not a WAN value
+    if key == "firmware" or key.startswith("fota_"):
+        return DEVICE_FIRMWARE
+    group = entity_group(key)
+    return GROUP_DEVICE.get(group) if group else None
 DEFAULT_GROUPS = [g.key for g in CATALOG if g.default]
 # Groups that existed before the catalog (0.1.0); used to tell which groups a
 # user saw when saving the options with an older version.

@@ -24,8 +24,11 @@ without GPS simply gets no tracker.
 | `switch` | Feature *Internet connections*: one switch per internet connection (SIM, cable, Wi-Fi) |
 | `select` | Feature *Internet connections*: which connection is used first |
 
-Routers with two modems (e.g. RUTX50 dual-modem variants, RUTM) get one
-sub-device per modem.
+The entities are grouped on sub-devices of the router, so each device page
+stays short: *Firmware*, *Mobile*, *Internet*, *Local network*, *VPN and remote
+access*, *GPS* and *I/O*. System values (reboot, uptime, RAM, ...) stay on the
+router device. Routers with two modems (e.g. RUTX50 dual-modem variants, RUTM)
+get one sub-device per modem instead of *Mobile* for the modem values.
 
 ## Installation
 
@@ -72,7 +75,7 @@ Home Assistant has no back button in these dialogs).
 | A feature | Sensors for all values, GPS home location | off | Only for features that have these settings (*Sensors for all values* only where the router has more values than the default sensors). |
 | Read intervals | Very fast … Very rare | 30 s, 1 min, 5 min, 15 min, 1 h, 6 h | How long each read speed is; each one at least as long as the faster one. *Fast* also reads the router itself (device status). All reads go over the local network (no mobile data). |
 | Firmware updates | Check | Normal (5 min) | How often Home Assistant asks the router what Teltonika offers (or *Off*: nothing is looked for). |
-| Firmware updates | Router firmware, Modem firmware, Packages | on, off, on | What to look for: new router firmware (update entity, installable), new modem firmware (update entity, install in the router), updates of installed packages (one update entity per package). The page shows the router's FOTA channel and the packages that are checked. |
+| Firmware updates | Router firmware, Modem firmware, Packages | on, off, on | What to look for: new router firmware (update entity, installable), new modem firmware (update entity, install in the router), updates of installed packages (one update entity per package). Below each switch: the router's FOTA channel and where to change it, the packages that are checked. |
 
 ### FOTA (router's own update check)
 
