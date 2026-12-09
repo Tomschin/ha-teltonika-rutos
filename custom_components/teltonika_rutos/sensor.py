@@ -26,6 +26,7 @@ from homeassistant.const import (
     UnitOfTemperature,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
@@ -36,6 +37,7 @@ from .const import (
     CONF_PATH,
     CONF_UNIT,
     CONF_VALUE_TYPE,
+    DOMAIN,
     SUBENTRY_CUSTOM_VALUE,
     VALUE_TYPE_NUMBER,
 )
@@ -458,12 +460,22 @@ async def async_setup_entry(
     # once a tunnel is configured, ...).
     known: set[tuple[str, str, str]] = set()
 
+    registry = er.async_get(hass)
+    base = entry.unique_id or entry.entry_id
+
     def new_generic() -> list[SensorEntity]:
-        # Yes/no values are binary sensors (binary_sensor.py).
-        return [
-            RutosGenericSensor(coordinator, group, endpoint, path)
-            for group, endpoint, path in new_generic_values(coordinator, known, binary=False)
-        ]
+        # Yes/no values are binary sensors (binary_sensor.py). A value that was
+        # one in an older version (e.g. the RMS status in 0.1.1b35-b37) loses
+        # its binary sensor.
+        found: list[SensorEntity] = []
+        for group, endpoint, path in new_generic_values(coordinator, known, binary=False):
+            old = registry.async_get_entity_id(
+                "binary_sensor", DOMAIN, f"{base}_g_{group.key}_{endpoint}:{path}"
+            )
+            if old:
+                registry.async_remove(old)
+            found.append(RutosGenericSensor(coordinator, group, endpoint, path))
+        return found
 
     entities.extend(new_generic())
 

@@ -219,9 +219,10 @@ def test_yes_no_values():
     assert not group.is_bool("x", "radio0.channel", "1")
     assert not group.is_bool("x", "enabled", "maybe")
     rms = catalog.GROUPS_BY_KEY["rms"]
-    assert rms.is_bool("rms/status", "status", "0")
+    assert not rms.is_bool("rms/status", "status", "2")
+    assert catalog.value_text("rms/status", "status", "2") == "Standby"
     assert catalog.value_text("tailscale/status", "0.status", "3") == "Needs machine authorization"
-    assert catalog.value_text("rms/status", "status", "3") is None
+    assert catalog.value_text("starlink/status", "status", "3") is None
 
 
 def test_every_feature_has_an_options_page():

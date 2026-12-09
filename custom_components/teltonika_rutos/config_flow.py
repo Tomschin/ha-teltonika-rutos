@@ -494,6 +494,12 @@ class RutosOptionsFlow(OptionsFlow):
         sections.sort(key=lambda s: (s != SECTION_ROUTER, self._section_name(s).lower()))
         for name in sections:
             features = self._features(name)
+            if len(features) == 1:
+                # One feature: no list in between, the button opens its page.
+                menu[f"{STEP_FEATURE_PREFIX}{features[0]}"] = (
+                    f"{self._section_name(name)}: {self._state(features[0])}"
+                )
+                continue
             on = sum(self._speed(k) not in (None, SPEED_OFF) for k in features)
             menu[f"{STEP_MENU_PREFIX}{name}"] = (
                 f"{self._section_name(name)}: {summary.format(on=on, total=len(features))}"
@@ -503,6 +509,11 @@ class RutosOptionsFlow(OptionsFlow):
         )
         return self.async_show_menu(step_id="init", menu_options=menu)
 
+    def _state(self, key: str) -> str:
+        """Current setting of a feature, as shown on its button."""
+        speed = self._speed(key)
+        return self._unavailable(key) if speed is None else self._speed_label(speed)
+
     def _section_name(self, section: str) -> str:
         """Name of a device section, as on its page title."""
         return self._text(f"options.step.{STEP_MENU_PREFIX}{section}.title", section)
@@ -511,9 +522,7 @@ class RutosOptionsFlow(OptionsFlow):
         """Features of one device, each with its current setting."""
         menu: dict[str, str] = {}
         for key in self._features(name):
-            speed = self._speed(key)
-            state = self._unavailable(key) if speed is None else self._speed_label(speed)
-            menu[f"{STEP_FEATURE_PREFIX}{key}"] = f"{self._feature_name(key, True)}: {state}"
+            menu[f"{STEP_FEATURE_PREFIX}{key}"] = f"{self._feature_name(key, True)}: {self._state(key)}"
         menu["init"] = self._text(f"options.step.{STEP_MENU_PREFIX}{name}.menu_options.init", "Back")
         # One step id per menu: Home Assistant fills no placeholders in
         # menu titles, so each menu has its own fixed title.
@@ -523,7 +532,10 @@ class RutosOptionsFlow(OptionsFlow):
         """After a feature page: back to the list it came from."""
         if self._feature == FIRMWARE_KEY:
             return await self.async_step_init()
-        return await self._show_menu(option_section(self._feature))
+        section = option_section(self._feature)
+        if len(self._features(section)) == 1:
+            return await self.async_step_init()
+        return await self._show_menu(section)
 
     async def async_step_feature(
         self, user_input: dict[str, Any] | None = None

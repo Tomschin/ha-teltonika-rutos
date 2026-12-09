@@ -492,7 +492,6 @@ CATALOG: tuple[Group, ...] = (
         default=False,
         enabled=("*",),
         all_values=False,
-        bools=("rms/status:status",),  # "Describes if RMS is turned on"
     ),
 )
 
@@ -521,11 +520,13 @@ VALUE_NAMES = {
     "gps/global:galileo_sup": "Galileo",
     "gps/global:beidou_sup": "BeiDou",
     "gps/global:dpo_enabled": "Dynamic power optimization",
-    "rms/status:status": "RMS on",
+    "rms/status:status": "RMS connection type",
 }
 # Status codes a router value holds, by "endpoint:path" pattern. Tailscale
 # passes on its own backend state (ipn.State); Teltonika does not document it.
 VALUE_TEXTS: dict[str, dict[str, str]] = {
+    # Same codes as the setting "Connection type" (rms/config enable).
+    "rms/status:status": {"0": "Disabled", "1": "Enabled", "2": "Standby"},
     "tailscale/status:*status": {
         "0": "No state",
         "1": "In use by another user",
@@ -641,6 +642,7 @@ ROUTER_PATHS = {
     "samba": "Services → SD & USB Tools → Network Shares",
     "vpn": "Services → VPN",
     "tailscale": "Services → VPN → Tailscale",
+    "rms": "Services → SD-WAN → RMS",
     GROUP_GNSS: "Services → GNSS",
     GROUP_GNSS_SYSTEMS: "Services → GNSS",
     GROUP_IO: "Services → Input/Output",
