@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import (
     CONNECTION_NETWORK_MAC,
     ChildDeviceInfo,
     DeviceInfo,
     format_mac,
 )
+from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import slugify
 
 from .catalog import DEVICE_FIRMWARE, entity_device, entity_group
 from .const import DOMAIN, EP_FOTA_CONFIG, MANUFACTURER
@@ -54,8 +58,25 @@ def device_info(
         identifiers={(DOMAIN, topic_device_id(base, topic))},
         parent_device_id=router_id,
         translation_key=topic,
-        translation_placeholders={"router": entry.title},
     )
+
+
+def suggest_entity_id(entity: Entity, coordinator: RutosCoordinator) -> None:
+    """Entity id of a new entity: <router device name>_<entity name>, e.g.
+    switch.muc_rut_output, whatever child device it is on. (Home Assistant
+    would build it from the child device: switch.i_o_output.) Entities that
+    are already registered keep their id."""
+    if entity.entity_id is not None or entity.unique_id is None:
+        return
+    domain = entity.platform.domain
+    if er.async_get(entity.hass).async_get_entity_id(domain, DOMAIN, entity.unique_id):
+        return
+    router_id = coordinator.config_entry.runtime_data.router_device_id
+    router = dr.async_get(entity.hass).async_get(router_id) if router_id else None
+    name = entity.name
+    if router is None or not isinstance(name, str) or not name:
+        return
+    entity.entity_id = f"{domain}.{slugify(f'{router.name_by_user or router.name} {name}')}"
 
 
 class RutosEntity(CoordinatorEntity[RutosCoordinator]):
@@ -69,6 +90,10 @@ class RutosEntity(CoordinatorEntity[RutosCoordinator]):
         self._attr_unique_id = f"{base}_{key}"
         self._attr_device_info = device_info(coordinator, entity_device(key))
         self._group = entity_group(key)
+
+    async def async_prepare_to_add_to_hass(self) -> None:
+        await super().async_prepare_to_add_to_hass()
+        suggest_entity_id(self, self.coordinator)
 
     async def async_update(self) -> None:
         """Action homeassistant.update_entity: read this entity's feature from
@@ -130,6 +155,11 @@ class RutosFotaEntity(CoordinatorEntity[FirmwareCoordinator]):
         self._attr_unique_id = f"{base}_fota_{key}"
         self._attr_translation_key = f"fota_{key}"
         self._attr_device_info = device_info(router, DEVICE_FIRMWARE)
+        self._router = router
+
+    async def async_prepare_to_add_to_hass(self) -> None:
+        await super().async_prepare_to_add_to_hass()
+        suggest_entity_id(self, self._router)
 
     @property
     def fota(self) -> FotaConfig | None:

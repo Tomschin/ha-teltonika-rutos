@@ -39,7 +39,7 @@ from .const import (
     LOGGER,
 )
 from .coordinator import FirmwareCoordinator, RutosCoordinator
-from .entity import RutosEntity, device_info
+from .entity import RutosEntity, device_info, suggest_entity_id
 from .parse import parse_progress, version_tuple
 
 PARALLEL_UPDATES = 1
@@ -64,6 +64,10 @@ class RutosFirmwareUpdate(CoordinatorEntity[FirmwareCoordinator], UpdateEntity):
         self._attr_unique_id = f"{base}_firmware"
         self._attr_device_info = device_info(router, DEVICE_FIRMWARE)
         self._router_firmware: str | None = None
+
+    async def async_prepare_to_add_to_hass(self) -> None:
+        await super().async_prepare_to_add_to_hass()
+        suggest_entity_id(self, self._router)
 
     async def async_added_to_hass(self) -> None:
         """Also follow the router's own status (read every minute)."""

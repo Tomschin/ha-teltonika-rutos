@@ -315,34 +315,34 @@
   },
   "device": {
     "firmware": {
-      "name": "{router} Firmware"
+      "name": "Firmware"
     },
     "mobile": {
-      "name": "{router} Mobilfunk"
+      "name": "Mobilfunk"
     },
     "internet": {
-      "name": "{router} Internet"
+      "name": "Internet"
     },
     "network": {
-      "name": "{router} Lokales Netzwerk"
+      "name": "Lokales Netzwerk"
     },
     "remote": {
-      "name": "{router} VPN und Fernzugriff"
+      "name": "VPN und Fernzugriff"
     },
     "gps": {
-      "name": "{router} GPS"
+      "name": "GPS"
     },
     "io": {
-      "name": "{router} Ein-/Ausgänge"
+      "name": "Ein-/Ausgänge"
     },
     "services": {
-      "name": "{router} Dienststatus"
+      "name": "Dienststatus"
     },
     "wifi_devices": {
-      "name": "{router} WLAN-Geräte"
+      "name": "WLAN-Geräte"
     },
     "wired_devices": {
-      "name": "{router} Kabel-Geräte"
+      "name": "Kabel-Geräte"
     }
   },
   "entity": {

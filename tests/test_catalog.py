@@ -187,4 +187,4 @@ def test_entities_on_topic_devices():
     for path in ("strings.json", "translations/en.json", "translations/de.json"):
         names = _strings(path)["device"]
         assert set(names) == set(catalog.DEVICES), path
-        assert all("{router}" in n["name"] for n in names.values()), path
+        assert all("{" not in n["name"] for n in names.values()), path
