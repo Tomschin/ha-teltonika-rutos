@@ -176,7 +176,10 @@ def main() -> int:
 
     call(base, "POST", "logout", ctx, token=token)
     if redact is not None:
-        result = redact(result)
+        # Redact each answer on its own: endpoint paths such as "serial/status"
+        # would otherwise match the key rules and hide the whole answer.
+        for entry in result["endpoints"].values():
+            entry["body"] = redact(entry["body"])
     with open(args.output, "w", encoding="utf-8") as fh:
         json.dump(result, fh, indent=2, ensure_ascii=False)
     counts: dict[int, int] = {}
