@@ -274,6 +274,19 @@ entity is missing or wrong:
    ```
    python tools/rutos_probe.py 192.168.1.1 admin
    ```
+   To see **everything** your router can report, run the full dump instead.
+   It downloads Teltonika's public API description for your model and
+   firmware and reads every documented read endpoint (only GET requests,
+   nothing is changed; takes a few minutes, about 900 requests on a RUTC50).
+   Use an admin user, otherwise many answers are "permission denied".
+   `--status` limits it to live values and leaves out the settings:
+   ```
+   python tools/rutos_dump_all.py 192.168.1.1 admin
+   python tools/rutos_dump_all.py 192.168.1.1 admin --status
+   ```
+   On top of the usual redaction it hides IP/MAC addresses and the router's
+   name inside longer texts. The full dump still shows how your router is set
+   up, so check it with extra care.
 3. **Look through the file before you share it.** Serial numbers, IMEI/ICCID,
    MAC and IP addresses, GPS position, cell location and the router name are
    redacted, but you decide what leaves your house.

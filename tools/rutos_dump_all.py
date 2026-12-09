@@ -7,6 +7,7 @@ endpoint documented for this model. Endpoints with an id in the path
 (e.g. ``fota/config/{id}``) are read for the ids the list endpoint returns.
 
     python rutos_dump_all.py 192.168.1.1 admin              # asks for password
+    python rutos_dump_all.py 192.168.1.1 admin --status     # live values only
     python rutos_dump_all.py 192.168.1.1 admin --raw        # no redaction
     python rutos_dump_all.py 192.168.1.1 admin --spec 7.26.4_v1.18.2.json
 
@@ -15,8 +16,10 @@ backups and log files are skipped. Use an admin user to see everything.
 
 The output contains the router's whole configuration. By default it is
 redacted with custom_components/teltonika_rutos/redact.py (same rules as the
-HA diagnostics download), so run it from a checkout of the repository. Even
-redacted, keep the file private and check it before sharing anything from it.
+HA diagnostics download), so run it from a copy of the whole repository
+(git clone or "Download ZIP" on GitHub). On top of that, IP and MAC addresses
+inside longer texts are hidden. Even redacted, the file shows how your router
+is set up: keep it private and look through it before sharing anything from it.
 Standard library only, Python 3.9+.
 """
 
@@ -29,6 +32,7 @@ import re
 import ssl
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -39,6 +43,32 @@ DOCS = "https://developers.teltonika-networks.com/docs"
 # Paths that return files or large binary data, or are not configuration.
 SKIP = re.compile(r"download|backup|/file|logs?/|/log$|troubleshoot|tcpdump|syslog", re.IGNORECASE)
 MAX_IDS = 25
+REDACTED = "**REDACTED**"
+# IP and MAC addresses inside longer texts (config files, log lines, ...).
+_IN_TEXT = re.compile(
+    r"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![-\w.])"  # IPv4
+    r"|\b[0-9a-fA-F]{2}(?:[:-][0-9a-fA-F]{2}){5}\b"  # MAC
+    r"|\b[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4}){7}\b"  # full IPv6
+    r"|[0-9a-fA-F]{0,4}(?::[0-9a-fA-F]{1,4})*::[0-9a-fA-F:]*"  # IPv6 with ::
+)
+# Whole config files in an answer (e.g. the network share's smb.conf).
+_TEXT_KEYS = {"config_file"}
+
+
+def scrub(obj, names: tuple[str, ...] = ()):
+    """Hide addresses and the router's own names inside texts."""
+    if isinstance(obj, dict):
+        return {
+            k: REDACTED if str(k).lower() in _TEXT_KEYS and v else scrub(v, names)
+            for k, v in obj.items()
+        }
+    if isinstance(obj, list):
+        return [scrub(v, names) for v in obj]
+    if isinstance(obj, str):
+        for name in names:
+            obj = re.sub(re.escape(name), REDACTED, obj, flags=re.IGNORECASE)
+        return _IN_TEXT.sub(REDACTED, obj)
+    return obj
 
 
 def fetch_json(url: str):
@@ -90,6 +120,9 @@ def main() -> int:
     ap.add_argument("username")
     ap.add_argument("--http", action="store_true", help="use plain HTTP")
     ap.add_argument("--raw", action="store_true", help="do not redact personal data")
+    ap.add_argument(
+        "--status", action="store_true", help="only live values (*/status), no settings"
+    )
     ap.add_argument("--spec", help="local API description (JSON) instead of downloading it")
     ap.add_argument("-o", "--output", default="rutos_dump_all.json")
     args = ap.parse_args()
@@ -121,6 +154,12 @@ def main() -> int:
     info = (device or {}).get("data") or {}
     mnf = info.get("mnfinfo") or {}
     static = info.get("static") or {}
+    # Names the user gave the router also show up inside other texts.
+    names = tuple(
+        str(static[k])
+        for k in ("device_name", "hostname")
+        if isinstance(static.get(k), str) and len(static[k]) >= 3
+    )
     model = str(mnf.get("name") or static.get("model") or "")[:6]
     firmware = str(static.get("fw_version") or "")
     print(f"Router: {model} {firmware}")
@@ -140,6 +179,8 @@ def main() -> int:
             continue
         if web.get("devices") and model.upper() not in web["devices"]:
             continue
+        if args.status and not re.search(r"status($|/)", path):
+            continue
         templates.append((path.strip("/"), web.get("menu")))
     print(f"{len(templates)} read endpoints documented for {model}\n")
 
@@ -153,9 +194,13 @@ def main() -> int:
     def get(path: str, menu) -> object:
         if path in answers:
             return answers[path]
-        status, body = call(base, "GET", path, ctx, token=token)
+        try:
+            status, body = call(base, "GET", path, ctx, token=token)
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as err:
+            status, body = 0, {"error": str(err)}
         ok = isinstance(body, dict) and body.get("success")
-        print(f"{'OK ' if ok else 'ERR'} {status} {path}")
+        done = len(result["endpoints"]) + 1
+        print(f"[{done}] {'OK ' if ok else 'ERR'} {status} {path}")
         result["endpoints"][path] = {"http": status, "menu": menu, "body": body}
         answers[path] = body
         return body
@@ -179,7 +224,7 @@ def main() -> int:
         # Redact each answer on its own: endpoint paths such as "serial/status"
         # would otherwise match the key rules and hide the whole answer.
         for entry in result["endpoints"].values():
-            entry["body"] = redact(entry["body"])
+            entry["body"] = scrub(redact(entry["body"]), names)
     with open(args.output, "w", encoding="utf-8") as fh:
         json.dump(result, fh, indent=2, ensure_ascii=False)
     counts: dict[int, int] = {}
