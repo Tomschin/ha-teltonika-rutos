@@ -12,9 +12,11 @@ from homeassistant.components.binary_sensor import (
 )
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import RutosConfigEntry
+from .const import DOMAIN
 from .coordinator import FirmwareCoordinator, RutosCoordinator, RutosState
 from .entity import RutosEntity, RutosFotaEntity, RutosModemEntity
 from .parse import IoPin, to_bool
@@ -87,7 +89,7 @@ class RutosModemBinary(RutosModemEntity, BinarySensorEntity):
 
 
 class RutosIoBinary(RutosEntity, BinarySensorEntity):
-    """State of one input/output pin (outputs read-only for now)."""
+    """State of one input (outputs are switches)."""
 
     def __init__(self, coordinator: RutosCoordinator, pin_id: str) -> None:
         super().__init__(coordinator, f"io_{pin_id}")
@@ -154,6 +156,18 @@ async def async_setup_entry(
             for desc in MODEM_BINARY
             if to_bool(modem.get(desc.key)) is not None
         )
-    entities.extend(RutosIoBinary(coordinator, pin_id) for pin_id in data.io)
+    entities.extend(
+        RutosIoBinary(coordinator, pin_id)
+        for pin_id, pin in data.io.items()
+        if pin.direction != "out"
+    )
+    # Up to 0.1.1b30 outputs were binary sensors; now they are switches.
+    registry = er.async_get(hass)
+    base = entry.unique_id or entry.entry_id
+    for pin_id, pin in data.io.items():
+        if pin.direction == "out" and (
+            old := registry.async_get_entity_id("binary_sensor", DOMAIN, f"{base}_io_{pin_id}")
+        ):
+            registry.async_remove(old)
     entities.append(RutosFotaNotify(entry.runtime_data.firmware, coordinator))
     async_add_entities(entities)

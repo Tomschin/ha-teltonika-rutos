@@ -22,6 +22,7 @@ without GPS simply gets no tracker.
 | `binary_sensor` | WAN connected, GPS fix; per modem: roaming, mobile data |
 | `button` | Reboot router; per modem: restart mobile connection, switch SIM, restart modem |
 | `switch` | Feature *Internet connections*: one switch per internet connection (SIM, cable, Wi-Fi) |
+| `switch` | Feature *Digital I/O*: one switch per digital output, named as in the router (needs **write** *Services → Input/Output*) |
 | `select` | Feature *Internet connections*: which connection is used first |
 
 The entities are grouped on child devices of the router (shown as a tree
@@ -108,7 +109,7 @@ enable them under *Device → Entities*). Turning it off removes them again.
 
 | Feature | On by default | Default read speed | RutOS read right needed (tested, group "user") |
 |---|---|---|---|
-| Mobile, GPS/GNSS, WAN, Data usage, Digital I/O | yes | Fast (1 min) | default "user" group is enough |
+| Mobile, GPS/GNSS, WAN, Data usage, Digital I/O | yes | Fast (1 min) | default "user" group is enough; switching an output needs **write** *Services → Input/Output* |
 | Internet connection | yes | Fast (1 min) | default |
 | Failover | yes | Fast (1 min) | *Network* |
 | SIM cards (select **Default SIM**) | yes | Normal (5 min) | default; changing the default SIM needs **write** *Network → Mobile → SIM* |

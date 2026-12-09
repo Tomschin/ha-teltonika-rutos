@@ -14,7 +14,9 @@ from homeassistant.util import slugify
 from . import RutosConfigEntry
 from .catalog import (
     EP_INTERFACES_CONFIG,
+    EP_IO_CONFIG,
     EP_SIM_SWITCH_CONFIG,
+    GROUP_IO,
     GROUP_SIM_SWITCH,
     GROUP_WAN_CONTROL,
 )
@@ -22,7 +24,7 @@ from .const import DOMAIN
 from .control import async_put
 from .coordinator import FirmwareCoordinator, RutosCoordinator
 from .entity import RutosEntity, RutosFotaEntity
-from .parse import WanLink, sim_label
+from .parse import IoPin, WanLink, sim_label
 
 PARALLEL_UPDATES = 1
 
@@ -144,6 +146,53 @@ class RutosFotaSwitch(RutosFotaEntity, SwitchEntity):
         await self._async_write("enabled", False)
 
 
+class RutosIoSwitch(RutosEntity, SwitchEntity):
+    """One digital output (Services > Input/Output), named as in the router."""
+
+    def __init__(self, coordinator: RutosCoordinator, pin_id: str) -> None:
+        super().__init__(coordinator, f"io_{pin_id}")
+        self.pin_id = pin_id
+
+    @property
+    def pin(self) -> IoPin | None:
+        return self.coordinator.data.io.get(self.pin_id)
+
+    @property
+    def name(self) -> str:
+        """Output name as set in the router (custom name, else "Output")."""
+        return self.pin.name if self.pin else self.pin_id
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.pin is not None
+
+    @property
+    def is_on(self) -> bool | None:
+        return self.pin.state if self.pin else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, str | None]:
+        pin = self.pin
+        if pin is None:
+            return {}
+        return {"pin": pin.id, "router_state": pin.state_text}
+
+    async def _set(self, on: bool) -> None:
+        await async_put(
+            self.coordinator,
+            f"{EP_IO_CONFIG}/{self.pin_id}",
+            {"value": "1" if on else "0"},
+            denied_key="action_permission_denied",
+        )
+        await self.coordinator.async_reread_group(GROUP_IO)
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._set(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._set(False)
+
+
 @callback
 def _rename_esim_entities(
     hass: HomeAssistant, entry: RutosConfigEntry, links: list[WanLink]
@@ -188,6 +237,11 @@ async def async_setup_entry(
     _rename_esim_entities(hass, entry, coordinator.data.wan_links or [])
     add_new()
     entry.async_on_unload(coordinator.async_add_listener(add_new))
+    async_add_entities(
+        RutosIoSwitch(coordinator, pin_id)
+        for pin_id, pin in (coordinator.data.io or {}).items()
+        if pin.direction == "out"
+    )
     if GROUP_SIM_SWITCH in {g.key for g in coordinator.active_groups()}:
         sections = coordinator.data.raw.get(EP_SIM_SWITCH_CONFIG)
         async_add_entities(
