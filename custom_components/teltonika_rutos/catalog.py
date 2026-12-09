@@ -40,6 +40,8 @@ class FieldMeta:
     device_class: str | None = None
     state_class: str | None = "measurement"
     scale: float = 1.0
+    # Decimal places shown (the stored value keeps all of them).
+    precision: int = 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -202,8 +204,8 @@ CATALOG: tuple[Group, ...] = (
         ),
         enabled=("*:latitude", "*:longitude", "*:utc_timestamp"),
         meta=(
-            FieldMeta("latitude", unit="°", state_class=None),
-            FieldMeta("longitude", unit="°", state_class=None),
+            FieldMeta("latitude", unit="°", state_class=None, precision=6),
+            FieldMeta("longitude", unit="°", state_class=None, precision=6),
             FieldMeta("utc_timestamp", device_class="timestamp", state_class=None),
         ),
         all_values=False,
@@ -514,7 +516,7 @@ VALUE_NAMES = {
     f"{EP_MODEM_FW_PROGRESS}:status": "Modem update status",
     "gps/position/status:latitude": "Latitude",
     "gps/position/status:longitude": "Longitude",
-    "gps/position/status:utc_timestamp": "GPS time",
+    "gps/position/status:utc_timestamp": "Last GPS fix",
     "gps/global:glonass_sup": "GLONASS",
     "gps/global:galileo_sup": "Galileo",
     "gps/global:beidou_sup": "BeiDou",

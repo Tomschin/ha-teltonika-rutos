@@ -396,7 +396,7 @@ class RutosGenericSensor(RutosEntity, SensorEntity):
                 self._attr_device_class = SensorDeviceClass(self._meta.device_class)
             if self._meta.state_class:
                 self._attr_state_class = SensorStateClass(self._meta.state_class)
-            self._attr_suggested_display_precision = 1
+            self._attr_suggested_display_precision = self._meta.precision
 
     @property
     def native_value(self) -> Any:

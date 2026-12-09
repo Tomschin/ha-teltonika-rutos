@@ -94,6 +94,19 @@ class RutosEntity(CoordinatorEntity[RutosCoordinator]):
     async def async_prepare_to_add_to_hass(self) -> None:
         await super().async_prepare_to_add_to_hass()
         suggest_entity_id(self, self.coordinator)
+        self._enable_if_default()
+
+    def _enable_if_default(self) -> None:
+        """A value that is now on by default but was registered disabled by
+        an older version (e.g. via "Sensors for all values"): switch it on.
+        Entities the user disabled stay disabled."""
+        if not self.entity_registry_enabled_default or self.unique_id is None:
+            return
+        registry = er.async_get(self.hass)
+        entity_id = registry.async_get_entity_id(self.platform.domain, DOMAIN, self.unique_id)
+        entry = registry.async_get(entity_id) if entity_id else None
+        if entry and entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION:
+            registry.async_update_entity(entry.entity_id, disabled_by=None)
 
     async def async_update(self) -> None:
         """Action homeassistant.update_entity: read this entity's feature from
