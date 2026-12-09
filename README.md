@@ -241,6 +241,19 @@ so "home" means "at the vehicle".
 * GPS speed (whole km/h), altitude (10 m) and accuracy (1 m) are rounded, so
   jitter while parked does not write a new state on every poll.
 
+### Read now from an automation
+
+The action `homeassistant.update_entity` on an entity of this integration reads
+its feature from the router right away (one request, other features are not
+touched). The feature's next regular read is then one interval later. Example:
+a feature read every hour, read fresh before an automation uses its value:
+
+```yaml
+- action: homeassistant.update_entity
+  target:
+    entity_id: sensor.my_router_data_limit
+```
+
 ## Advanced: raw API values
 
 Normally not needed: every value of a supported feature is already an entity

@@ -10,7 +10,7 @@ from homeassistant.helpers.device_registry import (
 )
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .catalog import DEVICE_FIRMWARE, entity_device
+from .catalog import DEVICE_FIRMWARE, entity_device, entity_group
 from .const import DOMAIN, EP_FOTA_CONFIG, MANUFACTURER
 from .coordinator import FirmwareCoordinator, RutosCoordinator
 from .parse import FotaConfig, Modem
@@ -68,6 +68,15 @@ class RutosEntity(CoordinatorEntity[RutosCoordinator]):
         base = coordinator.config_entry.unique_id or coordinator.config_entry.entry_id
         self._attr_unique_id = f"{base}_{key}"
         self._attr_device_info = device_info(coordinator, entity_device(key))
+        self._group = entity_group(key)
+
+    async def async_update(self) -> None:
+        """Action homeassistant.update_entity: read this entity's feature from
+        the router right now; its next regular read is one interval later."""
+        if self._group:
+            await self.coordinator.async_reread_group(self._group)
+        else:
+            await super().async_update()
 
 
 class RutosModemEntity(RutosEntity):
