@@ -101,42 +101,81 @@
     "step": {
       "init": {
         "title": "Router-Einstellungen",
-        "description": "Firmware-Updates stehen ganz oben. Die übrigen Funktionen sind gruppiert wie die Menüs in der Weboberfläche des Routers. Wähle ein Menü und dann eine Funktion, um einzustellen, wie oft Home Assistant sie über dein lokales Netz vom Router liest (kein mobiles Datenvolumen), oder um sie auszuschalten.\n\nAbsenden einer Seite speichert sofort. Schließe den Dialog mit X, wenn du fertig bist.",
+        "description": "Firmware-Updates stehen ganz oben, darunter der Router und seine Untergeräte wie in der Geräteliste von Home Assistant. Wähle ein Gerät und dann eine Funktion, um einzustellen, wie oft Home Assistant sie über dein lokales Netz vom Router liest (kein mobiles Datenvolumen), oder um sie auszuschalten. Jede Funktionsseite zeigt, wo du sie in der Weboberfläche des Routers findest.\n\nAbsenden einer Seite speichert sofort. Schließe den Dialog mit X, wenn du fertig bist.",
         "menu_options": {
-          "status": "Status",
-          "network": "Netzwerk",
-          "services": "Dienste",
-          "system": "System",
           "read_intervals": "Abfrage-Intervalle"
         },
         "data": {
           "summary": "{on} von {total} an",
-          "fota_off": "Aus (FOTA im Router aus)"
+          "fota_off": "Aus (FOTA im Router aus)",
+          "router_path": "Im Router: {path}"
         }
       },
-      "menu_status": {
-        "title": "Status",
+      "menu_router": {
+        "title": "Router",
+        "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
+        "menu_options": {
+          "init": "← Zurück zur Übersicht"
+        }
+      },
+      "menu_mobile": {
+        "title": "Mobilfunk",
+        "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
+        "menu_options": {
+          "init": "← Zurück zur Übersicht"
+        }
+      },
+      "menu_internet": {
+        "title": "Internet",
         "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
         "menu_options": {
           "init": "← Zurück zur Übersicht"
         }
       },
       "menu_network": {
-        "title": "Netzwerk",
+        "title": "Lokales Netzwerk",
+        "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
+        "menu_options": {
+          "init": "← Zurück zur Übersicht"
+        }
+      },
+      "menu_remote": {
+        "title": "VPN und Fernzugriff",
+        "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
+        "menu_options": {
+          "init": "← Zurück zur Übersicht"
+        }
+      },
+      "menu_gps": {
+        "title": "GPS",
+        "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
+        "menu_options": {
+          "init": "← Zurück zur Übersicht"
+        }
+      },
+      "menu_io": {
+        "title": "Ein-/Ausgänge",
         "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
         "menu_options": {
           "init": "← Zurück zur Übersicht"
         }
       },
       "menu_services": {
-        "title": "Dienste",
+        "title": "Dienststatus",
         "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
         "menu_options": {
           "init": "← Zurück zur Übersicht"
         }
       },
-      "menu_system": {
-        "title": "System",
+      "menu_wifi_devices": {
+        "title": "WLAN-Geräte",
+        "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
+        "menu_options": {
+          "init": "← Zurück zur Übersicht"
+        }
+      },
+      "menu_wired_devices": {
+        "title": "Kabel-Geräte",
         "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
         "menu_options": {
           "init": "← Zurück zur Übersicht"

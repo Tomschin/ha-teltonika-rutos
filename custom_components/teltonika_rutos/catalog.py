@@ -516,7 +516,7 @@ VALUE_NAMES = {
     f"{EP_MODEM_FW_PROGRESS}:status": "Modem update status",
     "gps/position/status:latitude": "Latitude",
     "gps/position/status:longitude": "Longitude",
-    "gps/position/status:utc_timestamp": "Last GPS fix",
+    "gps/position/status:utc_timestamp": "Last fix",
     "gps/global:glonass_sup": "GLONASS",
     "gps/global:galileo_sup": "Galileo",
     "gps/global:beidou_sup": "BeiDou",
@@ -598,6 +598,57 @@ GROUP_DEVICE = {
     GROUP_PACKAGES: DEVICE_FIRMWARE,
     GROUP_MODEM_FIRMWARE: DEVICE_FIRMWARE,
     "services": DEVICE_SERVICES,
+}
+
+
+# Options: features grouped like the devices in Home Assistant. Client
+# trackers sit on the Wi-Fi / Wired devices; groups without a topic device
+# belong to the router itself.
+SECTION_ROUTER = "router"
+OPTION_SECTIONS = (SECTION_ROUTER, *(d for d in DEVICES if d != DEVICE_FIRMWARE))
+_OPTION_DEVICE = {**GROUP_DEVICE, GROUP_CLIENTS: DEVICE_WIFI, GROUP_CLIENTS_WIRED: DEVICE_WIRED}
+
+
+def option_section(group: str) -> str:
+    """Options page (device) a feature is set on."""
+    return _OPTION_DEVICE.get(group, SECTION_ROUTER)
+
+
+# Where a feature is found in the router's web interface (RutOS 7.x, English
+# menu). From Teltonika's API description (x-web menu), corrected where the
+# web interface differs.
+ROUTER_PATHS = {
+    GROUP_MOBILE: "Network → Mobile",
+    GROUP_SIM_CARDS: "Network → Mobile → SIM",
+    GROUP_SIM_SWITCH: "Network → Mobile → SIM",
+    "data_limit": "Network → Mobile → Data Limit",
+    GROUP_DATA_USAGE: "Status → Network → Network Usage",
+    "sms_storage": "Services → Mobile Utilities → Messages",
+    GROUP_WAN: "Network → WAN",
+    GROUP_WAN_CONTROL: "Network → WAN, Network → Failover",
+    "failover": "Network → Failover",
+    "internet_connection": "Network → Internet Status",
+    GROUP_SPEEDTEST: "System → Maintenance → Speed Test",
+    "starlink": "Status → Starlink",
+    "ddns": "Services → Dynamic DNS",
+    GROUP_CLIENTS: "Network → Wireless, Status → Network → LAN",
+    GROUP_CLIENTS_WIRED: "Status → Network → Topology",
+    "wireless": "Network → Wireless",
+    "ports": "Network → Ports",
+    "network_devices": "Network → Devices",
+    "dot1x": "Network → Ports → 802.1X",
+    "hotspot": "Services → Hotspot",
+    "samba": "Services → SD & USB Tools → Network Shares",
+    "vpn": "Services → VPN",
+    "tailscale": "Services → VPN → Tailscale",
+    GROUP_GNSS: "Services → GNSS",
+    GROUP_GNSS_SYSTEMS: "Services → GNSS",
+    GROUP_IO: "Services → Input/Output",
+    "io_scheduler": "Services → Input/Output → Scheduler",
+    "impulse_counter": "Services → Input/Output → Impulse Counter",
+    "services": "Status → Services",
+    "system_usage": "Status → System",
+    "profiles": "System → Administration → Profiles",
 }
 
 

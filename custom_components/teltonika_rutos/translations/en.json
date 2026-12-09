@@ -101,42 +101,81 @@
     "step": {
       "init": {
         "title": "Router settings",
-        "description": "Firmware updates come first. The other features are grouped like the menus in the router's web interface. Choose a menu, then a feature, to set how often Home Assistant reads it from the router over your local network (no mobile data), or to switch it off.\n\nSubmitting a page saves at once. Close the dialog with X when you are done.",
+        "description": "Firmware updates come first, then the router and its sub-devices as in Home Assistant's device list. Choose a device, then a feature, to set how often Home Assistant reads it from the router over your local network (no mobile data), or to switch it off. Each feature page shows where it is found in the router's web interface.\n\nSubmitting a page saves at once. Close the dialog with X when you are done.",
         "menu_options": {
-          "status": "Status",
-          "network": "Network",
-          "services": "Services",
-          "system": "System",
           "read_intervals": "Read intervals"
         },
         "data": {
           "summary": "{on} of {total} on",
-          "fota_off": "Off (FOTA off in the router)"
+          "fota_off": "Off (FOTA off in the router)",
+          "router_path": "In the router: {path}"
         }
       },
-      "menu_status": {
-        "title": "Status",
+      "menu_router": {
+        "title": "Router",
+        "description": "Each button shows the current setting. Submitting a page saves at once and brings you back here.",
+        "menu_options": {
+          "init": "← Back to the overview"
+        }
+      },
+      "menu_mobile": {
+        "title": "Mobile",
+        "description": "Each button shows the current setting. Submitting a page saves at once and brings you back here.",
+        "menu_options": {
+          "init": "← Back to the overview"
+        }
+      },
+      "menu_internet": {
+        "title": "Internet",
         "description": "Each button shows the current setting. Submitting a page saves at once and brings you back here.",
         "menu_options": {
           "init": "← Back to the overview"
         }
       },
       "menu_network": {
-        "title": "Network",
+        "title": "Local network",
+        "description": "Each button shows the current setting. Submitting a page saves at once and brings you back here.",
+        "menu_options": {
+          "init": "← Back to the overview"
+        }
+      },
+      "menu_remote": {
+        "title": "VPN and remote access",
+        "description": "Each button shows the current setting. Submitting a page saves at once and brings you back here.",
+        "menu_options": {
+          "init": "← Back to the overview"
+        }
+      },
+      "menu_gps": {
+        "title": "GPS",
+        "description": "Each button shows the current setting. Submitting a page saves at once and brings you back here.",
+        "menu_options": {
+          "init": "← Back to the overview"
+        }
+      },
+      "menu_io": {
+        "title": "I/O",
         "description": "Each button shows the current setting. Submitting a page saves at once and brings you back here.",
         "menu_options": {
           "init": "← Back to the overview"
         }
       },
       "menu_services": {
-        "title": "Services",
+        "title": "Service status",
         "description": "Each button shows the current setting. Submitting a page saves at once and brings you back here.",
         "menu_options": {
           "init": "← Back to the overview"
         }
       },
-      "menu_system": {
-        "title": "System",
+      "menu_wifi_devices": {
+        "title": "Wi-Fi devices",
+        "description": "Each button shows the current setting. Submitting a page saves at once and brings you back here.",
+        "menu_options": {
+          "init": "← Back to the overview"
+        }
+      },
+      "menu_wired_devices": {
+        "title": "Wired devices",
         "description": "Each button shows the current setting. Submitting a page saves at once and brings you back here.",
         "menu_options": {
           "init": "← Back to the overview"

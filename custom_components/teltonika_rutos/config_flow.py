@@ -59,7 +59,10 @@ from .catalog import (
     GROUP_MODEM_FIRMWARE,
     GROUP_PACKAGES,
     GROUPS_BY_KEY,
-    MENUS,
+    MENU_FIRMWARE,
+    OPTION_SECTIONS,
+    ROUTER_PATHS,
+    SECTION_ROUTER,
     SELECTABLE,
     STATUS_NO_DATA,
     STATUS_NO_PERMISSION,
@@ -69,6 +72,7 @@ from .catalog import (
     default_tier,
     firmware_tier,
     group_tier,
+    option_section,
     tier_seconds,
 )
 from .catalog import (
@@ -284,9 +288,9 @@ def _duration(seconds: int, tr: Mapping[str, str]) -> str:
 
 
 class RutosOptionsFlow(OptionsFlow):
-    """Overview with the router's top menus (Status, Network, Services,
-    System); each opens a list of its features with their current setting;
-    each feature has its own page. Submitting a page saves at once."""
+    """Overview with the router and its sub-devices as in Home Assistant's
+    device list; each opens a list of its features with their current
+    setting; each feature has its own page. Submitting a page saves at once."""
 
     def __init__(self) -> None:
         # Form values of all pages, in the shape _apply() reads.
@@ -312,7 +316,7 @@ class RutosOptionsFlow(OptionsFlow):
 
             return feature
         menu = name.removeprefix(f"async_step_{STEP_MENU_PREFIX}")
-        if menu != name and menu in MENUS:
+        if menu != name and menu in OPTION_SECTIONS:
 
             async def show(user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
                 return await self._show_menu(menu)
@@ -405,9 +409,13 @@ class RutosOptionsFlow(OptionsFlow):
             return None
         return self._draft[f"{CONF_SPEED_PREFIX}{key}"]
 
-    def _features(self, menu: str) -> list[str]:
-        """Features of a top menu, in the order of the router's menu."""
-        keys = [k for k in self._available if GROUPS_BY_KEY[k].menu == menu]
+    def _features(self, section: str) -> list[str]:
+        """Features of a device section (firmware groups have their own page)."""
+        keys = [
+            k
+            for k in self._available
+            if GROUPS_BY_KEY[k].menu != MENU_FIRMWARE and option_section(k) == section
+        ]
         rank = {key: n for n, key in enumerate(FEATURE_ORDER)}
         return sorted(keys, key=lambda k: rank.get(k, len(rank)))
 
@@ -466,7 +474,8 @@ class RutosOptionsFlow(OptionsFlow):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Overview: the router's top menus, then the read intervals."""
+        """Overview: firmware, the router, its sub-devices (sorted by name
+        like Home Assistant's device list), then the read intervals."""
         if self._draft is None:
             await self._load()
         # Firmware updates first: the reason most people use this integration.
@@ -480,23 +489,26 @@ class RutosOptionsFlow(OptionsFlow):
                 )
             )
         }
-        for name in MENUS:
+        summary = self._text("options.step.init.data.summary", "{on} of {total} on")
+        sections = [s for s in OPTION_SECTIONS if self._features(s)]
+        sections.sort(key=lambda s: (s != SECTION_ROUTER, self._section_name(s).lower()))
+        for name in sections:
             features = self._features(name)
-            if not features:
-                continue
             on = sum(self._speed(k) not in (None, SPEED_OFF) for k in features)
-            label = self._text(f"options.step.init.menu_options.{name}", name)
-            summary = self._text("options.step.init.data.summary", "{on} of {total} on")
             menu[f"{STEP_MENU_PREFIX}{name}"] = (
-                f"{label}: {summary.format(on=on, total=len(features))}"
+                f"{self._section_name(name)}: {summary.format(on=on, total=len(features))}"
             )
         menu[SECTION_INTERVALS] = self._text(
             f"options.step.init.menu_options.{SECTION_INTERVALS}", SECTION_INTERVALS
         )
         return self.async_show_menu(step_id="init", menu_options=menu)
 
+    def _section_name(self, section: str) -> str:
+        """Name of a device section, as on its page title."""
+        return self._text(f"options.step.{STEP_MENU_PREFIX}{section}.title", section)
+
     async def _show_menu(self, name: str) -> ConfigFlowResult:
-        """Features of one top menu, each with its current setting."""
+        """Features of one device, each with its current setting."""
         menu: dict[str, str] = {}
         for key in self._features(name):
             speed = self._speed(key)
@@ -511,7 +523,7 @@ class RutosOptionsFlow(OptionsFlow):
         """After a feature page: back to the list it came from."""
         if self._feature == FIRMWARE_KEY:
             return await self.async_step_init()
-        return await self._show_menu(GROUPS_BY_KEY[self._feature].menu)
+        return await self._show_menu(option_section(self._feature))
 
     async def async_step_feature(
         self, user_input: dict[str, Any] | None = None
@@ -546,6 +558,9 @@ class RutosOptionsFlow(OptionsFlow):
             return await self._back()
 
         name = self._feature_name(key)
+        if path := ROUTER_PATHS.get(key):
+            where = self._text("options.step.init.data.router_path", "In the router: {path}")
+            name = f"{name}\n\n{where.format(path=path)}"
         placeholders = {
             "name": self._feature_name(key, True),
             "about": name,

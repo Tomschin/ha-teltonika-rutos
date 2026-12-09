@@ -67,8 +67,9 @@ def test_flatten():
 def test_options_pages_have_texts():
     for name in ("strings.json", "translations/de.json"):
         steps = _strings(name)["options"]["step"]
-        assert set(steps["init"]["menu_options"]) == {*catalog.MENUS, "read_intervals"}
-        for menu in catalog.MENUS:
+        assert set(steps["init"]["menu_options"]) == {"read_intervals"}
+        assert "{path}" in steps["init"]["data"]["router_path"]
+        for menu in catalog.OPTION_SECTIONS:
             assert "{" not in steps[f"menu_{menu}"]["title"]
             assert "init" in steps[f"menu_{menu}"]["menu_options"]
         assert "tier_order" in _strings(name)["options"]["error"]
@@ -221,3 +222,15 @@ def test_yes_no_values():
     assert rms.is_bool("rms/status", "status", "0")
     assert catalog.value_text("tailscale/status", "0.status", "3") == "Needs machine authorization"
     assert catalog.value_text("rms/status", "status", "3") is None
+
+
+def test_every_feature_has_an_options_page():
+    """Each feature (but firmware) sits on a device page and, where known,
+    says where it is in the router's web interface."""
+    for group in catalog.CATALOG:
+        if group.menu == catalog.MENU_FIRMWARE:
+            continue
+        assert catalog.option_section(group.key) in catalog.OPTION_SECTIONS
+    assert set(catalog.ROUTER_PATHS) <= set(catalog.GROUPS_BY_KEY)
+    assert catalog.option_section("clients") == catalog.DEVICE_WIFI
+    assert catalog.option_section("system_usage") == catalog.SECTION_ROUTER

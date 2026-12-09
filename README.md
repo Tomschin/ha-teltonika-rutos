@@ -48,11 +48,13 @@ Copy `custom_components/teltonika_rutos` into your `config/custom_components/` a
 ## Options
 
 *Settings → Devices & services → Teltonika RutOS → Configure* opens an
-overview: **Firmware updates** first, then the menus of the router's web
-interface: *Status*, *Network*, *Services*, *System* (each with e.g. *6 of 9
-on*) and *Read intervals*. A menu lists its features in the router's menu order
+overview: **Firmware updates** first, then the router and its sub-devices as in
+Home Assistant's device list: *Router*, *GPS*, *I/O*, *Internet*, *Mobile*, ...
+(each with e.g. *3 of 5 on*) and *Read intervals*. A device lists its features
 with their current setting, e.g. *Mobile: Fast (1 min)* or *Starlink: Not
-available: package not installed*. A feature opens its own page.
+available: package not installed*. A feature opens its own page, which also
+says where the feature is in the router's web interface (e.g. *Services → VPN →
+Tailscale*).
 
 At the bottom of every page a box shows the **router rights** the feature needs
 and whether the router user has them (read from the router when the dialog
