@@ -30,7 +30,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import RutosConfigEntry
-from .catalog import VALUE_NAMES, Group
+from .catalog import VALUE_NAMES, Group, value_text
 from .const import (
     CONF_ENDPOINT,
     CONF_PATH,
@@ -40,7 +40,7 @@ from .const import (
     VALUE_TYPE_NUMBER,
 )
 from .coordinator import RutosCoordinator, RutosState
-from .entity import RutosEntity, RutosModemEntity
+from .entity import RutosEntity, RutosModemEntity, new_generic_values
 from .parse import resolve_path, to_float
 
 PARALLEL_UPDATES = 0
@@ -404,17 +404,27 @@ class RutosGenericSensor(RutosEntity, SensorEntity):
         value = self.coordinator.data.flat.get(self._endpoint, {}).get(self._path)
         if value is None:
             return None
+        if self._meta and self._meta.device_class == "timestamp":
+            seconds = to_float(value)
+            return None if not seconds else dt_util.utc_from_timestamp(seconds)
         if self._meta:
             number = to_float(value)
             return None if number is None else number * self._meta.scale
         if isinstance(value, bool):
             return str(value).lower()
+        if text := value_text(self._endpoint, self._path, value):
+            return text
         return str(value)[:255]
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """Where the value comes from (handy for custom values / issues)."""
-        return {"endpoint": self._endpoint, "path": self._path}
+        """Where the value comes from (handy for custom values / issues),
+        and the raw code where it was translated."""
+        attrs: dict[str, Any] = {"endpoint": self._endpoint, "path": self._path}
+        value = self.coordinator.data.flat.get(self._endpoint, {}).get(self._path)
+        if value is not None and value_text(self._endpoint, self._path, value):
+            attrs["code"] = str(value)
+        return attrs
 
 
 # --------------------------------------------------------------------------- #
@@ -449,18 +459,11 @@ async def async_setup_entry(
     known: set[tuple[str, str, str]] = set()
 
     def new_generic() -> list[SensorEntity]:
-        found: list[SensorEntity] = []
-        for group in coordinator.active_groups():
-            if not group.generic:
-                continue
-            for endpoint in group.endpoints:
-                for path in coordinator.data.flat.get(endpoint, {}):
-                    key = (group.key, endpoint, path)
-                    if key in known or not coordinator.wants_value(group, endpoint, path):
-                        continue
-                    known.add(key)
-                    found.append(RutosGenericSensor(coordinator, group, endpoint, path))
-        return found
+        # Yes/no values are binary sensors (binary_sensor.py).
+        return [
+            RutosGenericSensor(coordinator, group, endpoint, path)
+            for group, endpoint, path in new_generic_values(coordinator, known, binary=False)
+        ]
 
     entities.extend(new_generic())
 

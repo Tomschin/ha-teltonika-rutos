@@ -188,3 +188,36 @@ def test_entities_on_topic_devices():
         names = _strings(path)["device"]
         assert set(names) == set(catalog.DEVICES), path
         assert all("{" not in n["name"] for n in names.values()), path
+
+
+def test_credentials_never_become_sensors():
+    """Passwords and keys: redacted and never a sensor; other personal data
+    stays local (sensors) but is redacted in downloads."""
+    data = {
+        "key": "wifi-secret",
+        "private_key": "wg-secret",
+        "password": "x",
+        "ip": "10.0.0.1",
+        "latitude": "48.1",
+        "running": True,
+    }
+    flat = catalog.flatten(data)
+    assert "key" not in flat and "private_key" not in flat and "password" not in flat
+    assert flat["ip"] == "10.0.0.1" and flat["latitude"] == "48.1"
+    hidden = redact.redact(data)
+    for key in ("key", "private_key", "password", "ip", "latitude"):
+        assert hidden[key] == redact.REDACTED, key
+    assert redact.is_credential("psk_group") and not redact.is_credential("latitude")
+
+
+def test_yes_no_values():
+    group = catalog.GROUPS_BY_KEY["samba"]
+    assert group.is_bool("samba/status", "running", True)
+    assert group.is_bool("x", "radio0.up", "1")
+    assert group.is_bool("gps/global", "glonass_sup", "1")
+    assert not group.is_bool("x", "radio0.channel", "1")
+    assert not group.is_bool("x", "enabled", "maybe")
+    rms = catalog.GROUPS_BY_KEY["rms"]
+    assert rms.is_bool("rms/status", "status", "0")
+    assert catalog.value_text("tailscale/status", "0.status", "3") == "Needs machine authorization"
+    assert catalog.value_text("rms/status", "status", "3") is None

@@ -21,6 +21,7 @@ EXACT = frozenset(
     {
         # credentials / access
         "password",
+        "key",  # Wi-Fi key (wireless/interfaces/config)
         "username",
         "host",
         "token",
@@ -76,7 +77,14 @@ PARTS = (
     "passw",
     "psk",
     "secret",
+    "_key",  # private_key, public_key (WireGuard), auth_key
+    "private",
+    "token",
 )
+
+# Credentials: never shown anywhere, not even as a local sensor.
+_CREDENTIAL_EXACT = frozenset({"password", "key", "token", "secret"})
+_CREDENTIAL_PARTS = ("passw", "psk", "secret", "_key", "private", "token")
 
 
 # Values that are addresses whatever key they sit under (e.g. topology "ipv6").
@@ -97,6 +105,12 @@ def is_sensitive(key: str) -> bool:
     """Should the value under this key be hidden?"""
     low = key.lower()
     return low in EXACT or any(part in low for part in PARTS)
+
+
+def is_credential(key: str) -> bool:
+    """Password, key or token? (Everything else may become a local sensor.)"""
+    low = key.lower()
+    return low in _CREDENTIAL_EXACT or any(part in low for part in _CREDENTIAL_PARTS)
 
 
 def redact(obj: Any) -> Any:

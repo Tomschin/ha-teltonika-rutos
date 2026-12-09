@@ -101,6 +101,10 @@ router, reload the integration.
 
 Features with hand-made entities have proper names and units. For the other
 features the useful values become sensors named after the router's field.
+Yes/no values (enabled, running, up, online, ...) become binary sensors (on/off).
+All values stay in your Home Assistant, personal ones too (GPS position, IP
+addresses, ...); **passwords, keys and tokens never become entities**. The
+diagnostics download and the tools redact personal data.
 
 The page of a feature that gets generic sensors has the switch
 **Create sensors for all values**: off by default. When on, every value the
@@ -325,9 +329,11 @@ entity is missing or wrong:
    On top of the usual redaction it hides IP/MAC addresses and the router's
    name inside longer texts. The full dump still shows how your router is set
    up, so check it with extra care.
-3. **Look through the file before you share it.** Serial numbers, IMEI/ICCID,
-   MAC and IP addresses, GPS position, cell location and the router name are
-   redacted, but you decide what leaves your house.
+3. **Look through the file before you share it.** Passwords, Wi-Fi and VPN
+   keys, serial numbers, IMEI/ICCID, MAC and IP addresses, GPS position, cell
+   location and the router name are redacted, but you decide what leaves your
+   house. Dumps made with a version before 0.1.1b35 may contain Wi-Fi keys and
+   VPN private keys: delete them and make new ones.
 4. Open an issue with the *Missing or wrong value* template and attach the file.
 
 Debug logging:

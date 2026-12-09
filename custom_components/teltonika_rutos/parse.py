@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from .redact import is_sensitive, looks_like_address
+from .redact import is_credential
 
 _MISSING_STRINGS = {"", "n/a", "na", "-", "none", "null", "unknown"}
 _VERSION_RE = re.compile(r"(\d+(?:\.\d+){1,4})")
@@ -937,8 +937,8 @@ def _children(node: Any) -> list[str]:
 
 def list_values(data: Any, max_items: int = 300) -> list[tuple[str, Any]]:
     """All single values in an API response as ``(path, value)``, for the
-    value picker. Values under personal keys (see ``redact``) are left out,
-    and so are empty ones."""
+    value picker. Credentials (see ``redact``) are left out, and so are empty
+    values."""
     found: list[tuple[str, Any]] = []
 
     def walk(node: Any, path: str) -> None:
@@ -946,13 +946,13 @@ def list_values(data: Any, max_items: int = 300) -> list[tuple[str, Any]]:
             return
         if isinstance(node, dict):
             for key, val in node.items():
-                if isinstance(key, str) and is_sensitive(key):
+                if isinstance(key, str) and is_credential(key):
                     continue
                 walk(val, f"{path}.{key}" if path else str(key))
         elif isinstance(node, list):
             for idx, val in enumerate(node):
                 walk(val, f"{path}.{idx}" if path else str(idx))
-        elif not _is_missing(node) and not looks_like_address(node):
+        elif not _is_missing(node):
             found.append((path, node))
 
     walk(data, "")

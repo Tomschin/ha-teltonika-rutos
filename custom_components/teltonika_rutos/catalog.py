@@ -18,7 +18,7 @@ from fnmatch import fnmatchcase
 from typing import Any
 
 from .parse import MODEM_FIELDS
-from .redact import is_sensitive, looks_like_address
+from .redact import is_credential, is_sensitive
 
 # Group status after probing the router.
 STATUS_OK = "ok"
@@ -81,6 +81,9 @@ class Group:
     # Offer "Sensors for all values" (only where the router has more values
     # than the default sensors show).
     all_values: bool = True
+    # Further yes/no values of this group ("endpoint:path" patterns) besides
+    # the field names every group knows (BOOL_FIELDS).
+    bools: tuple[str, ...] = ()
 
     @property
     def generic(self) -> bool:
@@ -101,11 +104,31 @@ class Group:
         name = f"{endpoint}:{path}"
         return any(fnmatchcase(name, pattern) for pattern in self.enabled)
 
+    def is_bool(self, endpoint: str, path: str, value: object) -> bool:
+        """Yes/no value? Then it becomes a binary sensor, not a text sensor."""
+        if isinstance(value, bool):
+            return True
+        if str(value).strip().lower() not in BOOL_TEXTS:
+            return False
+        last = path.rsplit(".", 1)[-1].lower()
+        return (
+            last in BOOL_FIELDS
+            or last.endswith(BOOL_SUFFIXES)
+            or any(fnmatchcase(f"{endpoint}:{path}", p) for p in self.bools)
+        )
+
     def field_meta(self, path: str) -> FieldMeta | None:
         """Unit etc. for a generic value."""
         last = path.rsplit(".", 1)[-1]
         return next((m for m in self.meta if fnmatchcase(last, m.pattern)), None)
 
+
+# Yes/no values: field names (last part of the path) and the texts they hold.
+BOOL_FIELDS = frozenset(
+    {"enabled", "up", "running", "is_up", "online", "primary", "active", "connected"}
+)
+BOOL_SUFFIXES = ("_sup", "_enabled")
+BOOL_TEXTS = frozenset({"0", "1", "true", "false"})
 
 # Top menus of the router's web interface.
 MENU_STATUS = "status"
@@ -118,6 +141,8 @@ MENU_FIRMWARE = "firmware"
 
 GROUP_MOBILE = "mobile"
 GROUP_GNSS = "gnss"
+# Satellite systems the receiver uses (GLONASS, Galileo, BeiDou).
+GROUP_GNSS_SYSTEMS = "gnss_systems"
 GROUP_WAN = "wan"
 GROUP_DATA_USAGE = "data_usage"
 GROUP_IO = "io"
@@ -175,6 +200,22 @@ CATALOG: tuple[Group, ...] = (
         covered=frozenset(
             {"fix_status", "altitude", "speed", "angle", "satellites", "accuracy", "timestamp"}
         ),
+        enabled=("*:latitude", "*:longitude", "*:utc_timestamp"),
+        meta=(
+            FieldMeta("latitude", unit="°", state_class=None),
+            FieldMeta("longitude", unit="°", state_class=None),
+            FieldMeta("utc_timestamp", device_class="timestamp", state_class=None),
+        ),
+        all_values=False,
+    ),
+    Group(
+        GROUP_GNSS_SYSTEMS,
+        ("gps/global",),
+        menu=MENU_SERVICES,
+        hardware="gnss",
+        interval=3600,
+        enabled=("*_sup",),
+        all_values=False,
     ),
     Group(GROUP_WAN, ("interfaces/status",), curated=True),
     # Time series (one row per day) - no single values to show.
@@ -449,6 +490,7 @@ CATALOG: tuple[Group, ...] = (
         default=False,
         enabled=("*",),
         all_values=False,
+        bools=("rms/status:status",),  # "Describes if RMS is turned on"
     ),
 )
 
@@ -463,12 +505,43 @@ FEATURE_ORDER = (
     "wireless", "failover", "network_devices", "ports", "dot1x", "internet_connection",
     # Services
     "rms", "vpn", "tailscale", "sms_storage", "io", "io_scheduler", "impulse_counter",
-    "samba", "gnss", "hotspot", "ddns",
+    "samba", "gnss", "gnss_systems", "hotspot", "ddns",
     # System
     "system_usage", "profiles", "speedtest",
 )
 # Generic values with a better name than the one made from endpoint and path.
-VALUE_NAMES = {f"{EP_MODEM_FW_PROGRESS}:status": "Modem update status"}
+VALUE_NAMES = {
+    f"{EP_MODEM_FW_PROGRESS}:status": "Modem update status",
+    "gps/position/status:latitude": "Latitude",
+    "gps/position/status:longitude": "Longitude",
+    "gps/position/status:utc_timestamp": "GPS time",
+    "gps/global:glonass_sup": "GLONASS",
+    "gps/global:galileo_sup": "Galileo",
+    "gps/global:beidou_sup": "BeiDou",
+    "gps/global:dpo_enabled": "Dynamic power optimization",
+    "rms/status:status": "RMS on",
+}
+# Status codes a router value holds, by "endpoint:path" pattern. Tailscale
+# passes on its own backend state (ipn.State); Teltonika does not document it.
+VALUE_TEXTS: dict[str, dict[str, str]] = {
+    "tailscale/status:*status": {
+        "0": "No state",
+        "1": "In use by another user",
+        "2": "Needs login",
+        "3": "Needs machine authorization",
+        "4": "Stopped",
+        "5": "Starting",
+        "6": "Running",
+    },
+}
+
+
+def value_text(endpoint: str, path: str, value: object) -> str | None:
+    """Meaning of a status code, if known."""
+    for pattern, texts in VALUE_TEXTS.items():
+        if fnmatchcase(f"{endpoint}:{path}", pattern):
+            return texts.get(str(value))
+    return None
 # Groups switched on the "Firmware updates" page.
 FIRMWARE_GROUPS = (GROUP_MODEM_FIRMWARE, GROUP_PACKAGES)
 GROUP_KEYS = [g.key for g in CATALOG]
@@ -516,6 +589,7 @@ GROUP_DEVICE = {
     "tailscale": DEVICE_REMOTE,
     "rms": DEVICE_REMOTE,
     GROUP_GNSS: DEVICE_GPS,
+    GROUP_GNSS_SYSTEMS: DEVICE_GPS,
     GROUP_IO: DEVICE_IO,
     "io_scheduler": DEVICE_IO,
     "impulse_counter": DEVICE_IO,
@@ -656,7 +730,8 @@ def flatten(data: object) -> dict[str, object]:
     """Single values of an API response, by stable path.
 
     Lists of objects are keyed by an id-like field (``services.DMVPN.status``
-    instead of ``0.status``). Personal data is left out (see ``redact``).
+    instead of ``0.status``). Credentials are left out (see ``redact``);
+    personal data stays local and may become sensors.
     """
     out: dict[str, object] = {}
 
@@ -673,7 +748,7 @@ def flatten(data: object) -> dict[str, object]:
             for key, value in node.items():
                 if not isinstance(key, str) or key == skip or key in _SKIP_FIELDS:
                     continue
-                if is_sensitive(key):
+                if is_credential(key):
                     continue
                 walk(value, f"{path}.{key}" if path else key)
         elif isinstance(node, list):
@@ -684,7 +759,7 @@ def flatten(data: object) -> dict[str, object]:
                     None,
                 )
                 walk(value, f"{path}.{key}" if path else key, skip=id_field)
-        elif node is not None and node != "" and not looks_like_address(node):
+        elif node is not None and node != "":
             out[path] = node
 
     walk(data, "")

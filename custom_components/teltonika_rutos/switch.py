@@ -16,11 +16,12 @@ from .catalog import (
     EP_INTERFACES_CONFIG,
     EP_IO_CHANGE_STATE,
     EP_SIM_SWITCH_CONFIG,
+    GROUP_GNSS,
     GROUP_IO,
     GROUP_SIM_SWITCH,
     GROUP_WAN_CONTROL,
 )
-from .const import DOMAIN
+from .const import CONF_HOME_FOLLOWS_GPS, DOMAIN
 from .control import async_put
 from .coordinator import FirmwareCoordinator, RutosCoordinator
 from .entity import RutosEntity, RutosFotaEntity
@@ -194,6 +195,33 @@ class RutosIoSwitch(RutosEntity, SwitchEntity):
         await self._set(False)
 
 
+class RutosHomeFollowSwitch(RutosEntity, SwitchEntity):
+    """Option "Move Home Assistant's home location with the router", also on
+    the GPS device page. Switching reloads the integration (like the options)."""
+
+    _attr_translation_key = "home_follows_gps"
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, coordinator: RutosCoordinator) -> None:
+        super().__init__(coordinator, "gps_home_follows")
+
+    @property
+    def is_on(self) -> bool:
+        return bool(self.coordinator.config_entry.options.get(CONF_HOME_FOLLOWS_GPS))
+
+    def _set(self, on: bool) -> None:
+        entry = self.coordinator.config_entry
+        self.hass.config_entries.async_update_entry(
+            entry, options={**entry.options, CONF_HOME_FOLLOWS_GPS: on}
+        )
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        self._set(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self._set(False)
+
+
 @callback
 def _rename_esim_entities(
     hass: HomeAssistant, entry: RutosConfigEntry, links: list[WanLink]
@@ -238,6 +266,8 @@ async def async_setup_entry(
     _rename_esim_entities(hass, entry, coordinator.data.wan_links or [])
     add_new()
     entry.async_on_unload(coordinator.async_add_listener(add_new))
+    if GROUP_GNSS in {g.key for g in coordinator.active_groups()} and coordinator.data.gps:
+        async_add_entities([RutosHomeFollowSwitch(coordinator)])
     async_add_entities(
         RutosIoSwitch(coordinator, pin_id)
         for pin_id, pin in (coordinator.data.io or {}).items()

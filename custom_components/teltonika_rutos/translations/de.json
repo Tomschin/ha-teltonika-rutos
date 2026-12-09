@@ -226,6 +226,7 @@
       "options": {
         "mobile": "Mobilfunk (Signal, Betreiber, Band, SIM, Modem-Knöpfe)",
         "gnss": "GPS/GNSS (Position, Geschwindigkeit, Satelliten)",
+        "gnss_systems": "GNSS-Satellitensysteme (GLONASS, Galileo, BeiDou)",
         "wan": "WAN (Verbindung, IP, Schnittstelle, letzter Start)",
         "data_usage": "Datenverbrauch (heute, Monat)",
         "io": "Digitale Ein-/Ausgänge (Pins am Stromstecker)",
@@ -401,6 +402,9 @@
       },
       "sim_switching": {
         "name": "Automatischer SIM-Wechsel {name}"
+      },
+      "home_follows_gps": {
+        "name": "Heimatort folgt dem Router"
       }
     },
     "device_tracker": {

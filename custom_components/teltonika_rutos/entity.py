@@ -14,7 +14,7 @@ from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import slugify
 
-from .catalog import DEVICE_FIRMWARE, entity_device, entity_group
+from .catalog import DEVICE_FIRMWARE, Group, entity_device, entity_group
 from .const import DOMAIN, EP_FOTA_CONFIG, MANUFACTURER
 from .coordinator import FirmwareCoordinator, RutosCoordinator
 from .parse import FotaConfig, Modem
@@ -183,3 +183,26 @@ class RutosFotaEntity(CoordinatorEntity[FirmwareCoordinator]):
             denied_key="firmware_permission_denied",
         )
         await self.coordinator.async_request_refresh()
+
+
+def new_generic_values(
+    coordinator: RutosCoordinator,
+    known: set[tuple[str, str, str]],
+    binary: bool,
+) -> list[tuple[Group, str, str]]:
+    """Values of generic groups not yet known: yes/no values for the binary
+    sensor platform (binary=True), the others for the sensor platform."""
+    found: list[tuple[Group, str, str]] = []
+    for group in coordinator.active_groups():
+        if not group.generic:
+            continue
+        for endpoint in group.endpoints:
+            for path, value in coordinator.data.flat.get(endpoint, {}).items():
+                key = (group.key, endpoint, path)
+                if key in known or not coordinator.wants_value(group, endpoint, path):
+                    continue
+                if group.is_bool(endpoint, path, value) != binary:
+                    continue
+                known.add(key)
+                found.append((group, endpoint, path))
+    return found

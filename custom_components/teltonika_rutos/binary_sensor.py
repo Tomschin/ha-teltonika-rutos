@@ -11,15 +11,17 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntityDescription,
 )
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import RutosConfigEntry
+from .catalog import VALUE_NAMES, Group
 from .const import DOMAIN
 from .coordinator import FirmwareCoordinator, RutosCoordinator, RutosState
-from .entity import RutosEntity, RutosFotaEntity, RutosModemEntity
+from .entity import RutosEntity, RutosFotaEntity, RutosModemEntity, new_generic_values
 from .parse import IoPin, to_bool
+from .sensor import generic_name
 
 PARALLEL_UPDATES = 0
 
@@ -124,6 +126,28 @@ class RutosIoBinary(RutosEntity, BinarySensorEntity):
         return {"pin": pin.id, "direction": pin.direction, "router_state": pin.state_text}
 
 
+class RutosGenericBinary(RutosEntity, BinarySensorEntity):
+    """A yes/no value of a generic value group (enabled, running, up, ...)."""
+
+    def __init__(
+        self, coordinator: RutosCoordinator, group: Group, endpoint: str, path: str
+    ) -> None:
+        super().__init__(coordinator, f"g_{group.key}_{endpoint}:{path}")
+        self._endpoint = endpoint
+        self._path = path
+        self._attr_name = VALUE_NAMES.get(f"{endpoint}:{path}") or generic_name(endpoint, path)
+        self._attr_entity_registry_enabled_default = group.is_enabled_field(endpoint, path)
+
+    @property
+    def is_on(self) -> bool | None:
+        value = self.coordinator.data.flat.get(self._endpoint, {}).get(self._path)
+        return None if value is None else to_bool(value)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, str]:
+        return {"endpoint": self._endpoint, "path": self._path}
+
+
 class RutosFotaNotify(RutosFotaEntity, BinarySensorEntity):
     """Router's own firmware update notifications on (display only)."""
 
@@ -171,3 +195,23 @@ async def async_setup_entry(
             registry.async_remove(old)
     entities.append(RutosFotaNotify(entry.runtime_data.firmware, coordinator))
     async_add_entities(entities)
+
+    # Yes/no values of generic groups; up to 0.1.1b34 they were text sensors
+    # (same unique id), which are removed.
+    known: set[tuple[str, str, str]] = set()
+
+    @callback
+    def add_generic() -> None:
+        new = []
+        for group, endpoint, path in new_generic_values(coordinator, known, binary=True):
+            old = registry.async_get_entity_id(
+                "sensor", DOMAIN, f"{base}_g_{group.key}_{endpoint}:{path}"
+            )
+            if old:
+                registry.async_remove(old)
+            new.append(RutosGenericBinary(coordinator, group, endpoint, path))
+        if new:
+            async_add_entities(new)
+
+    add_generic()
+    entry.async_on_unload(coordinator.async_add_listener(add_generic))
