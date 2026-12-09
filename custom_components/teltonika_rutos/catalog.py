@@ -148,8 +148,8 @@ EP_MODEM_FW_PROGRESS = "firmware/modem/progress/status"
 EP_SIM_CARDS_STATUS = "sim_cards/status"
 EP_SIM_CARDS_CONFIG = "sim_cards/config"
 EP_SIM_SWITCH_CONFIG = "sim_switch/config"
-# Outputs are switched through their settings (field "value").
-EP_IO_CONFIG = "io/config"
+# Outputs are switched with POST io/<pin>/actions/change_state (value 0/1).
+EP_IO_CHANGE_STATE = "io/{pin}/actions/change_state"
 
 # Raw modem fields behind the hand-made modem sensors (see parse.MODEM_FIELDS).
 _MODEM_COVERED = {
@@ -186,7 +186,7 @@ CATALOG: tuple[Group, ...] = (
         hardware="io",
         curated=True,
         covered=frozenset({"value", "hr_state", "io_name", "direction", "custom_name"}),
-        writes=(f"{EP_IO_CONFIG}/{{pin}}",),
+        writes=(EP_IO_CHANGE_STATE,),
     ),
     Group(
         GROUP_PACKAGES,

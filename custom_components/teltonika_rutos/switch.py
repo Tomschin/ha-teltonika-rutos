@@ -14,7 +14,7 @@ from homeassistant.util import slugify
 from . import RutosConfigEntry
 from .catalog import (
     EP_INTERFACES_CONFIG,
-    EP_IO_CONFIG,
+    EP_IO_CHANGE_STATE,
     EP_SIM_SWITCH_CONFIG,
     GROUP_IO,
     GROUP_SIM_SWITCH,
@@ -180,9 +180,10 @@ class RutosIoSwitch(RutosEntity, SwitchEntity):
     async def _set(self, on: bool) -> None:
         await async_put(
             self.coordinator,
-            f"{EP_IO_CONFIG}/{self.pin_id}",
+            EP_IO_CHANGE_STATE.format(pin=self.pin_id),
             {"value": "1" if on else "0"},
             denied_key="action_permission_denied",
+            method="POST",
         )
         await self.coordinator.async_reread_group(GROUP_IO)
 

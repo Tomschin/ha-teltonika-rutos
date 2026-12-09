@@ -16,10 +16,11 @@ async def async_put(
     path: str,
     data: Any,
     denied_key: str = "network_permission_denied",
+    method: str = "PUT",
 ) -> None:
-    """PUT ``{"data": data}``; raise a translated error the UI can show."""
+    """PUT (or POST) ``{"data": data}``; raise a translated error the UI can show."""
     try:
-        await coordinator.api.request("PUT", path, json={"data": data})
+        await coordinator.api.request(method, path, json={"data": data})
     except RutosConnectionError as err:
         # The router may reload its network right after the change.
         LOGGER.debug("Connection lost after writing %s: %s", path, err)
