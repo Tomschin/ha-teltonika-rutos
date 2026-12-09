@@ -101,7 +101,7 @@
     "step": {
       "init": {
         "title": "Router-Einstellungen",
-        "description": "Die Funktionen sind gruppiert wie die Menüs in der Weboberfläche des Routers. Wähle ein Menü und dann eine Funktion, um einzustellen, wie oft Home Assistant sie über dein lokales Netz vom Router liest (kein mobiles Datenvolumen), oder um sie auszuschalten.\n\nAbsenden einer Seite speichert sofort. Schließe den Dialog mit X, wenn du fertig bist.",
+        "description": "Firmware-Updates stehen ganz oben. Die übrigen Funktionen sind gruppiert wie die Menüs in der Weboberfläche des Routers. Wähle ein Menü und dann eine Funktion, um einzustellen, wie oft Home Assistant sie über dein lokales Netz vom Router liest (kein mobiles Datenvolumen), oder um sie auszuschalten.\n\nAbsenden einer Seite speichert sofort. Schließe den Dialog mit X, wenn du fertig bist.",
         "menu_options": {
           "status": "Status",
           "network": "Netzwerk",
@@ -143,7 +143,7 @@
       },
       "feature": {
         "title": "{name}",
-        "description": "{about}",
+        "description": "{about}\n\n{rights}",
         "data": {
           "speed": "Abfrage-Stufe",
           "home_follows_gps": "HA-Heimatort mit dem Router mitziehen",
@@ -177,12 +177,29 @@
       },
       "firmware_updates": {
         "title": "Firmware-Updates",
-        "description": "Home Assistant fragt nie selbst bei Teltonika nach, sondern fragt den Router, was Teltonikas Update-Server anbietet. **Prüfen** ganz unten legt fest, wie oft Home Assistant den Router fragt, nicht wie oft der Router bei Teltonika nachfragt.\n\n**Geräte-Update**\nRouter-Firmware, angezeigt und installiert über die Firmware-Update-Entität.\nKanal: **{channel}** (im Router eingestellt; ändern über die Entität *Firmware-Update-Präferenz* am Router-Gerät, oder FOTA mit dem Schalter *FOTA* ausschalten).\n\n**Modem-Update**\nNoch nicht umgesetzt. Ist die Funktion *Modem-Firmware* (System) an, wird ein verfügbares Update angezeigt; installieren im Router unter System → Firmware → Modem update.\n\n**Paket-Updates**\nGeprüft wird für diese installierten Pakete (Funktion *Pakete*, System):\n{packages}",
+        "description": "Home Assistant fragt nie selbst bei Teltonika nach, sondern fragt den Router, was Teltonikas Update-Server anbietet. **Prüfen** legt fest, wie oft Home Assistant den Router fragt, nicht wie oft der Router bei Teltonika nachfragt. Hake unten an, wonach gesucht wird.\n\n{router}\n\n{modem}\n\n{packages}\n\n{rights}",
         "data": {
           "speed": "Prüfen",
-          "no_packages": "- keine (Funktion Pakete ist aus oder hat keine Berechtigung)",
+          "firmware_router": "Router-Firmware",
+          "modem_firmware": "Modem-Firmware",
+          "packages": "Pakete",
+          "router_on": "**Router-Firmware**\nAngezeigt und installiert über die Update-Entität *Firmware*. Kanal: **{channel}** (im Router eingestellt; ändern über die Entität *Firmware-Update-Präferenz*, oder FOTA mit dem Schalter *FOTA* ausschalten).",
+          "router_off": "**Router-Firmware**: es wird nicht gesucht.",
+          "modem_on": "**Modem-Firmware**\nEin verfügbares Update wird angezeigt; installieren im Router unter System → Firmware → Modem update (Installieren aus Home Assistant ist noch nicht umgesetzt).",
+          "modem_off": "**Modem-Firmware**: es wird nicht gesucht.",
+          "modem_none": "**Modem-Firmware**: {reason}.",
+          "packages_on": "**Paket-Updates**\nGeprüft wird für diese installierten Pakete:\n{packages}",
+          "packages_off": "**Paket-Updates**: es wird nicht gesucht.",
+          "packages_none": "**Paket-Updates**: {reason}.",
+          "no_packages": "- noch keine gefunden",
           "channel_unknown": "unbekannt (FOTA-Einstellungen nicht lesbar)",
           "channel_off": "FOTA ist im Router aus: es wird nicht nach Updates gesucht"
+        },
+        "data_description": {
+          "speed": "Aus: Es wird nach keinen Updates gesucht (Router, Modem und Pakete).",
+          "firmware_router": "Neue Firmware für den Router selbst (FOTA).",
+          "modem_firmware": "Neue Firmware für das Mobilfunkmodem.",
+          "packages": "Updates installierter Pakete (Paketmanager)."
         }
       },
       "clients_confirm": {
@@ -222,8 +239,8 @@
         "wan_control": "Internetverbindungen und Failover-Reihenfolge (Schalten braucht Schreibrechte)",
         "internet_connection": "Internetverbindung (IPv4, IPv6, DNS online)",
         "failover": "Failover (welches WAN online ist)",
-        "sim_cards": "SIM-Karten (primäre SIM, PIN-Sperre)",
-        "sim_switch": "SIM-Wechsel (Fehlzähler der Regeln)",
+        "sim_cards": "SIM-Karten (Standard-SIM, PIN-Sperre)",
+        "sim_switch": "SIM-Wechsel (automatischer Wechsel pro SIM)",
         "impulse_counter": "Impulszähler (digitaler Eingang)",
         "io_scheduler": "I/O-Zeitsteuerung",
         "speedtest": "Speedtest (letztes Ergebnis)",
@@ -233,7 +250,7 @@
         "vpn": "VPN (OpenVPN, IPsec)",
         "wireless": "WLAN-Funkmodule",
         "modem_firmware": "Modem-Firmware",
-        "services": "Dienste (Status aller Router-Dienste)",
+        "services": "Dienststatus (Status aller Router-Dienste)",
         "profiles": "Konfigurationsprofil",
         "system_usage": "Systemauslastung (RAM, Flash, Last)",
         "ports": "Ethernet-Ports (Verbindung, Geschwindigkeit)",
@@ -244,7 +261,7 @@
         "samba": "Netzwerkfreigaben (Samba)",
         "hotspot": "Hotspot",
         "rms": "RMS (Teltonika-Fernverwaltung)",
-        "firmware": "Firmware-Updates (nach neuer Router-Firmware suchen)"
+        "firmware": "Firmware-Updates (Router, Modem, Pakete)"
       }
     },
     "group_status": {
@@ -285,6 +302,18 @@
         "h": "h",
         "day": "Tag",
         "days": "Tage"
+      }
+    },
+    "rights": {
+      "options": {
+        "ok": "Rechte: alles funktioniert",
+        "no_write": "Nur lesen: Änderungen aus Home Assistant werden abgelehnt",
+        "no_read": "Kein Leserecht: diese Funktion kann nicht genutzt werden",
+        "unknown": "Rechte nicht geprüft (der Router gibt sie nicht bekannt)",
+        "needs_read": "Lesen: {pages}",
+        "needs_write": "Schreiben: {pages}",
+        "missing": "Es fehlt: {pages}",
+        "where": "Rechte vergibst du im Router unter System → Administration → User Settings (Gruppe des Benutzers, mit dem sich Home Assistant anmeldet)."
       }
     }
   },
@@ -330,6 +359,9 @@
           "stable": "Stable (empfohlen)",
           "latest": "Latest (nicht breit erprobt)"
         }
+      },
+      "default_sim": {
+        "name": "Standard-SIM"
       }
     },
     "switch": {
@@ -338,6 +370,9 @@
       },
       "fota_enabled": {
         "name": "FOTA"
+      },
+      "sim_switching": {
+        "name": "Automatischer SIM-Wechsel {name}"
       }
     },
     "device_tracker": {

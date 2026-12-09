@@ -44,11 +44,23 @@ Copy `custom_components/teltonika_rutos` into your `config/custom_components/` a
 ## Options
 
 *Settings → Devices & services → Teltonika RutOS → Configure* opens an
-overview grouped like the menus of the router's web interface: *Status*,
-*Network*, *Services*, *System* (each with e.g. *6 of 9 on*) and *Read
-intervals*. A menu lists its features with their current setting, e.g.
-*Mobile: Fast (1 min)* or *Packages: Not available: no permission* (features
-that are on come first). A feature opens its own page.
+overview: **Firmware updates** first, then the menus of the router's web
+interface: *Status*, *Network*, *Services*, *System* (each with e.g. *6 of 9
+on*) and *Read intervals*. A menu lists its features in the router's menu order
+with their current setting, e.g. *Mobile: Fast (1 min)* or *Starlink: Not
+available: package not installed*. A feature opens its own page.
+
+At the bottom of every page a box shows the **router rights** the feature needs
+and whether the router user has them (read from the router when the dialog
+opens):
+
+* green: everything works,
+* yellow: read only, changes from Home Assistant (switches, selects, buttons) are refused,
+* red: no read right, the feature cannot be used,
+* blue: the router did not tell its rights; the needed rights are listed.
+
+Rights are given in the router under *System → Administration → User Settings*
+(group of the user Home Assistant logs in with).
 
 **Submitting a page saves at once** and the integration reloads. Close the
 dialog with X when you are done (the X always closes the whole dialog;
@@ -57,9 +69,10 @@ Home Assistant has no back button in these dialogs).
 | Page | Option | Default | Meaning |
 | --- | --- | --- | --- |
 | A feature | Read speed | see below | How often the feature is read, or *Off*. Features set to Off are not read and their entities are removed. |
-| A feature | Sensors for all values, GPS home location | off | Only for features that have these settings. |
+| A feature | Sensors for all values, GPS home location | off | Only for features that have these settings (*Sensors for all values* only where the router has more values than the default sensors). |
 | Read intervals | Very fast … Very rare | 30 s, 1 min, 5 min, 15 min, 1 h, 6 h | How long each read speed is; each one at least as long as the faster one. *Fast* also reads the router itself (device status). All reads go over the local network (no mobile data). |
-| System → Firmware updates | Check | Normal (5 min) | How often Home Assistant asks the router whether Teltonika offers new firmware (or *Off*: no update entity). The page also shows the router's FOTA channel and the packages whose updates are checked. The channel is set in the router or with the entities below. |
+| Firmware updates | Check | Normal (5 min) | How often Home Assistant asks the router what Teltonika offers (or *Off*: nothing is looked for). |
+| Firmware updates | Router firmware, Modem firmware, Packages | on, off, on | What to look for: new router firmware (update entity, installable), new modem firmware (update entity, install in the router), updates of installed packages (one update entity per package). The page shows the router's FOTA channel and the packages that are checked. |
 
 ### FOTA (router's own update check)
 
@@ -93,11 +106,10 @@ enable them under *Device → Entities*). Turning it off removes them again.
 | Feature | On by default | Default read speed | RutOS read right needed (tested, group "user") |
 |---|---|---|---|
 | Mobile, GPS/GNSS, WAN, Data usage, Digital I/O | yes | Fast (1 min) | default "user" group is enough |
-| Packages (update entity per installed package) | yes | Very rare (6 h) | *System → Package Manager* |
 | Internet connection | yes | Fast (1 min) | default |
 | Failover | yes | Fast (1 min) | *Network* |
-| SIM cards | yes | Normal (5 min) | default |
-| SIM switch | yes | Normal (5 min) | *Network* |
+| SIM cards (select **Default SIM**) | yes | Normal (5 min) | default; changing the default SIM needs **write** *Network → Mobile → SIM* |
+| SIM switch (switch **Automatic SIM switching** per SIM, rule counters) | yes | Normal (5 min) | *Network*; switching needs **write** *Network → Mobile → SIM switch* |
 | Impulse counter | yes | Fast (1 min) | default |
 | I/O scheduler | no | Normal (5 min) | default |
 | Speed test (start button, last result) | no | On/Off: read at start and after each test | default; starting a test needs **write** *System → Maintenance → Speed Test* |
@@ -105,8 +117,7 @@ enable them under *Device → Entities*). Turning it off removes them again.
 | Tailscale, Starlink | yes | Normal / Fast | default; the package must be installed |
 | VPN (OpenVPN, IPsec) | yes | Normal (5 min) | default |
 | Wi-Fi radios | no | Normal (5 min) | *Network* |
-| Modem firmware | no | Very rare (6 h) | default |
-| Services, Configuration profile | no | Rare (1 h) | default |
+| Service status, Configuration profile | no | Rare (1 h) | default |
 | Devices in the network (presence) | no, asks for consent | Fast (1 min) | *Network* (Wi-Fi clients); Wi-Fi hardware needed |
 | Wired devices (presence) | no, asks for consent | Normal (5 min, = scan interval) | read and **write** *Status → Network → Topology* (starts the network scan) |
 | Internet connections and failover order | no | Normal (5 min) | read *Network*; switching needs **write** *Network → WAN*, *Network → Mobile* and *Network → Failover* |

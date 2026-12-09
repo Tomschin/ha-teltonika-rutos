@@ -1,4 +1,4 @@
-"""Switches for Teltonika RutOS: internet connections on/off."""
+"""Switches for Teltonika RutOS: internet connections, SIM switching, FOTA."""
 
 from __future__ import annotations
 
@@ -10,11 +10,16 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import RutosConfigEntry
-from .catalog import EP_INTERFACES_CONFIG, GROUP_WAN_CONTROL
+from .catalog import (
+    EP_INTERFACES_CONFIG,
+    EP_SIM_SWITCH_CONFIG,
+    GROUP_SIM_SWITCH,
+    GROUP_WAN_CONTROL,
+)
 from .control import async_put
 from .coordinator import FirmwareCoordinator, RutosCoordinator
 from .entity import RutosEntity, RutosFotaEntity
-from .parse import WanLink
+from .parse import WanLink, sim_label
 
 PARALLEL_UPDATES = 1
 
@@ -69,6 +74,54 @@ class RutosWanSwitch(RutosEntity, SwitchEntity):
         await self._set(False)
 
 
+class RutosSimSwitchingSwitch(RutosEntity, SwitchEntity):
+    """Automatic SIM switching for one SIM (Network > Mobile > SIM switch)."""
+
+    _attr_translation_key = "sim_switching"
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_icon = "mdi:sim-alert"
+
+    def __init__(self, coordinator: RutosCoordinator, section: dict[str, Any]) -> None:
+        self._section_id = str(section["id"])
+        super().__init__(coordinator, f"sim_switching_{self._section_id}")
+        self._attr_translation_placeholders = {"name": sim_label(section)}
+
+    @property
+    def section(self) -> dict[str, Any] | None:
+        data = self.coordinator.data.raw.get(EP_SIM_SWITCH_CONFIG)
+        return next(
+            (
+                s
+                for s in data or []
+                if isinstance(s, dict) and str(s.get("id")) == self._section_id
+            ),
+            None,
+        )
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.section is not None
+
+    @property
+    def is_on(self) -> bool | None:
+        section = self.section
+        return str(section.get("enabled")) == "1" if section else None
+
+    async def _set(self, on: bool) -> None:
+        await async_put(
+            self.coordinator,
+            f"{EP_SIM_SWITCH_CONFIG}/{self._section_id}",
+            {"enabled": "1" if on else "0"},
+        )
+        await self.coordinator.async_reread_group(GROUP_SIM_SWITCH)
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._set(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._set(False)
+
+
 class RutosFotaSwitch(RutosFotaEntity, SwitchEntity):
     """FOTA on/off in the router (e.g. off on a slow connection)."""
 
@@ -111,3 +164,10 @@ async def async_setup_entry(
 
     add_new()
     entry.async_on_unload(coordinator.async_add_listener(add_new))
+    if GROUP_SIM_SWITCH in {g.key for g in coordinator.active_groups()}:
+        sections = coordinator.data.raw.get(EP_SIM_SWITCH_CONFIG)
+        async_add_entities(
+            RutosSimSwitchingSwitch(coordinator, s)
+            for s in sections or []
+            if isinstance(s, dict) and s.get("id")
+        )

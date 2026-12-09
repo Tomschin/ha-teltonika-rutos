@@ -101,7 +101,7 @@
     "step": {
       "init": {
         "title": "Router settings",
-        "description": "The features are grouped like the menus in the router's web interface. Choose a menu, then a feature, to set how often Home Assistant reads it from the router over your local network (no mobile data), or to switch it off.\n\nSubmitting a page saves at once. Close the dialog with X when you are done.",
+        "description": "Firmware updates come first. The other features are grouped like the menus in the router's web interface. Choose a menu, then a feature, to set how often Home Assistant reads it from the router over your local network (no mobile data), or to switch it off.\n\nSubmitting a page saves at once. Close the dialog with X when you are done.",
         "menu_options": {
           "status": "Status",
           "network": "Network",
@@ -143,7 +143,7 @@
       },
       "feature": {
         "title": "{name}",
-        "description": "{about}",
+        "description": "{about}\n\n{rights}",
         "data": {
           "speed": "Read speed",
           "home_follows_gps": "Move Home Assistant's home location with the router",
@@ -177,12 +177,29 @@
       },
       "firmware_updates": {
         "title": "Firmware updates",
-        "description": "Home Assistant never asks Teltonika itself: it asks the router what Teltonika's update server offers. **Check** at the bottom sets how often Home Assistant asks the router, not how often the router asks Teltonika.\n\n**Device update**\nRouter firmware, shown and installed with the firmware update entity.\nChannel: **{channel}** (set in the router; change it with the entity *Firmware update preference* on the router device, or switch FOTA off with the switch *FOTA*).\n\n**Modem update**\nNot implemented yet. If the feature *Modem firmware* (System) is on, an available update is shown; install it in the router under System → Firmware → Modem update.\n\n**Package updates**\nChecked for these installed packages (feature *Packages*, System):\n{packages}",
+        "description": "Home Assistant never asks Teltonika itself: it asks the router what Teltonika's update server offers. **Check** sets how often Home Assistant asks the router, not how often the router asks Teltonika. Tick below what to look for.\n\n{router}\n\n{modem}\n\n{packages}\n\n{rights}",
         "data": {
           "speed": "Check",
-          "no_packages": "- none (feature Packages is off or has no permission)",
+          "firmware_router": "Router firmware",
+          "modem_firmware": "Modem firmware",
+          "packages": "Packages",
+          "router_on": "**Router firmware**\nShown and installed with the update entity *Firmware*. Channel: **{channel}** (set in the router; change it with the entity *Firmware update preference*, or switch FOTA off with the switch *FOTA*).",
+          "router_off": "**Router firmware**: not looked for.",
+          "modem_on": "**Modem firmware**\nAn available update is shown; install it in the router under System → Firmware → Modem update (installing from Home Assistant is not implemented yet).",
+          "modem_off": "**Modem firmware**: not looked for.",
+          "modem_none": "**Modem firmware**: {reason}.",
+          "packages_on": "**Package updates**\nChecked for these installed packages:\n{packages}",
+          "packages_off": "**Package updates**: not looked for.",
+          "packages_none": "**Package updates**: {reason}.",
+          "no_packages": "- none found yet",
           "channel_unknown": "unknown (FOTA settings not readable)",
           "channel_off": "FOTA is off in the router: no update is looked for"
+        },
+        "data_description": {
+          "speed": "Off: no updates are looked for (router, modem and packages).",
+          "firmware_router": "New firmware for the router itself (FOTA).",
+          "modem_firmware": "New firmware for the mobile modem.",
+          "packages": "Updates of installed packages (Package Manager)."
         }
       },
       "clients_confirm": {
@@ -222,8 +239,8 @@
         "wan_control": "Internet connections and failover order (switching needs write access)",
         "internet_connection": "Internet connection (IPv4, IPv6, DNS online)",
         "failover": "Failover (which WAN is online)",
-        "sim_cards": "SIM cards (primary SIM, PIN lock)",
-        "sim_switch": "SIM switch (rule fail counters)",
+        "sim_cards": "SIM cards (default SIM, PIN lock)",
+        "sim_switch": "SIM switch (automatic switching per SIM)",
         "impulse_counter": "Impulse counter (digital input)",
         "io_scheduler": "I/O scheduler",
         "speedtest": "Speed test (last result)",
@@ -233,7 +250,7 @@
         "vpn": "VPN (OpenVPN, IPsec)",
         "wireless": "Wi-Fi radios",
         "modem_firmware": "Modem firmware",
-        "services": "Services (status of all router services)",
+        "services": "Service status (status of all router services)",
         "profiles": "Configuration profile",
         "system_usage": "System usage (RAM, flash, load)",
         "ports": "Ethernet ports (link, speed)",
@@ -244,7 +261,7 @@
         "samba": "Network shares (Samba)",
         "hotspot": "Hotspot",
         "rms": "RMS (Teltonika remote management)",
-        "firmware": "Firmware updates (check for new router firmware)"
+        "firmware": "Firmware updates (router, modem, packages)"
       }
     },
     "group_status": {
@@ -285,6 +302,18 @@
         "h": "h",
         "day": "day",
         "days": "days"
+      }
+    },
+    "rights": {
+      "options": {
+        "ok": "Rights: everything works",
+        "no_write": "Read only: changes from Home Assistant are refused",
+        "no_read": "No read right: this feature cannot be used",
+        "unknown": "Rights not checked (the router did not tell)",
+        "needs_read": "Read: {pages}",
+        "needs_write": "Write: {pages}",
+        "missing": "Missing: {pages}",
+        "where": "Rights are given in the router under System → Administration → User Settings (group of the user Home Assistant logs in with)."
       }
     }
   },
@@ -330,6 +359,9 @@
           "stable": "Stable (recommended)",
           "latest": "Latest (not widely tested)"
         }
+      },
+      "default_sim": {
+        "name": "Default SIM"
       }
     },
     "switch": {
@@ -338,6 +370,9 @@
       },
       "fota_enabled": {
         "name": "FOTA"
+      },
+      "sim_switching": {
+        "name": "Automatic SIM switching {name}"
       }
     },
     "device_tracker": {

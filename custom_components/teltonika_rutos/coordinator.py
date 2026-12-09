@@ -24,6 +24,7 @@ from .api import (
 )
 from .catalog import (
     CATALOG,
+    CONF_FIRMWARE_ROUTER,
     DEFAULT_FIRMWARE_TIER,
     DEFAULT_GROUPS,
     EP_FAILOVER_MEMBERS,
@@ -600,8 +601,11 @@ class FirmwareCoordinator(_BaseCoordinator[FirmwareState]):
 
     def __init__(self, hass: HomeAssistant, entry: RutosConfigEntry, api: RutosApi) -> None:
         tier = firmware_tier(entry.options)
-        # Check off: still read the FOTA settings at the default speed.
-        self.check_updates = tier is not None
+        # Check off (or router firmware unticked): still read the FOTA
+        # settings at the default speed.
+        self.check_updates = tier is not None and bool(
+            entry.options.get(CONF_FIRMWARE_ROUTER, True)
+        )
         self._check_interval = timedelta(
             seconds=tier_seconds(entry.options, tier or DEFAULT_FIRMWARE_TIER)
         )

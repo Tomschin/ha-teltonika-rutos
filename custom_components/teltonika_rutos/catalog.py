@@ -75,14 +75,22 @@ class Group:
     # Top menu of the router's web interface the feature is found under; the
     # options group the features the same way.
     menu: str = "network"
-    # Read right a router user needs beyond the default "user" group, as the
-    # menu path in System > Administration > Access Control.
-    right: str | None = None
+    # API paths the feature's entities write to (switches, selects, buttons);
+    # the options show whether the router user may write them.
+    writes: tuple[str, ...] = ()
+    # Offer "Sensors for all values" (only where the router has more values
+    # than the default sensors show).
+    all_values: bool = True
 
     @property
     def generic(self) -> bool:
         """Does this group get generic sensors?"""
         return not self.curated or self.extras
+
+    @property
+    def offers_all_values(self) -> bool:
+        """Is "Sensors for all values" offered for this group?"""
+        return self.generic and self.all_values
 
     def is_covered(self, path: str) -> bool:
         """Value already shown by a hand-made entity?"""
@@ -105,6 +113,8 @@ MENU_NETWORK = "network"
 MENU_SERVICES = "services"
 MENU_SYSTEM = "system"
 MENUS = (MENU_STATUS, MENU_NETWORK, MENU_SERVICES, MENU_SYSTEM)
+# Groups set on the "Firmware updates" page instead of a menu.
+MENU_FIRMWARE = "firmware"
 
 GROUP_MOBILE = "mobile"
 GROUP_GNSS = "gnss"
@@ -116,6 +126,9 @@ GROUP_CLIENTS = "clients"
 GROUP_CLIENTS_WIRED = "clients_wired"
 GROUP_WAN_CONTROL = "wan_control"
 GROUP_SPEEDTEST = "speedtest"
+GROUP_MODEM_FIRMWARE = "modem_firmware"
+GROUP_SIM_CARDS = "sim_cards"
+GROUP_SIM_SWITCH = "sim_switch"
 
 EP_PACKAGES = "package_manager/all_packages/status"
 EP_WIFI_INTERFACES = "wireless/interfaces/status"
@@ -132,6 +145,9 @@ EP_SPEEDTEST_STATUS = "speedtest/status"
 EP_MODEM_FW = "firmware/modem/status"
 EP_MODEM_FW_UPDATES = "firmware/modem/updates/status"
 EP_MODEM_FW_PROGRESS = "firmware/modem/progress/status"
+EP_SIM_CARDS_STATUS = "sim_cards/status"
+EP_SIM_CARDS_CONFIG = "sim_cards/config"
+EP_SIM_SWITCH_CONFIG = "sim_switch/config"
 
 # Raw modem fields behind the hand-made modem sensors (see parse.MODEM_FIELDS).
 _MODEM_COVERED = {
@@ -146,6 +162,7 @@ CATALOG: tuple[Group, ...] = (
         hardware="mobile",
         curated=True,
         covered=frozenset(_MODEM_COVERED),
+        writes=("modems/{modem_id}/actions/restart_connection",),
     ),
     Group(
         GROUP_GNSS,
@@ -168,12 +185,18 @@ CATALOG: tuple[Group, ...] = (
         curated=True,
         covered=frozenset({"value", "hr_state", "io_name", "direction", "custom_name"}),
     ),
-    Group(GROUP_PACKAGES, (EP_PACKAGES,), right="System → Package Manager", menu=MENU_SYSTEM, interval=6 * 3600, curated=True, extras=False),
+    Group(
+        GROUP_PACKAGES,
+        (EP_PACKAGES,),
+        menu=MENU_FIRMWARE,
+        interval=6 * 3600,
+        curated=True,
+        extras=False,
+    ),
     # Devices in the network (presence): Wi-Fi clients, names from DHCP leases.
     Group(
         GROUP_CLIENTS,
         (EP_WIFI_INTERFACES, EP_DHCP_LEASES),
-        right="Network",
         menu=MENU_STATUS,
         hardware="wifi",
         default=False,
@@ -186,7 +209,7 @@ CATALOG: tuple[Group, ...] = (
     Group(
         GROUP_CLIENTS_WIRED,
         (EP_TOPOLOGY_SCAN,),
-        right="Status → Network → Topology",
+        writes=("topology/actions/start_scan",),
         menu=MENU_STATUS,
         interval=300,
         default=False,
@@ -199,7 +222,7 @@ CATALOG: tuple[Group, ...] = (
     Group(
         GROUP_WAN_CONTROL,
         (EP_INTERFACES_CONFIG, EP_FAILOVER_RULES, EP_FAILOVER_POLICIES, EP_FAILOVER_MEMBERS),
-        right="Network",
+        writes=(EP_INTERFACES_CONFIG, EP_FAILOVER_MEMBERS),
         interval=300,
         default=False,
         curated=True,
@@ -210,26 +233,29 @@ CATALOG: tuple[Group, ...] = (
         "internet_connection",
         ("internet_connection/status",),
         enabled=("*",),
+        all_values=False,
     ),
     Group(
         "failover",
         ("failover/status",),
-        right="Network",
         enabled=("*.online", "*.status"),
     ),
+    # Default SIM: a select (writes the SIM card settings).
     Group(
-        "sim_cards",
-        ("sim_cards/status",),
+        GROUP_SIM_CARDS,
+        (EP_SIM_CARDS_STATUS,),
         interval=300,
         hardware="mobile",
         enabled=("*.primary",),
+        writes=(EP_SIM_CARDS_CONFIG,),
     ),
+    # Automatic SIM switching per SIM: switches (settings), rule counters.
     Group(
-        "sim_switch",
-        ("sim_switch/status",),
-        right="Network",
+        GROUP_SIM_SWITCH,
+        ("sim_switch/status", EP_SIM_SWITCH_CONFIG),
         interval=300,
         hardware="mobile",
+        writes=(EP_SIM_SWITCH_CONFIG,),
     ),
     Group(
         "impulse_counter",
@@ -254,6 +280,7 @@ CATALOG: tuple[Group, ...] = (
         (EP_SPEEDTEST_STATUS,),
         menu=MENU_SYSTEM,
         on_demand=True,
+        writes=("speedtest/actions/start",),
         default=False,
         enabled=("*:avgDownloadSpeed", "*:avgUploadSpeed", "*:isp", "*:state"),
         meta=(
@@ -278,7 +305,7 @@ CATALOG: tuple[Group, ...] = (
         package=True,
         enabled=("*.status", "*.message"),
     ),
-    Group("starlink", ("starlink/status",), menu=MENU_SERVICES, package=True, enabled=("*",)),
+    Group("starlink", ("starlink/status",), menu=MENU_STATUS, package=True, enabled=("*",)),
     Group(
         "vpn",
         ("openvpn/status", "ipsec/status"),
@@ -289,16 +316,15 @@ CATALOG: tuple[Group, ...] = (
     Group(
         "wireless",
         ("wireless/devices/status",),
-        right="Network",
         interval=300,
         hardware="wifi",
         default=False,
         enabled=("*.up", "*.channel"),
     ),
     Group(
-        "modem_firmware",
+        GROUP_MODEM_FIRMWARE,
         (EP_MODEM_FW, EP_MODEM_FW_UPDATES, EP_MODEM_FW_PROGRESS),
-        menu=MENU_SYSTEM,
+        menu=MENU_FIRMWARE,
         interval=6 * 3600,
         hardware="mobile",
         default=False,
@@ -306,6 +332,7 @@ CATALOG: tuple[Group, ...] = (
         # Version and update notice: update entity (display only).
         curated=True,
         covered=frozenset({"version", "update_exists"}),
+        all_values=False,
     ),
     Group(
         "services",
@@ -322,6 +349,7 @@ CATALOG: tuple[Group, ...] = (
         interval=3600,
         default=False,
         enabled=("*",),
+        all_values=False,
     ),
     # --- added with the full API dump (RutOS 7.26, API v1.18) ---
     Group(
@@ -398,6 +426,7 @@ CATALOG: tuple[Group, ...] = (
         package=True,
         default=False,
         enabled=("*:running",),
+        all_values=False,
     ),
     Group(
         "hotspot",
@@ -407,18 +436,38 @@ CATALOG: tuple[Group, ...] = (
         package=True,
         default=False,
         enabled=("*",),
+        all_values=False,
     ),
     Group(
         "rms",
         ("rms/status",),
-        menu=MENU_SYSTEM,
+        menu=MENU_SERVICES,
         interval=300,
         default=False,
         enabled=("*",),
+        all_values=False,
     ),
 )
 
 GROUPS_BY_KEY = {g.key: g for g in CATALOG}
+# Order of the features in each menu: as in the router's menu (fixed, so a
+# feature does not move when it is switched on or off).
+FEATURE_ORDER = (
+    # Status
+    "clients", "clients_wired", "services", "data_usage", "starlink",
+    # Network
+    "mobile", "sim_cards", "sim_switch", "data_limit", "wan", "wan_control",
+    "wireless", "failover", "network_devices", "ports", "dot1x", "internet_connection",
+    # Services
+    "rms", "vpn", "tailscale", "sms_storage", "io", "io_scheduler", "impulse_counter",
+    "samba", "gnss", "hotspot", "ddns",
+    # System
+    "system_usage", "profiles", "speedtest",
+)
+# Generic values with a better name than the one made from endpoint and path.
+VALUE_NAMES = {f"{EP_MODEM_FW_PROGRESS}:status": "Modem update status"}
+# Groups switched on the "Firmware updates" page.
+FIRMWARE_GROUPS = (GROUP_MODEM_FIRMWARE, GROUP_PACKAGES)
 GROUP_KEYS = [g.key for g in CATALOG]
 DEFAULT_GROUPS = [g.key for g in CATALOG if g.default]
 # Groups that existed before the catalog (0.1.0); used to tell which groups a
@@ -473,9 +522,14 @@ def group_tier(options: Mapping[str, Any], group: Group) -> int:
 
 
 # How often the integration asks the router whether new firmware is offered
-# (router and modem); speed_firmware = a speed, or 0 for never.
+# (router, modem, packages); speed_firmware = a speed, or 0 for never.
 FIRMWARE_KEY = "firmware"
 DEFAULT_FIRMWARE_TIER = 3
+# Look for new router firmware (FOTA); off: only the FOTA settings are read.
+CONF_FIRMWARE_ROUTER = "firmware_router"
+# Router-side writes of the firmware page's entities.
+FIRMWARE_WRITES = ("firmware/actions/fota_download", "firmware/actions/upgrade", "fota/config")
+FIRMWARE_READS = ("fota/config", "firmware/device/updates/status")
 
 
 def firmware_tier(options: Mapping[str, Any]) -> int | None:

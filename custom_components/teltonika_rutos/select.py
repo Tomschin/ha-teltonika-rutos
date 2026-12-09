@@ -1,4 +1,4 @@
-"""Selects for Teltonika RutOS: which internet connection is used first."""
+"""Selects for Teltonika RutOS: first internet connection, default SIM, FOTA channel."""
 
 from __future__ import annotations
 
@@ -11,12 +11,19 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import RutosConfigEntry
-from .catalog import EP_FAILOVER_MEMBERS, EP_INTERFACES_CONFIG, GROUP_WAN_CONTROL
+from .catalog import (
+    EP_FAILOVER_MEMBERS,
+    EP_INTERFACES_CONFIG,
+    EP_SIM_CARDS_CONFIG,
+    EP_SIM_CARDS_STATUS,
+    GROUP_SIM_CARDS,
+    GROUP_WAN_CONTROL,
+)
 from .const import DOMAIN, FIRMWARE_CHANNELS
 from .control import async_put
 from .coordinator import FirmwareCoordinator, RutosCoordinator
 from .entity import RutosEntity, RutosFotaEntity
-from .parse import primary_link, reorder_metrics, to_float
+from .parse import primary_link, reorder_metrics, sim_label, to_float
 
 PARALLEL_UPDATES = 1
 
@@ -89,6 +96,55 @@ class RutosPrimaryWanSelect(RutosEntity, SelectEntity):
         await self.coordinator.async_reread_group(GROUP_WAN_CONTROL)
 
 
+class RutosDefaultSimSelect(RutosEntity, SelectEntity):
+    """Default SIM of a modem (Network > Mobile > General, "Set as default SIM")."""
+
+    _attr_translation_key = "default_sim"
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_icon = "mdi:sim"
+
+    def __init__(self, coordinator: RutosCoordinator, modem: str) -> None:
+        super().__init__(coordinator, f"default_sim_{modem}")
+        self._modem = modem
+
+    def _sims(self) -> list[dict[str, Any]]:
+        data = self.coordinator.data.raw.get(EP_SIM_CARDS_STATUS)
+        return [
+            s
+            for s in data or []
+            if isinstance(s, dict) and str(s.get("modem")) == self._modem and s.get("section_name")
+        ]
+
+    @property
+    def available(self) -> bool:
+        return super().available and bool(self._sims())
+
+    @property
+    def options(self) -> list[str]:
+        return [sim_label(s) for s in self._sims()]
+
+    @property
+    def current_option(self) -> str | None:
+        return next(
+            (sim_label(s) for s in self._sims() if str(s.get("primary")) == "1"), None
+        )
+
+    async def async_select_option(self, option: str) -> None:
+        sim = next((s for s in self._sims() if sim_label(s) == option), None)
+        if sim is None:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="action_failed",
+                translation_placeholders={"error": option},
+            )
+        await async_put(
+            self.coordinator,
+            f"{EP_SIM_CARDS_CONFIG}/{sim['section_name']}",
+            {"primary": "1"},
+        )
+        await self.coordinator.async_reread_group(GROUP_SIM_CARDS)
+
+
 class RutosFotaChannelSelect(RutosFotaEntity, SelectEntity):
     """Which firmware the router's FOTA offers: stable or latest."""
 
@@ -114,8 +170,15 @@ async def async_setup_entry(
     entry: RutosConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up the select while WAN control is selected."""
+    """Set up the selects of the selected features."""
     coordinator = entry.runtime_data.coordinator
     async_add_entities([RutosFotaChannelSelect(entry.runtime_data.firmware, coordinator)])
-    if GROUP_WAN_CONTROL in {g.key for g in coordinator.active_groups()}:
+    active = {g.key for g in coordinator.active_groups()}
+    if GROUP_WAN_CONTROL in active:
         async_add_entities([RutosPrimaryWanSelect(coordinator)])
+    if GROUP_SIM_CARDS in active:
+        sims = coordinator.data.raw.get(EP_SIM_CARDS_STATUS)
+        modems = {
+            str(s["modem"]) for s in sims or [] if isinstance(s, dict) and s.get("modem")
+        }
+        async_add_entities(RutosDefaultSimSelect(coordinator, m) for m in sorted(modems))

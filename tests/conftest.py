@@ -1,6 +1,6 @@
 """Test setup: load the integration's pure modules without Home Assistant.
 
-parse.py, catalog.py and redact.py import nothing from Home Assistant, so they
+parse.py, catalog.py, rights.py and redact.py import nothing from Home Assistant, so they
 are loaded straight from the source folder under the package name ``rutos``
 (the package ``__init__`` needs Home Assistant and is skipped).
 """
@@ -38,6 +38,7 @@ sys.modules.setdefault("rutos", package)
 redact = _load("redact")
 parse = _load("parse")
 catalog = _load("catalog")
+rights = _load("rights")
 
 
 def load_fixture(model: str, endpoint: str) -> Any:

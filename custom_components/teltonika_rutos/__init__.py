@@ -54,6 +54,7 @@ from .const import (
 from .coordinator import FirmwareCoordinator, RutosCoordinator
 from .entity import router_device_info
 from .home import async_setup_home_follow
+from .rights import page
 from .scan import TopologyScanner
 
 PLATFORMS: list[Platform] = [
@@ -269,7 +270,8 @@ def _update_permission_issue(
         translation_placeholders={
             "router": entry.title,
             "no_permission": "".join(
-                f"\n- {names.get(g, g)}: {GROUPS_BY_KEY[g].right or '?'}"
+                f"\n- {names.get(g, g)}: "
+                f"{', '.join(dict.fromkeys(page(ep) for ep in GROUPS_BY_KEY[g].endpoints))}"
                 for g in blocked[STATUS_NO_PERMISSION]
             )
             or " -",

@@ -44,17 +44,25 @@ from .api import (
     RutosPermissionError,
 )
 from .catalog import (
+    CONF_FIRMWARE_ROUTER,
     CONF_SPEED_PREFIX,
     CONF_TIER_PREFIX,
     DEFAULT_FIRMWARE_TIER,
     DEFAULT_TIER_SECONDS,
     EP_PACKAGES,
+    FEATURE_ORDER,
+    FIRMWARE_GROUPS,
     FIRMWARE_KEY,
+    FIRMWARE_READS,
+    FIRMWARE_WRITES,
     GROUP_GNSS,
+    GROUP_MODEM_FIRMWARE,
+    GROUP_PACKAGES,
     GROUPS_BY_KEY,
-    MENU_SYSTEM,
     MENUS,
     SELECTABLE,
+    STATUS_NO_DATA,
+    STATUS_NO_PERMISSION,
     STATUS_OK,
     TIER_OPTIONS,
     TIERS,
@@ -93,6 +101,14 @@ from .parse import (
     normalize_path,
     parse_device,
     resolve_path,
+)
+from .rights import (
+    EP_ACLS,
+    RIGHTS_NO_READ,
+    RIGHTS_NO_WRITE,
+    RIGHTS_OK,
+    check,
+    parse_acls,
 )
 
 USER_SCHEMA = vol.Schema(
@@ -280,6 +296,8 @@ class RutosOptionsFlow(OptionsFlow):
         self._enabled: set[str] = set()
         self._consented = False
         self._feature = ""
+        # The router user's rights (users/acls/options); None if not readable.
+        self._acls: dict[str, set[str]] | None = None
 
     def __getattr__(self, name: str) -> Any:
         """Menu buttons lead to async_step_menu_<menu> / _feature_<key>."""
@@ -309,6 +327,12 @@ class RutosOptionsFlow(OptionsFlow):
             g for g in self._available if self._status.get(g, STATUS_OK) in SELECTABLE
         ]
         self._enabled = runtime.coordinator.enabled_groups() if runtime else set(GROUPS)
+        self._acls = None
+        if runtime:
+            try:
+                self._acls = parse_acls(await runtime.api.get(EP_ACLS))
+            except RutosError as err:
+                LOGGER.debug("Rights of the router user not readable: %s", err)
         for category in ("selector", "options"):
             self._tr.update(
                 await async_get_translations(
@@ -322,7 +346,8 @@ class RutosOptionsFlow(OptionsFlow):
                 f"{CONF_TIER_PREFIX}{n}": str(tier_seconds(current, n)) for n in TIERS
             },
             SECTION_FIRMWARE: {
-                CONF_FIRMWARE_CHANNEL: current.get(CONF_FIRMWARE_CHANNEL, DEFAULT_FIRMWARE_CHANNEL)
+                CONF_FIRMWARE_CHANNEL: current.get(CONF_FIRMWARE_CHANNEL, DEFAULT_FIRMWARE_CHANNEL),
+                CONF_FIRMWARE_ROUTER: bool(current.get(CONF_FIRMWARE_ROUTER, True)),
             },
             FIRMWARE_SPEED: str(fw_tier) if fw_tier else SPEED_OFF,
         }
@@ -379,16 +404,55 @@ class RutosOptionsFlow(OptionsFlow):
         return self._draft[f"{CONF_SPEED_PREFIX}{key}"]
 
     def _features(self, menu: str) -> list[str]:
-        """Features of a top menu: on first, then off, then not available."""
+        """Features of a top menu, in the order of the router's menu."""
         keys = [k for k in self._available if GROUPS_BY_KEY[k].menu == menu]
-        if menu == MENU_SYSTEM:
-            keys.append(FIRMWARE_KEY)
+        rank = {key: n for n, key in enumerate(FEATURE_ORDER)}
+        return sorted(keys, key=lambda k: rank.get(k, len(rank)))
 
-        def order(key: str) -> int:
-            speed = self._speed(key)
-            return 2 if speed is None else 1 if speed == SPEED_OFF else 0
+    def _rights(
+        self, reads: tuple[str, ...], writes: tuple[str, ...], readable: bool | None
+    ) -> str:
+        """Box at the bottom of a page: rights needed, and whether they are there."""
+        result = check(reads, writes, self._acls, readable)
+        kind = {
+            RIGHTS_OK: "success",
+            RIGHTS_NO_WRITE: "warning",
+            RIGHTS_NO_READ: "error",
+        }.get(result.state, "info")
 
-        return sorted(keys, key=order)
+        def text(key: str, default: str) -> str:
+            return self._text(f"selector.rights.options.{key}", default)
+
+        lines = [f"<b>{text(result.state, result.state)}</b>"]
+        lines.append(
+            text("needs_read", "Read: {pages}").format(pages=", ".join(result.read_pages))
+        )
+        if result.write_pages:
+            lines.append(
+                text("needs_write", "Write: {pages}").format(
+                    pages=", ".join(result.write_pages)
+                )
+            )
+        if result.missing:
+            lines.append(
+                text("missing", "Missing: {pages}").format(pages=", ".join(result.missing))
+            )
+        if result.state != RIGHTS_OK:
+            lines.append(text("where", "Rights: System → Administration → User Settings"))
+        return f'<ha-alert alert-type="{kind}">{"<br>".join(lines)}</ha-alert>'
+
+    def _readable(self, key: str) -> bool | None:
+        """Could the router read this feature when it was probed?"""
+        status = self._status.get(key)
+        if status == STATUS_NO_PERMISSION:
+            return False
+        if status in (STATUS_OK, STATUS_NO_DATA):
+            return True
+        return None
+
+    def _group_rights(self, key: str) -> str:
+        group = GROUPS_BY_KEY[key]
+        return self._rights(group.endpoints, group.writes, self._readable(key))
 
     def _save(self) -> None:
         """Store the draft; the integration reloads with it."""
@@ -403,7 +467,13 @@ class RutosOptionsFlow(OptionsFlow):
         """Overview: the router's top menus, then the read intervals."""
         if self._draft is None:
             await self._load()
-        menu: dict[str, str] = {}
+        # Firmware updates first: the reason most people use this integration.
+        menu: dict[str, str] = {
+            f"{STEP_FEATURE_PREFIX}{FIRMWARE_KEY}": (
+                f"{self._feature_name(FIRMWARE_KEY, True)}: "
+                f"{self._speed_label(self._draft[FIRMWARE_SPEED])}"
+            )
+        }
         for name in MENUS:
             features = self._features(name)
             if not features:
@@ -434,7 +504,7 @@ class RutosOptionsFlow(OptionsFlow):
     async def _back(self) -> ConfigFlowResult:
         """After a feature page: back to the list it came from."""
         if self._feature == FIRMWARE_KEY:
-            return await self._show_menu(MENU_SYSTEM)
+            return await self.async_step_init()
         return await self._show_menu(GROUPS_BY_KEY[self._feature].menu)
 
     async def async_step_feature(
@@ -454,7 +524,9 @@ class RutosOptionsFlow(OptionsFlow):
                 speed = user_input[CONF_SPEED]
                 self._draft[speed_key] = speed
                 values = self._draft[values_key]
-                values[all_key] = bool(user_input.get(CONF_ALL_VALUES))
+                values[all_key] = group.offers_all_values and bool(
+                    user_input.get(CONF_ALL_VALUES)
+                )
                 if key == GROUP_GNSS:
                     values[CONF_HOME_FOLLOWS_GPS] = bool(user_input.get(CONF_HOME_FOLLOWS_GPS))
                 if (
@@ -468,7 +540,11 @@ class RutosOptionsFlow(OptionsFlow):
             return await self._back()
 
         name = self._feature_name(key)
-        placeholders = {"name": self._feature_name(key, True), "about": name}
+        placeholders = {
+            "name": self._feature_name(key, True),
+            "about": name,
+            "rights": self._group_rights(key),
+        }
         if key not in self._selectable:
             placeholders["about"] = f"{name}\n\n{self._unavailable(key)}."
             return self.async_show_form(
@@ -485,7 +561,7 @@ class RutosOptionsFlow(OptionsFlow):
             schema[
                 vol.Required(CONF_HOME_FOLLOWS_GPS, default=values[CONF_HOME_FOLLOWS_GPS])
             ] = BooleanSelector()
-        if group.generic:
+        if group.offers_all_values:
             schema[vol.Required(CONF_ALL_VALUES, default=values[all_key])] = BooleanSelector()
         return self.async_show_form(
             step_id="feature",
@@ -503,25 +579,70 @@ class RutosOptionsFlow(OptionsFlow):
             )
         )
 
+    def _firmware_groups(self) -> list[str]:
+        """Modem firmware and packages, if this router can deliver them."""
+        return [g for g in FIRMWARE_GROUPS if g in self._selectable]
+
     async def _firmware(self, user_input: dict[str, Any] | None) -> ConfigFlowResult:
-        """How often to look for new firmware, and which channel."""
+        """One page for all updates: how often to look, and for what."""
         assert self._draft is not None
+        section = self._draft[SECTION_FIRMWARE]
+        groups = self._firmware_groups()
         if user_input is not None:
-            self._draft[FIRMWARE_SPEED] = user_input[CONF_SPEED]
+            speed = user_input[CONF_SPEED]
+            self._draft[FIRMWARE_SPEED] = speed
+            section[CONF_FIRMWARE_ROUTER] = bool(user_input.get(CONF_FIRMWARE_ROUTER, True))
+            for key in groups:
+                on = speed != SPEED_OFF and bool(user_input.get(key))
+                self._draft[f"{CONF_SPEED_PREFIX}{key}"] = speed if on else SPEED_OFF
             self._save()
             return await self._back()
+        checking = self._draft[FIRMWARE_SPEED] != SPEED_OFF
+        schema: dict[Any, Any] = {
+            vol.Required(CONF_SPEED, default=self._draft[FIRMWARE_SPEED]): self._speed_selector(),
+            vol.Required(
+                CONF_FIRMWARE_ROUTER, default=section[CONF_FIRMWARE_ROUTER]
+            ): BooleanSelector(),
+        }
+        for key in groups:
+            schema[vol.Required(key, default=self._speed(key) != SPEED_OFF)] = BooleanSelector()
+        prefix = "options.step.firmware_updates.data"
+
+        def part(key: str, on: bool, default: str) -> str:
+            return self._text(f"{prefix}.{key}_{'on' if on else 'off'}", default)
+
+        router_on = checking and section[CONF_FIRMWARE_ROUTER]
+        router = part("router", router_on, "Router firmware").format(channel=self._channel())
+        modem = ""  # router without a modem: nothing to say
+        if GROUP_MODEM_FIRMWARE in groups:
+            modem_on = checking and self._speed(GROUP_MODEM_FIRMWARE) != SPEED_OFF
+            modem = part("modem", modem_on, "Modem firmware")
+        elif GROUP_MODEM_FIRMWARE in self._available:
+            modem = self._text(f"{prefix}.modem_none", "-").format(
+                reason=self._unavailable(GROUP_MODEM_FIRMWARE)
+            )
+        packages = ""
+        if GROUP_PACKAGES in groups:
+            packages_on = checking and self._speed(GROUP_PACKAGES) != SPEED_OFF
+            packages = part("packages", packages_on, "Packages").format(
+                packages=self._packages()
+            )
+        elif GROUP_PACKAGES in self._available:
+            packages = self._text(f"{prefix}.packages_none", "-").format(
+                reason=self._unavailable(GROUP_PACKAGES)
+            )
+        reads = list(FIRMWARE_READS)
+        for key in FIRMWARE_GROUPS:
+            if key in self._available:
+                reads.extend(GROUPS_BY_KEY[key].endpoints)
         return self.async_show_form(
             step_id=SECTION_FIRMWARE,
-            data_schema=vol.Schema(
-                {
-                    vol.Required(
-                        CONF_SPEED, default=self._draft[FIRMWARE_SPEED]
-                    ): self._speed_selector(),
-                }
-            ),
+            data_schema=vol.Schema(schema),
             description_placeholders={
-                "packages": self._packages(),
-                "channel": self._channel(),
+                "router": router,
+                "modem": modem,
+                "packages": packages,
+                "rights": self._rights(tuple(reads), FIRMWARE_WRITES, None),
             },
         )
 
@@ -636,7 +757,7 @@ class RutosOptionsFlow(OptionsFlow):
                     options[speed_key] = int(speed)
             values = user_input.get(f"{SECTION_GROUP_PREFIX}{key}") or {}
             all_key = f"{CONF_ALL_VALUES_PREFIX}{key}"
-            if values.get(all_key):
+            if values.get(all_key) and group.offers_all_values:
                 options[all_key] = True
             else:
                 options.pop(all_key, None)

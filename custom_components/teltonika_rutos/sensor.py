@@ -30,7 +30,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import RutosConfigEntry
-from .catalog import Group
+from .catalog import VALUE_NAMES, Group
 from .const import (
     CONF_ENDPOINT,
     CONF_PATH,
@@ -387,7 +387,7 @@ class RutosGenericSensor(RutosEntity, SensorEntity):
         super().__init__(coordinator, f"g_{group.key}_{endpoint}:{path}")
         self._endpoint = endpoint
         self._path = path
-        self._attr_name = generic_name(endpoint, path)
+        self._attr_name = VALUE_NAMES.get(f"{endpoint}:{path}") or generic_name(endpoint, path)
         self._attr_entity_registry_enabled_default = group.is_enabled_field(endpoint, path)
         self._meta = group.field_meta(path)
         if self._meta:

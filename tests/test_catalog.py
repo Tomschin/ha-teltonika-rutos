@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from conftest import SOURCE, catalog, redact
+from conftest import SOURCE, catalog, redact, rights
 
 
 def _strings(name: str) -> dict:
@@ -80,7 +80,16 @@ def test_options_pages_have_texts():
         tiers = steps["read_intervals"]["data"]
         assert set(tiers) == {f"tier_{n}" for n in catalog.TIERS}
         assert "speed" in steps["firmware_updates"]["data"]
-        assert "{channel}" in steps["firmware_updates"]["description"]
+        firmware = steps["firmware_updates"]
+        for part in ("{router}", "{modem}", "{packages}", "{rights}"):
+            assert part in firmware["description"], (name, part)
+        assert "{channel}" in firmware["data"]["router_on"]
+        assert "{packages}" in firmware["data"]["packages_on"]
+        for field in ("firmware_router", *catalog.FIRMWARE_GROUPS):
+            assert field in firmware["data"], (name, field)
+        assert "{rights}" in feature["description"]
+        rights = _strings(name)["selector"]["rights"]["options"]
+        assert {"ok", "no_read", "no_write", "unknown", "where"} <= set(rights)
         assert "firmware" in _strings(name)["selector"]["groups"]["options"]
 
 
@@ -90,7 +99,12 @@ def test_read_speeds():
     assert catalog.default_tier(by_key[catalog.GROUP_PACKAGES]) == 6
     for n, seconds in catalog.DEFAULT_TIER_SECONDS.items():
         assert seconds in catalog.TIER_OPTIONS[n]
-    assert all(g.menu in catalog.MENUS for g in catalog.CATALOG)
+    assert all(g.menu in (*catalog.MENUS, catalog.MENU_FIRMWARE) for g in catalog.CATALOG)
+    in_menus = {g.key for g in catalog.CATALOG if g.menu in catalog.MENUS}
+    assert in_menus == set(catalog.FEATURE_ORDER)
+    assert {g.key for g in catalog.CATALOG if g.menu == catalog.MENU_FIRMWARE} == set(
+        catalog.FIRMWARE_GROUPS
+    )
     assert catalog.firmware_tier({}) == 3
     assert catalog.firmware_tier({"speed_firmware": 0}) is None
     assert catalog.firmware_tier({"speed_firmware": 5}) == 5
@@ -117,3 +131,39 @@ def test_speedtest_speed_is_bytes_per_second():
     assert meta.unit == "Mbit/s"
     # 32822344 B/s from a RUTC50 test = about 262.6 Mbit/s
     assert round(32822344 * meta.scale, 1) == 262.6
+
+
+def test_rights_check():
+    acls = rights.parse_acls(
+        {"api": {"/sim_cards/*": ["read"], "/modems/*": ["read", "write"], "/x": "y"}}
+    )
+    assert acls == {"/sim_cards/*": {"read"}, "/modems/*": {"read", "write"}}
+    assert rights.allowed(acls, "modems/{modem_id}/actions/switch_sim", "write")
+    assert rights.allowed(acls, "sim_cards/status", "read")
+    assert not rights.allowed(acls, "sim_cards/config", "write")
+    group = catalog.GROUPS_BY_KEY[catalog.GROUP_SIM_CARDS]
+    result = rights.check(group.endpoints, group.writes, acls)
+    assert result.state == rights.RIGHTS_NO_WRITE
+    assert result.missing == ("Network → Mobile → SIM",)
+    assert rights.check(("gps/position/status",), (), acls).state == rights.RIGHTS_NO_READ
+    assert rights.check(("modems/status",), (), acls).state == rights.RIGHTS_OK
+    assert rights.check(("modems/status",), (), None).state == rights.RIGHTS_UNKNOWN
+    assert rights.check(("modems/status",), (), None, False).state == rights.RIGHTS_NO_READ
+    # Every path the integration reads or writes has a router page.
+    for g in catalog.CATALOG:
+        for path in (*g.endpoints, *g.writes):
+            assert "→" in rights.page(path), path
+
+
+def test_sim_label():
+    from conftest import parse
+
+    assert parse.sim_label({"sim": "2"}) == "SIM 2"
+    assert parse.sim_label({"position": "3", "esim_profile": "1"}) == "eSIM 1"
+
+
+def test_all_values_only_where_there_are_more_values():
+    by_key = catalog.GROUPS_BY_KEY
+    for key in ("internet_connection", "samba", "hotspot", "rms", "profiles", "modem_firmware"):
+        assert not by_key[key].offers_all_values, key
+    assert by_key["mobile"].offers_all_values

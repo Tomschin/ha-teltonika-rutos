@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ipaddress
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -1033,3 +1034,13 @@ def parse_fota(data: Any) -> FotaConfig | None:
         latest=_flag(data.get("latest")),
         notify=_flag(data.get("notify")),
     )
+
+
+def sim_label(sim: Mapping[str, Any]) -> str:
+    """Name of a SIM slot as the router shows it: "SIM 1", "SIM 2", "eSIM 1".
+
+    Works for ``sim_cards/status`` (``sim``) and the SIM settings (``position``).
+    """
+    if sim.get("esim_profile"):
+        return f"eSIM {sim['esim_profile']}"
+    return f"SIM {sim.get('sim') or sim.get('position') or '?'}"
