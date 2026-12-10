@@ -12,18 +12,35 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import RutosConfigEntry
 from .catalog import (
+    DEVICE_FIRMWARE,
     EP_FAILOVER_MEMBERS,
     EP_INTERFACES_CONFIG,
     EP_SIM_CARDS_CONFIG,
     EP_SIM_CARDS_STATUS,
     GROUP_SIM_CARDS,
     GROUP_WAN_CONTROL,
+    TIERS,
+    Group,
+    firmware_tier,
+    group_tier,
+    option_section,
+    tier_seconds,
+    with_firmware_speed,
+    with_speed,
 )
 from .const import DOMAIN, FIRMWARE_CHANNELS
 from .control import async_put
 from .coordinator import FirmwareCoordinator, RutosCoordinator
 from .entity import RutosEntity, RutosFotaEntity
 from .parse import primary_link, reorder_metrics, sim_label, to_float
+from .settings import (
+    RutosSettingEntity,
+    alone_on_device,
+    async_feature_names,
+    setting_groups,
+)
+
+SPEEDS = [f"tier_{n}" for n in TIERS]
 
 PARALLEL_UPDATES = 1
 
@@ -165,6 +182,60 @@ class RutosFotaChannelSelect(RutosFotaEntity, SelectEntity):
         await self._async_write("latest", option == "latest")
 
 
+class RutosSpeedSelect(RutosSettingEntity, SelectEntity):
+    """Read speed of a feature. Kept while the feature is switched off; how
+    long each speed is, is set in the options (Read intervals)."""
+
+    _attr_options = SPEEDS
+
+    def __init__(
+        self, coordinator: RutosCoordinator, group: Group, name: str, alone: bool
+    ) -> None:
+        super().__init__(
+            coordinator, f"set_{group.key}_speed", option_section(group.key), "" if alone else name
+        )
+        self._feature = group
+        self._attr_translation_key = "read_speed" if alone else "read_speed_of"
+
+    @property
+    def current_option(self) -> str:
+        return f"tier_{group_tier(self._options, self._feature)}"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """How long the speed is right now, in seconds."""
+        tier = group_tier(self._options, self._feature)
+        return {"interval_seconds": tier_seconds(self._options, tier)}
+
+    async def async_select_option(self, option: str) -> None:
+        tier = int(option.removeprefix("tier_"))
+        self._save(with_speed(self._options, self._feature, tier))
+
+
+class RutosUpdateCheckSelect(RutosSettingEntity, SelectEntity):
+    """How often to look for router/modem firmware and package updates."""
+
+    _attr_options = ["off", *SPEEDS]  # noqa: RUF012
+    _attr_translation_key = "update_check"
+
+    def __init__(self, coordinator: RutosCoordinator) -> None:
+        super().__init__(coordinator, "set_firmware_speed", DEVICE_FIRMWARE)
+
+    @property
+    def current_option(self) -> str:
+        tier = firmware_tier(self._options)
+        return "off" if tier is None else f"tier_{tier}"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        tier = firmware_tier(self._options)
+        return {"interval_seconds": tier_seconds(self._options, tier) if tier else None}
+
+    async def async_select_option(self, option: str) -> None:
+        tier = None if option == "off" else int(option.removeprefix("tier_"))
+        self._save(with_firmware_speed(self._options, tier))
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: RutosConfigEntry,
@@ -173,6 +244,17 @@ async def async_setup_entry(
     """Set up the selects of the selected features."""
     coordinator = entry.runtime_data.coordinator
     async_add_entities([RutosFotaChannelSelect(entry.runtime_data.firmware, coordinator)])
+    # Settings on the device pages.
+    names = await async_feature_names(hass)
+    settings: list[SelectEntity] = [RutosUpdateCheckSelect(coordinator)]
+    settings.extend(
+        RutosSpeedSelect(
+            coordinator, group, names.get(group.key, group.key), alone_on_device(coordinator, group)
+        )
+        for group in setting_groups(coordinator)
+        if not group.on_demand
+    )
+    async_add_entities(settings)
     active = {g.key for g in coordinator.active_groups()}
     if GROUP_WAN_CONTROL in active:
         async_add_entities([RutosPrimaryWanSelect(coordinator)])

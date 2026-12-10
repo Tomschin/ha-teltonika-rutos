@@ -13,19 +13,34 @@ from homeassistant.util import slugify
 
 from . import RutosConfigEntry
 from .catalog import (
+    CONF_FIRMWARE_ROUTER,
+    DEVICE_FIRMWARE,
     EP_INTERFACES_CONFIG,
     EP_IO_CHANGE_STATE,
     EP_SIM_SWITCH_CONFIG,
+    FIRMWARE_GROUPS,
     GROUP_GNSS,
     GROUP_IO,
     GROUP_SIM_SWITCH,
     GROUP_WAN_CONTROL,
+    SELECTABLE,
+    Group,
+    enabled_groups,
+    option_section,
+    with_flag,
+    with_group,
 )
-from .const import CONF_HOME_FOLLOWS_GPS, DOMAIN
+from .const import CONF_ALL_VALUES_PREFIX, CONF_HOME_FOLLOWS_GPS, DOMAIN
 from .control import async_put
 from .coordinator import FirmwareCoordinator, RutosCoordinator
 from .entity import RutosEntity, RutosFotaEntity
 from .parse import IoPin, WanLink, sim_label
+from .settings import (
+    RutosSettingEntity,
+    alone_on_device,
+    async_feature_names,
+    setting_groups,
+)
 
 PARALLEL_UPDATES = 1
 
@@ -222,6 +237,94 @@ class RutosHomeFollowSwitch(RutosEntity, SwitchEntity):
         self._set(False)
 
 
+class RutosFeatureSwitch(RutosSettingEntity, SwitchEntity):
+    """Feature on/off. Off removes its entities; its read speed is kept."""
+
+    def __init__(self, coordinator: RutosCoordinator, group: Group, name: str) -> None:
+        super().__init__(coordinator, f"set_{group.key}_on", option_section(group.key), name)
+        self._feature = group
+        self._name = name
+        self._attr_translation_key = "feature"
+
+    @property
+    def is_on(self) -> bool:
+        return self._feature.key in enabled_groups(self._options)
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        if self._feature.personal:
+            # Devices of other people: only after consent (Settings -> Repairs).
+            self._ask_consent(self._feature, self._name)
+            return
+        self._save(with_group(self._options, self._feature.key, True))
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self._save(with_group(self._options, self._feature.key, False))
+
+
+class RutosAllValuesSwitch(RutosSettingEntity, SwitchEntity):
+    """Sensors for every value of a feature (new ones start disabled)."""
+
+    def __init__(
+        self, coordinator: RutosCoordinator, group: Group, name: str, alone: bool
+    ) -> None:
+        super().__init__(
+            coordinator, f"set_{group.key}_all", option_section(group.key), "" if alone else name
+        )
+        self._option = f"{CONF_ALL_VALUES_PREFIX}{group.key}"
+        self._attr_translation_key = "all_values" if alone else "all_values_of"
+
+    @property
+    def is_on(self) -> bool:
+        return bool(self._options.get(self._option))
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        self._save(with_flag(self._options, self._option, True))
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self._save(with_flag(self._options, self._option, False))
+
+
+class RutosFirmwareCheckSwitch(RutosSettingEntity, SwitchEntity):
+    """What the update check looks for: router firmware, modem firmware,
+    packages. Greyed out while FOTA is off in the router (nothing is looked for)."""
+
+    def __init__(
+        self, coordinator: RutosCoordinator, firmware: FirmwareCoordinator, what: str
+    ) -> None:
+        super().__init__(coordinator, f"set_check_{what}", DEVICE_FIRMWARE)
+        self._firmware = firmware
+        self._what = what
+        self._attr_translation_key = f"check_{what}"
+
+    @property
+    def available(self) -> bool:
+        data = self._firmware.data
+        return not (data and data.fota and data.fota.enabled is False)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(self._firmware.async_add_listener(self.async_write_ha_state))
+
+    @property
+    def is_on(self) -> bool:
+        if self._what == "router":
+            return bool(self._options.get(CONF_FIRMWARE_ROUTER, True))
+        return self._what in enabled_groups(self._options)
+
+    def _set(self, on: bool) -> None:
+        if self._what == "router":
+            # Stored also when on: True is the default, so keep it explicit.
+            self._save({**self._options, CONF_FIRMWARE_ROUTER: on})
+        else:
+            self._save(with_group(self._options, self._what, on))
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        self._set(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self._set(False)
+
+
 @callback
 def _rename_esim_entities(
     hass: HomeAssistant, entry: RutosConfigEntry, links: list[WanLink]
@@ -249,7 +352,23 @@ async def async_setup_entry(
 ) -> None:
     """Set up one switch per internet connection; add new ones as they appear."""
     coordinator = entry.runtime_data.coordinator
-    async_add_entities([RutosFotaSwitch(entry.runtime_data.firmware, coordinator)])
+    firmware = entry.runtime_data.firmware
+    async_add_entities([RutosFotaSwitch(firmware, coordinator)])
+    # Settings on the device pages.
+    names = await async_feature_names(hass)
+    settings: list[SwitchEntity] = [RutosFirmwareCheckSwitch(coordinator, firmware, "router")]
+    settings.extend(
+        RutosFirmwareCheckSwitch(coordinator, firmware, key)
+        for key in FIRMWARE_GROUPS
+        if coordinator.group_status.get(key) in SELECTABLE
+    )
+    for group in setting_groups(coordinator):
+        name = names.get(group.key, group.key)
+        settings.append(RutosFeatureSwitch(coordinator, group, name))
+        if group.offers_all_values:
+            alone = alone_on_device(coordinator, group)
+            settings.append(RutosAllValuesSwitch(coordinator, group, name, alone))
+    async_add_entities(settings)
     known: set[str] = set()
 
     @callback

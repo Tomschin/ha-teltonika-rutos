@@ -26,12 +26,12 @@ from .catalog import (
     CATALOG,
     CONF_FIRMWARE_ROUTER,
     DEFAULT_FIRMWARE_TIER,
-    DEFAULT_GROUPS,
     EP_FAILOVER_MEMBERS,
     EP_FAILOVER_POLICIES,
     EP_FAILOVER_RULES,
     EP_INTERFACES_CONFIG,
     EP_TOPOLOGY_SCAN,
+    FIRMWARE_GROUPS,
     GROUP_CLIENTS,
     GROUP_CLIENTS_WIRED,
     GROUP_DATA_USAGE,
@@ -41,7 +41,6 @@ from .catalog import (
     GROUP_WAN,
     GROUP_WAN_CONTROL,
     GROUPS_BY_KEY,
-    LEGACY_GROUPS,
     SELECTABLE,
     STATUS_ERROR,
     STATUS_NO_DATA,
@@ -50,6 +49,7 @@ from .catalog import (
     STATUS_NOT_INSTALLED,
     STATUS_OK,
     Group,
+    enabled_groups,
     firmware_tier,
     flatten,
     group_tier,
@@ -59,8 +59,6 @@ from .const import (
     CONF_ALL_VALUES_PREFIX,
     CONF_ENDPOINT,
     CONF_FIRMWARE_CHANNEL,
-    CONF_GROUPS,
-    CONF_GROUPS_OFFERED,
     DEFAULT_FIRMWARE_CHANNEL,
     DOMAIN,
     EP_FOTA_CONFIG,
@@ -226,11 +224,18 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
         # MACs ever seen on the cable: their trackers turn "unknown" instead
         # of "away" while there is no recent scan.
         self.wired_macs: set[str] = set()
+        # MACs ever seen on the router's Wi-Fi. The LAN scan also lists Wi-Fi
+        # devices (as "wired"), so these never count as wired devices.
+        self.wifi_macs: set[str] = set()
         # (start of the newest finished scan, monotonic time it was finished)
         self._scan_seen: tuple[Any, float] | None = None
 
     def _store_data(self) -> dict[str, Any]:
-        return {"group_status": self.group_status, "wired": sorted(self.wired_macs)}
+        return {
+            "group_status": self.group_status,
+            "wired": sorted(self.wired_macs),
+            "wifi": sorted(self.wifi_macs),
+        }
 
     async def _async_save(self) -> None:
         await self._store.async_save(self._store_data())
@@ -305,6 +310,10 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
         cached = await self._store.async_load()
         if isinstance(cached, dict) and isinstance(cached.get("wired"), list):
             self.wired_macs = {str(m) for m in cached["wired"]}
+        if isinstance(cached, dict) and isinstance(cached.get("wifi"), list):
+            self.wifi_macs = {str(m) for m in cached["wifi"]}
+        # Up to 0.1.1b38 Wi-Fi devices seen by the LAN scan were stored as wired.
+        self.wired_macs -= self.wifi_macs
         status = cached.get("group_status") if isinstance(cached, dict) else None
         if isinstance(status, dict) and set(status) == {g.key for g in CATALOG}:
             self.group_status = status
@@ -334,13 +343,7 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
 
     def enabled_groups(self) -> set[str]:
         """Groups selected in the options (catalog defaults if never saved)."""
-        options = self.config_entry.options
-        selected = options.get(CONF_GROUPS)
-        if selected is None:
-            return set(DEFAULT_GROUPS)
-        offered = options.get(CONF_GROUPS_OFFERED, LEGACY_GROUPS)
-        # Groups added in a later version start with their catalog default.
-        return set(selected) | (set(DEFAULT_GROUPS) - set(offered))
+        return enabled_groups(self.config_entry.options)
 
     async def async_reread_group(self, key: str) -> None:
         """Read a group again right now (after changing a router setting)."""
@@ -365,6 +368,9 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
     def active_groups(self) -> list[Group]:
         """Selected groups the router can deliver."""
         enabled = self.enabled_groups()
+        # Update check off: no modem firmware or packages either.
+        if firmware_tier(self.config_entry.options) is None:
+            enabled -= set(FIRMWARE_GROUPS)
         return [
             g
             for g in CATALOG
@@ -546,9 +552,14 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
                 scan = self._wired_scan(raw.get(EP_TOPOLOGY_SCAN))
                 wired_fresh = scan is not None
             clients = parse_clients(wireless, leases, scan)
-            wired = {mac for mac, c in clients.items() if c.wired}
-            if not wired <= self.wired_macs:
-                self.wired_macs |= wired
+            wifi = {mac for mac, c in clients.items() if c.wifi}
+            wired = {mac for mac, c in clients.items() if c.wired and not c.wifi}
+            wired -= self.wifi_macs | wifi
+            if not wifi <= self.wifi_macs or not wired <= self.wired_macs or (
+                self.wired_macs & wifi
+            ):
+                self.wifi_macs |= wifi
+                self.wired_macs = (self.wired_macs | wired) - self.wifi_macs
                 self._store.async_delay_save(self._store_data, 5)
         return RutosState(
             device=device,

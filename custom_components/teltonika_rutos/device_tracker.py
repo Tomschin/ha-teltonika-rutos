@@ -19,7 +19,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from . import RutosConfigEntry
 from .catalog import DEVICE_WIFI, DEVICE_WIRED, GROUP_CLIENTS, GROUP_CLIENTS_WIRED
 from .coordinator import RutosCoordinator
-from .entity import RutosEntity, device_info
+from .entity import RutosEntity, device_info, topic_device
 from .parse import Client
 
 PARALLEL_UPDATES = 0
@@ -123,15 +123,35 @@ class RutosClientTracker(CoordinatorEntity[RutosCoordinator], ScannerEntity):
         """On the router's child device "Wi-Fi devices" or "Wired devices"
         (how it was connected when Home Assistant started), named after the
         device."""
-        client = self._current
-        wired = (client.wired and not client.wifi) if client and client.connected else (
-            self._mac in self.coordinator.wired_macs
-        )
         self._attr_device_info = device_info(
-            self.coordinator, DEVICE_WIRED if wired else DEVICE_WIFI
+            self.coordinator, DEVICE_WIRED if self._is_wired() else DEVICE_WIFI
         )
         self._attr_name = self._device_name()
         await super().async_prepare_to_add_to_hass()
+
+    def _is_wired(self) -> bool:
+        """On the cable? Devices ever seen on the router's Wi-Fi never are (the
+        LAN scan lists them too)."""
+        coordinator = self.coordinator
+        if self._mac in coordinator.wifi_macs:
+            return False
+        client = self._current
+        if client and client.connected:
+            return client.wired and not client.wifi
+        return self._mac in coordinator.wired_macs
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """Move the tracker to the Wi-Fi / Wired device when that changed."""
+        topic = DEVICE_WIRED if self._is_wired() else DEVICE_WIFI
+        registry = er.async_get(self.hass)
+        entry = registry.async_get(self.entity_id) if self.entity_id else None
+        if entry is not None:
+            # The sub-device exists once a tracker (or setting) was put on it.
+            device_id = topic_device(self.hass, self.coordinator, topic)
+            if device_id is not None and entry.device_id != device_id:
+                registry.async_update_entity(self.entity_id, device_id=device_id)
+        super()._handle_coordinator_update()
 
     @property
     def _current(self) -> Client | None:
@@ -187,12 +207,8 @@ class RutosClientTracker(CoordinatorEntity[RutosCoordinator], ScannerEntity):
     @property
     def icon(self) -> str:
         """Wi-Fi or cable, as last seen; crossed out while away."""
-        client = self._current
-        wired = (client.wired and not client.wifi) if client and client.connected else (
-            self._mac in self.coordinator.wired_macs
-        )
         connected = self.is_connected
-        if wired:
+        if self._is_wired():
             if connected is None:
                 return "mdi:lan-pending"
             return "mdi:lan-connect" if connected else "mdi:lan-disconnect"

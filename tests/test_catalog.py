@@ -65,33 +65,53 @@ def test_flatten():
 
 
 def test_options_pages_have_texts():
+    """One options page (table + read intervals); settings on the devices."""
     for name in ("strings.json", "translations/de.json"):
-        steps = _strings(name)["options"]["step"]
-        assert set(steps["init"]["menu_options"]) == {"read_intervals"}
-        assert "{path}" in steps["init"]["data"]["router_path"]
-        for menu in catalog.OPTION_SECTIONS:
-            assert "{" not in steps[f"menu_{menu}"]["title"]
-            assert "init" in steps[f"menu_{menu}"]["menu_options"]
-        assert "tier_order" in _strings(name)["options"]["error"]
-        feature = steps["feature"]
-        for field in ("speed", "home_follows_gps", "all_values"):
-            assert field in feature["data"], (name, field)
-            assert field in feature["data_description"], (name, field)
-        assert "{name}" in feature["title"]
-        tiers = steps["read_intervals"]["data"]
-        assert set(tiers) == {f"tier_{n}" for n in catalog.TIERS}
-        assert "speed" in steps["firmware_updates"]["data"]
-        firmware = steps["firmware_updates"]
-        for part in ("{notes}", "{rights}"):
-            assert part in firmware["description"], (name, part)
-        assert "{channel}" in firmware["data_description"]["firmware_router"]
-        assert "{packages}" in firmware["data_description"]["packages"]
-        for field in ("firmware_router", *catalog.FIRMWARE_GROUPS):
-            assert field in firmware["data"], (name, field)
-        assert "{rights}" in feature["description"]
-        rights = _strings(name)["selector"]["rights"]["options"]
-        assert {"ok", "no_read", "no_write", "unknown", "where"} <= set(rights)
-        assert "firmware" in _strings(name)["selector"]["groups"]["options"]
+        strings = _strings(name)
+        steps = strings["options"]["step"]
+        assert set(steps) == {"init"}
+        init = steps["init"]
+        assert "{table}" in init["description"]
+        assert len(init["data"]["table_head"].split("|")) == 6
+        for n in catalog.TIERS:
+            assert f"tier_{n}" in init["data"]
+            assert f"{{used_{n}}}" in init["data_description"][f"tier_{n}"]
+        assert "tier_order" in strings["options"]["error"]
+        sections = strings["selector"]["section"]["options"]
+        assert set(catalog.OPTION_SECTIONS) | {catalog.DEVICE_FIRMWARE} <= set(sections)
+        rights = strings["selector"]["rights"]["options"]
+        assert {"ok", "no_read", "no_write", "unknown", "short_no_write"} <= set(rights)
+        assert "firmware" in strings["selector"]["groups"]["options"]
+        switches, selects = strings["entity"]["switch"], strings["entity"]["select"]
+        for key in ("feature", "all_values", "all_values_of", "check_router"):
+            assert key in switches, (name, key)
+        for key in catalog.FIRMWARE_GROUPS:
+            assert f"check_{key}" in switches, (name, key)
+        for key in ("read_speed", "read_speed_of", "update_check"):
+            assert {f"tier_{n}" for n in catalog.TIERS} <= set(selects[key]["state"])
+        confirm = strings["issues"]["track_clients"]["fix_flow"]["step"]["confirm"]
+        assert "confirm" in confirm["data"]
+
+
+def test_switching_keeps_the_speed():
+    gps = catalog.GROUPS_BY_KEY[catalog.GROUP_GNSS]
+    options = catalog.with_speed({}, gps, 1)
+    assert options["speed_gnss"] == 1
+    options = catalog.with_group(options, "gnss", False)
+    assert "gnss" not in catalog.enabled_groups(options)
+    assert catalog.group_tier(options, gps) == 1
+    options = catalog.with_group(options, "gnss", True)
+    assert "gnss" in catalog.enabled_groups(options)
+    assert catalog.group_tier(options, gps) == 1
+    # Default speed is not stored.
+    assert "speed_gnss" not in catalog.with_speed(options, gps, catalog.default_tier(gps))
+    off = catalog.with_firmware_speed({}, None)
+    assert catalog.firmware_tier(off) is None
+    on = catalog.with_firmware_speed(off, 5)
+    assert catalog.firmware_tier(on) == 5
+    assert catalog.group_tier(on, catalog.GROUPS_BY_KEY[catalog.GROUP_PACKAGES]) == 5
+    assert catalog.setting_group("set_io_scheduler_on") == "io_scheduler"
+    assert catalog.entity_group("set_gnss_speed") is None
 
 
 def test_read_speeds():

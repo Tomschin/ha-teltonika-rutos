@@ -45,40 +45,47 @@ Requires Home Assistant 2026.9 or newer.
 ### Manual
 Copy `custom_components/teltonika_rutos` into your `config/custom_components/` and restart.
 
+## Settings on the device pages
+
+Every feature is set **on the device page its entities are on** (*Settings →
+Devices*, the router and its sub-devices *GPS*, *I/O*, *Internet*, *Mobile*,
+..., card *Configuration*):
+
+| Entity | Meaning |
+| --- | --- |
+| Switch *&lt;feature&gt;* (e.g. *Starlink*) | Feature on/off. Off: it is not read and its entities are removed; the device page, the switch and the read speed stay, so switching on again brings back the old speed. |
+| Select *Read speed* | How often the feature is read: Very fast … Very rare (how long each is, is set in the options). On a device with several features: *Read speed &lt;feature&gt;*. |
+| Switch *All values as sensors* | Only where the router has more values than the default sensors: every value becomes a sensor (new ones start disabled). |
+| Switch *Home location follows the router* (GPS) | For routers in vehicles: Home Assistant's home location follows the GPS position. |
+
+On the **Firmware** device: select *Update check* (how often Home Assistant asks
+the router what Teltonika offers, or *Off*) and switches *Look for router
+firmware / modem firmware / package updates*. They are greyed out while FOTA is
+off in the router.
+
+Changing a setting reloads the integration (a few seconds). Settings are
+entities, so automations can change them too (e.g. GPS *Very fast* while
+driving).
+
+**Devices in the network** (*Wi-Fi devices*, *Wired devices*): switching them on
+asks for your consent first. A message appears under *Settings → Repairs*;
+open it and confirm.
+
 ## Options
 
-*Settings → Devices & services → Teltonika RutOS → Configure* opens an
-overview: **Firmware updates** first, then the router and its sub-devices as in
-Home Assistant's device list: *Router*, *GPS*, *I/O*, *Internet*, *Mobile*, ...
-(each with e.g. *3 of 5 on*) and *Read intervals*. A device lists its features
-with their current setting, e.g. *Mobile: Fast (1 min)* or *Starlink: Not
-available: package not installed*. A feature opens its own page, which also
-says where the feature is in the router's web interface (e.g. *Services → VPN →
-Tailscale*).
+*Settings → Devices & services → Teltonika RutOS → Configure* shows one page:
 
-At the bottom of every page a box shows the **router rights** the feature needs
-and whether the router user has them (read from the router when the dialog
-opens):
-
-* green: everything works,
-* yellow: read only, changes from Home Assistant (switches, selects, buttons) are refused,
-* red: no read right, the feature cannot be used,
-* blue: the router did not tell its rights; the needed rights are listed.
+* a **table of all features**: device, on/off, read speed, the **router rights**
+  of the router user (✓ everything works, ⚠ read only: changes from Home
+  Assistant are refused, ✗ no read right) and where the feature is in the
+  router's web interface (e.g. *Services → VPN → Tailscale*);
+* the **read intervals**: how long each read speed is (defaults 30 s, 1 min,
+  5 min, 15 min, 1 h, 6 h; each at least as long as the faster one). Below each
+  it says which features use it. *Fast* also reads the router itself. All reads
+  go over the local network (no mobile data).
 
 Rights are given in the router under *System → Administration → User Settings*
 (group of the user Home Assistant logs in with).
-
-**Submitting a page saves at once** and the integration reloads. Close the
-dialog with X when you are done (the X always closes the whole dialog;
-Home Assistant has no back button in these dialogs).
-
-| Page | Option | Default | Meaning |
-| --- | --- | --- | --- |
-| A feature | Read speed | see below | How often the feature is read, or *Off*. Features set to Off are not read and their entities are removed. |
-| A feature | Sensors for all values, GPS home location | off | Only for features that have these settings (*Sensors for all values* only where the router has more values than the default sensors). |
-| Read intervals | Very fast … Very rare | 30 s, 1 min, 5 min, 15 min, 1 h, 6 h | How long each read speed is; each one at least as long as the faster one. *Fast* also reads the router itself (device status). All reads go over the local network (no mobile data). |
-| Firmware updates | Check | Normal (5 min) | How often Home Assistant asks the router what Teltonika offers (or *Off*: nothing is looked for). |
-| Firmware updates | Router firmware, Modem firmware, Packages | on, off, on | What to look for: new router firmware (update entity, installable), new modem firmware (update entity, install in the router), updates of installed packages (one update entity per package). Below each switch: the router's FOTA channel and where to change it, the packages that are checked. |
 
 ### FOTA (router's own update check)
 
@@ -95,7 +102,7 @@ Changing them needs **write** access to *System → Firmware* for the router use
 
 On setup the integration asks the router once for every feature it knows and
 offers what the router answers. Features the router cannot deliver stay visible
-in the options overview as *Not available* with the reason (no permission, package not
+in the options table as *Not available* with the reason (no permission, package not
 installed, no device found). Features your hardware lacks (e.g. GPS) are not shown.
 If a feature you selected loses its permission, a notice appears under
 *Settings → Repairs*. After changing rights or installing packages on the
@@ -150,12 +157,13 @@ off by default; switching it on asks you to confirm that you may track these
 devices, because this is data about other people.
 
 * Every device that connects gets a `device_tracker` (home / away),
-  enabled (you agreed to tracking in the options). Disable the ones you don't
+  enabled (you agreed to tracking). Disable the ones you don't
   need under *Device → Entities*. Names and IPv4
   addresses come from the router's DHCP leases; a device another integration
   knows (e.g. a Shelly) keeps that name.
 * The trackers are on the router's child devices *Wi-Fi devices* and *Wired
-  devices* (how the device was connected when Home Assistant started).
+  devices*, by how the device is connected. A device ever seen on the router's
+  Wi-Fi stays a Wi-Fi device (the network scan lists Wi-Fi devices too).
 * *Wi-Fi clients* counts the devices connected right now.
 * Each tracker shows how the device is connected: attribute `connection`
   (`wifi` with `ssid`, `band` and `signal_strength`, or `wired` with the LAN
@@ -173,8 +181,8 @@ Network → Topology*) every 5 minutes; one scan takes about 30 seconds on a
 RUTC50. Wired devices get the same trackers as Wi-Fi devices.
 
 * A wired device turns **away only after up to one scan interval** (plus the
-  scan time), not within seconds as on Wi-Fi. Pick a faster read speed for the
-  feature in the options if you need it faster; each scan briefly probes every address
+  scan time), not within seconds as on Wi-Fi. Pick a faster read speed on the
+  *Wired devices* page if you need it faster; each scan briefly probes every address
   of the LAN.
 * How long to wait for a result is taken from the router's own start/stop times
   of the previous scan; if the scan is not finished yet, the result is read

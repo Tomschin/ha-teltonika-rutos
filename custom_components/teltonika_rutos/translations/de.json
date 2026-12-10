@@ -101,147 +101,25 @@
     "step": {
       "init": {
         "title": "Router-Einstellungen",
-        "description": "Firmware-Updates stehen ganz oben, darunter der Router und seine Untergeräte wie in der Geräteliste von Home Assistant. Wähle ein Gerät und dann eine Funktion, um einzustellen, wie oft Home Assistant sie über dein lokales Netz vom Router liest (kein mobiles Datenvolumen), oder um sie auszuschalten. Jede Funktionsseite zeigt, wo du sie in der Weboberfläche des Routers findest.\n\nAbsenden einer Seite speichert sofort. Schließe den Dialog mit X, wenn du fertig bist.",
-        "menu_options": {
-          "read_intervals": "Abfrage-Intervalle"
-        },
-        "data": {
-          "summary": "{on} von {total} an",
-          "fota_off": "Aus (FOTA im Router aus)",
-          "router_path": "Im Router: {path}"
-        }
-      },
-      "menu_router": {
-        "title": "Router",
-        "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
-        "menu_options": {
-          "init": "← Zurück zur Übersicht"
-        }
-      },
-      "menu_mobile": {
-        "title": "Mobilfunk",
-        "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
-        "menu_options": {
-          "init": "← Zurück zur Übersicht"
-        }
-      },
-      "menu_internet": {
-        "title": "Internet",
-        "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
-        "menu_options": {
-          "init": "← Zurück zur Übersicht"
-        }
-      },
-      "menu_network": {
-        "title": "Lokales Netzwerk",
-        "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
-        "menu_options": {
-          "init": "← Zurück zur Übersicht"
-        }
-      },
-      "menu_remote": {
-        "title": "VPN und Fernzugriff",
-        "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
-        "menu_options": {
-          "init": "← Zurück zur Übersicht"
-        }
-      },
-      "menu_gps": {
-        "title": "GPS",
-        "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
-        "menu_options": {
-          "init": "← Zurück zur Übersicht"
-        }
-      },
-      "menu_io": {
-        "title": "Ein-/Ausgänge",
-        "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
-        "menu_options": {
-          "init": "← Zurück zur Übersicht"
-        }
-      },
-      "menu_services": {
-        "title": "Dienststatus",
-        "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
-        "menu_options": {
-          "init": "← Zurück zur Übersicht"
-        }
-      },
-      "menu_wifi_devices": {
-        "title": "WLAN-Geräte",
-        "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
-        "menu_options": {
-          "init": "← Zurück zur Übersicht"
-        }
-      },
-      "menu_wired_devices": {
-        "title": "Kabel-Geräte",
-        "description": "Jeder Knopf zeigt die aktuelle Einstellung. Absenden einer Seite speichert sofort und bringt dich hierher zurück.",
-        "menu_options": {
-          "init": "← Zurück zur Übersicht"
-        }
-      },
-      "feature": {
-        "title": "{name}",
-        "description": "{about}\n\n{rights}",
-        "data": {
-          "speed": "Abfrage-Stufe",
-          "home_follows_gps": "HA-Heimatort mit dem Router mitziehen",
-          "all_values": "Sensoren für alle Werte"
-        },
-        "data_description": {
-          "speed": "Aus: Die Funktion wird nicht gelesen, ihre Entitäten werden entfernt. Wie lang jede Stufe ist, stellst du in der Übersicht unter Abfrage-Intervalle ein.",
-          "home_follows_gps": "Für Router in Fahrzeugen: Der Heimatort (und die Zone „Zuhause“) folgt der GPS-Position des Routers, „zu Hause“ heißt dann „beim Fahrzeug“. Verschoben wird ab 100 m Abstand, während der Fahrt höchstens alle 10 Minuten. Aus: Der Heimatort bleibt, wo du ihn eingestellt hast.",
-          "all_values": "Aus: Nur die sinnvollen Werte werden Sensoren. An: Jeder Wert, den der Router für diese Funktion liefert, wird ein Sensor (neue sind zunächst deaktiviert; einschalten unter Gerät → Entitäten). Ausschalten entfernt die zusätzlichen Sensoren wieder."
-        }
-      },
-      "read_intervals": {
-        "title": "Abfrage-Intervalle",
-        "description": "Wie lang jede Abfrage-Stufe ist. Kürzere Intervalle liefern frischere Werte, aber mehr Datenbank-Einträge und Last auf dem Router. Jede Stufe muss mindestens so lang sein wie die darüber.",
+        "description": "Funktionen schaltest du ein und aus und wählst, wie oft sie gelesen werden, auf den Geräteseiten (Einstellungen → Geräte → der Router und seine Untergeräte, Karte *Konfiguration*). Hier die Übersicht, darunter wie lang jede Lesegeschwindigkeit ist.\n\n{table}\n\nKürzere Intervalle geben frischere Werte, aber mehr Datenbank-Einträge und Last auf dem Router. Jede Stufe muss mindestens so lang sein wie die darüber.",
         "data": {
           "tier_1": "Sehr schnell",
           "tier_2": "Schnell",
           "tier_3": "Normal",
           "tier_4": "Langsam",
           "tier_5": "Selten",
-          "tier_6": "Sehr selten"
+          "tier_6": "Sehr selten",
+          "table_head": "Gerät|Funktion|Schaltung|Lesegeschwindigkeit|Rechte|Im Router",
+          "router_itself": "der Router selbst",
+          "not_used": "nicht genutzt"
         },
         "data_description": {
-          "tier_1": "Standard: 30 s.",
-          "tier_2": "Standard: 1 min. Gilt auch für den Router selbst.",
-          "tier_3": "Standard: 5 min.",
-          "tier_4": "Standard: 15 min.",
-          "tier_5": "Standard: 1 h.",
-          "tier_6": "Standard: 6 h."
-        }
-      },
-      "firmware_updates": {
-        "title": "Firmware-Updates",
-        "description": "Home Assistant fragt nie selbst bei Teltonika: Es fragt den Router, was Teltonikas Update-Server anbietet. **Prüfen** legt fest, wie oft Home Assistant den Router fragt, nicht wie oft der Router bei Teltonika fragt.\n\n{notes}{rights}",
-        "data": {
-          "speed": "Prüfen",
-          "firmware_router": "Router-Firmware",
-          "modem_firmware": "Modem-Firmware",
-          "packages": "Pakete",
-          "modem_none": "**Modem-Firmware**: {reason}.",
-          "packages_none": "**Paket-Updates**: {reason}.",
-          "no_packages": "noch keine gefunden",
-          "channel_unknown": "unbekannt (FOTA-Einstellungen nicht lesbar)",
-          "channel_off": "FOTA ist im Router aus: es wird nicht nach Updates gesucht",
-          "fota_off": "**FOTA ist im Router aus**, er sucht also nicht nach Updates: Router-Firmware, Modem-Firmware und Pakete werden nicht geprüft. Einschalten mit dem Schalter *FOTA* oder im Router unter System → Firmware → FOTA; dann erscheint hier die Auswahl."
-        },
-        "data_description": {
-          "speed": "Aus: Es wird nach keinen Updates gesucht (Router, Modem und Pakete).",
-          "firmware_router": "Neue Firmware für den Router selbst, angezeigt und installiert mit der Update-Entität *Firmware*. Kanal: **{channel}**. Ändern mit der Entität *Firmware-Update-Präferenz* oder im Router unter System → Firmware → FOTA.",
-          "modem_firmware": "Neue Firmware für das Mobilfunkmodem, angezeigt mit der Update-Entität *Modem-Firmware*. Installieren im Router unter System → Firmware → Modem update.",
-          "packages": "Prüft diese installierten Pakete auf Updates:\n{packages}\n\nEine Update-Entität pro Paket."
-        }
-      },
-      "clients_confirm": {
-        "title": "Geräte im Netz verfolgen?",
-        "description": "Diese Funktionen zeigen, welche Geräte im Netz des Routers sind (im WLAN, oder per Netzwerk-Scan alle paar Minuten am Kabel), samt Namen und Adressen. Home Assistant kann daraus erkennen, wann jemand nach Hause kommt oder geht.\n\nDas sind Daten über andere Personen (Familie, Gäste, Mitarbeiter). Schalte sie nur ein, wenn du diese Geräte überwachen darfst und die Nutzer davon wissen.\n\nJedes Gerät bekommt einen Tracker. Nicht benötigte deaktivierst du unter Router-Gerät → Entitäten. Abwählen beider Funktionen entfernt alle Tracker. Der Diagnose-Download enthält diese Daten nie.\n\nOhne Häkchen bleibt die Funktion aus.",
-        "data": {
-          "confirm": "Ich darf diese Geräte verfolgen, und die Nutzer wissen davon"
+          "tier_1": "Standard: 30 s. Genutzt von: {used_1}",
+          "tier_2": "Standard: 1 min. Genutzt von: {used_2}",
+          "tier_3": "Standard: 5 min. Genutzt von: {used_3}",
+          "tier_4": "Standard: 15 min. Genutzt von: {used_4}",
+          "tier_5": "Standard: 1 h. Genutzt von: {used_5}",
+          "tier_6": "Standard: 6 h. Genutzt von: {used_6}"
         }
       }
     },
@@ -349,7 +227,26 @@
         "needs_read": "Lesen: {pages}",
         "needs_write": "Schreiben: {pages}",
         "missing": "Es fehlt: {pages}",
-        "where": "Rechte vergibst du im Router unter System → Administration → User Settings (Gruppe des Benutzers, mit dem sich Home Assistant anmeldet)."
+        "where": "Rechte vergibst du im Router unter System → Administration → User Settings (Gruppe des Benutzers, mit dem sich Home Assistant anmeldet).",
+        "short_ok": "",
+        "short_no_write": "nur lesen",
+        "short_no_read": "kein Leserecht",
+        "short_unknown": "nicht geprüft"
+      }
+    },
+    "section": {
+      "options": {
+        "router": "Router",
+        "firmware": "Firmware",
+        "mobile": "Mobilfunk",
+        "internet": "Internet",
+        "network": "Lokales Netzwerk",
+        "remote": "VPN und Fernzugriff",
+        "gps": "GPS",
+        "io": "Ein-/Ausgänge",
+        "services": "Dienststatus",
+        "wifi_devices": "WLAN-Geräte",
+        "wired_devices": "Kabel-Geräte"
       }
     }
   },
@@ -430,6 +327,40 @@
       },
       "default_sim": {
         "name": "Standard-SIM"
+      },
+      "read_speed": {
+        "name": "Lesegeschwindigkeit",
+        "state": {
+          "tier_1": "Sehr schnell",
+          "tier_2": "Schnell",
+          "tier_3": "Normal",
+          "tier_4": "Langsam",
+          "tier_5": "Selten",
+          "tier_6": "Sehr selten"
+        }
+      },
+      "read_speed_of": {
+        "name": "Lesegeschwindigkeit {feature}",
+        "state": {
+          "tier_1": "Sehr schnell",
+          "tier_2": "Schnell",
+          "tier_3": "Normal",
+          "tier_4": "Langsam",
+          "tier_5": "Selten",
+          "tier_6": "Sehr selten"
+        }
+      },
+      "update_check": {
+        "name": "Update-Suche",
+        "state": {
+          "off": "Aus",
+          "tier_1": "Sehr schnell",
+          "tier_2": "Schnell",
+          "tier_3": "Normal",
+          "tier_4": "Langsam",
+          "tier_5": "Selten",
+          "tier_6": "Sehr selten"
+        }
       }
     },
     "switch": {
@@ -444,6 +375,24 @@
       },
       "home_follows_gps": {
         "name": "Heimatort folgt dem Router"
+      },
+      "feature": {
+        "name": "{feature}"
+      },
+      "all_values": {
+        "name": "Alle Werte als Sensoren"
+      },
+      "all_values_of": {
+        "name": "{feature}: alle Werte als Sensoren"
+      },
+      "check_router": {
+        "name": "Nach Router-Firmware suchen"
+      },
+      "check_modem_firmware": {
+        "name": "Nach Modem-Firmware suchen"
+      },
+      "check_packages": {
+        "name": "Nach Paket-Updates suchen"
       }
     },
     "device_tracker": {
@@ -617,6 +566,20 @@
     "group_unavailable": {
       "title": "Funktionen von {router} nicht lesbar",
       "description": "Home Assistant kann einige gewählte Funktionen nicht lesen.\n\nKeine Berechtigung (Funktion: nötiges Leserecht):{no_permission}\nPaket nicht installiert: {not_installed}\n\nKeine Berechtigung: Router-Weboberfläche System → Administration → User Settings, die Gruppe des Router-Benutzers bearbeiten. Bei *Read action: Deny* ist die Liste *Read access* eine Sperrliste: die passenden Einträge entfernen (z. B. *Network*). Bei *Read action: Allow* ist sie eine Erlaubnisliste: hinzufügen.\nPaket nicht installiert: unter System → Package Manager installieren.\n\nDanach die Integration neu laden. Oder sie in den Optionen der Integration abwählen."
+    },
+    "track_clients": {
+      "title": "{router}: Geräte im Netz verfolgen ({feature})?",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Geräte im Netz verfolgen?",
+            "description": "Diese Funktionen zeigen, welche Geräte im Netz des Routers sind (im WLAN, oder per Netzwerk-Scan alle paar Minuten am Kabel), samt Namen und Adressen. Home Assistant kann daraus erkennen, wann jemand nach Hause kommt oder geht.\n\nDas sind Daten über andere Personen (Familie, Gäste, Mitarbeiter). Schalte sie nur ein, wenn du diese Geräte überwachen darfst und die Nutzer davon wissen.\n\nJedes Gerät bekommt einen Tracker. Nicht benötigte deaktivierst du unter Router-Gerät → Entitäten. Abwählen beider Funktionen entfernt alle Tracker. Der Diagnose-Download enthält diese Daten nie.\n\nOhne Häkchen bleibt die Funktion aus.",
+            "data": {
+              "confirm": "Ich darf diese Geräte verfolgen, und die Nutzer wissen davon"
+            }
+          }
+        }
+      }
     }
   }
 }

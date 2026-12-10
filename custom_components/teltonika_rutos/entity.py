@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import (
@@ -42,6 +43,20 @@ def router_device_info(coordinator: RutosCoordinator) -> DeviceInfo:
 def topic_device_id(base: str, topic: str) -> str:
     """Identifier of a topic sub-device (Mobile, Internet, ...)."""
     return f"{base}_topic_{topic}"
+
+
+def topic_device(hass: HomeAssistant, coordinator: RutosCoordinator, topic: str) -> str | None:
+    """Device registry id of a topic sub-device, if it exists yet."""
+    entry = coordinator.config_entry
+    wanted = (DOMAIN, topic_device_id(entry.unique_id or entry.entry_id, topic))
+    registry = dr.async_get(hass)
+    for device in (
+        *dr.async_child_entries_for_config_entry(registry, entry.entry_id),
+        *dr.async_entries_for_config_entry(registry, entry.entry_id),
+    ):
+        if wanted in device.identifiers:
+            return device.id
+    return None
 
 
 def device_info(

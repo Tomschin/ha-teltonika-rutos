@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
 from typing import Any
 
+from .const import CONF_GROUPS, CONF_GROUPS_OFFERED
 from .parse import MODEM_FIELDS
 from .redact import is_credential, is_sensitive
 
@@ -610,6 +611,17 @@ OPTION_SECTIONS = (SECTION_ROUTER, *(d for d in DEVICES if d != DEVICE_FIRMWARE)
 _OPTION_DEVICE = {**GROUP_DEVICE, GROUP_CLIENTS: DEVICE_WIFI, GROUP_CLIENTS_WIRED: DEVICE_WIRED}
 
 
+def setting_group(key: str) -> str | None:
+    """Feature of a device-page setting (set_<group>_on/_all/_speed)."""
+    if not key.startswith("set_"):
+        return None
+    rest = key[4:]
+    return next(
+        (g for g in sorted(GROUP_KEYS, key=len, reverse=True) if rest.startswith(f"{g}_")),
+        None,
+    )
+
+
 def option_section(group: str) -> str:
     """Options page (device) a feature is set on."""
     return _OPTION_DEVICE.get(group, SECTION_ROUTER)
@@ -656,6 +668,9 @@ ROUTER_PATHS = {
 
 def entity_group(key: str) -> str | None:
     """Feature of an entity, from the key part of its unique id."""
+    if key.startswith("set_"):
+        # Settings on the device pages stay while their feature is off.
+        return None
     if key.startswith("g_"):
         # Generic sensor: g_<group>_<endpoint>:<path>
         rest = key[2:]
@@ -770,6 +785,67 @@ def firmware_tier(options: Mapping[str, Any]) -> int | None:
     if tier == 0:
         return None
     return tier if tier in TIERS else DEFAULT_FIRMWARE_TIER
+
+# --- changing the options (device-page switches and selects) ---------------
+
+
+def enabled_groups(options: Mapping[str, Any]) -> set[str]:
+    """Features switched on (catalog defaults if the options were never saved)."""
+    selected = options.get(CONF_GROUPS)
+    if selected is None:
+        return set(DEFAULT_GROUPS)
+    offered = options.get(CONF_GROUPS_OFFERED, LEGACY_GROUPS)
+    # Groups added in a later version start with their catalog default.
+    return set(selected) | (set(DEFAULT_GROUPS) - set(offered))
+
+
+def with_group(options: Mapping[str, Any], key: str, on: bool) -> dict[str, Any]:
+    """Options with a feature switched on or off. Its read speed is kept, so
+    switching it on again brings back the old speed."""
+    groups = enabled_groups(options)
+    groups = groups | {key} if on else groups - {key}
+    return {
+        **options,
+        CONF_GROUPS: [g for g in GROUP_KEYS if g in groups],
+        CONF_GROUPS_OFFERED: list(GROUP_KEYS),
+    }
+
+
+def with_speed(options: Mapping[str, Any], group: Group, tier: int) -> dict[str, Any]:
+    """Options with the read speed of a feature (stored only if not its default)."""
+    new = dict(options)
+    key = f"{CONF_SPEED_PREFIX}{group.key}"
+    if tier == default_tier(group) or tier not in TIERS:
+        new.pop(key, None)
+    else:
+        new[key] = tier
+    return new
+
+
+def with_firmware_speed(options: Mapping[str, Any], tier: int | None) -> dict[str, Any]:
+    """Options with the speed of the update check (None: off). Modem firmware
+    and packages are looked for at the same speed."""
+    new = dict(options)
+    key = f"{CONF_SPEED_PREFIX}{FIRMWARE_KEY}"
+    if tier == DEFAULT_FIRMWARE_TIER:
+        new.pop(key, None)
+    else:
+        new[key] = tier or 0
+    if tier:
+        for group_key in FIRMWARE_GROUPS:
+            new = with_speed(new, GROUPS_BY_KEY[group_key], tier)
+    return new
+
+
+def with_flag(options: Mapping[str, Any], key: str, on: bool) -> dict[str, Any]:
+    """Options with a yes/no setting (stored only when on)."""
+    new = dict(options)
+    if on:
+        new[key] = True
+    else:
+        new.pop(key, None)
+    return new
+
 
 # List items are keyed by the first of these fields, so entity ids stay
 # stable when the router reorders a list.

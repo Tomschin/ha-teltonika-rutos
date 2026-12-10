@@ -29,12 +29,14 @@ from .catalog import (
     GROUP_MOBILE,
     GROUP_PACKAGES,
     GROUPS_BY_KEY,
+    SELECTABLE,
     STATUS_NO_DATA,
     STATUS_NO_PERMISSION,
     STATUS_NOT_INSTALLED,
     STATUS_OK,
     TIER_ROUTER,
     entity_group,
+    setting_group,
     tier_seconds,
 )
 from .catalog import (
@@ -198,6 +200,12 @@ def _remove_switched_off_entities(
             # Custom value whose subentry was deleted.
             if key.removeprefix("custom_") not in entry.subentries:
                 ent_reg.async_remove(ent.entity_id)
+            continue
+        if (setting := setting_group(key)) and (
+            coordinator.group_status.get(setting) not in SELECTABLE
+        ):
+            # Setting of a feature the router can no longer deliver.
+            ent_reg.async_remove(ent.entity_id)
             continue
         group = entity_group(key)
         if key.startswith("g_") and group is None:
