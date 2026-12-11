@@ -25,8 +25,9 @@ def router_device_info(coordinator: RutosCoordinator) -> DeviceInfo:
     """Device registry entry of the router itself."""
     entry = coordinator.config_entry
     dev = coordinator.data.device
-    info = DeviceInfo(
+    return DeviceInfo(
         identifiers={(DOMAIN, entry.unique_id or entry.entry_id)},
+        connections={(CONNECTION_NETWORK_MAC, format_mac(dev.mac))} if dev.mac else set(),
         manufacturer=MANUFACTURER,
         model=dev.model,
         name=entry.title,
@@ -35,9 +36,6 @@ def router_device_info(coordinator: RutosCoordinator) -> DeviceInfo:
         serial_number=dev.serial,
         configuration_url=f"{coordinator.api.scheme}://{entry.data['host']}",
     )
-    if dev.mac:
-        info["connections"] = {(CONNECTION_NETWORK_MAC, format_mac(dev.mac))}
-    return info
 
 
 def topic_device_id(base: str, topic: str) -> str:
@@ -151,16 +149,15 @@ class RutosModemEntity(RutosEntity):
             entry = coordinator.config_entry
             base = entry.unique_id or entry.entry_id
             modem = coordinator.data.modems[modem_id]
+            router_id = entry.runtime_data.router_device_id
             self._attr_device_info = DeviceInfo(
                 identifiers={(DOMAIN, f"{base}_modem_{modem_id}")},
                 manufacturer=MANUFACTURER,
                 model=modem.get("model"),
                 sw_version=modem.get("firmware"),
                 name=f"{entry.title} Modem {modem_id}",
+                **({"via_device_id": router_id} if router_id else {}),
             )
-            router_id = entry.runtime_data.router_device_id
-            if router_id:
-                self._attr_device_info["via_device_id"] = router_id
 
     @property
     def modem(self) -> Modem | None:

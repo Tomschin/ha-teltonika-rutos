@@ -32,18 +32,10 @@ from homeassistant.util import dt as dt_util
 
 from . import RutosConfigEntry
 from .catalog import VALUE_NAMES, Group, value_text
-from .const import (
-    CONF_ENDPOINT,
-    CONF_PATH,
-    CONF_UNIT,
-    CONF_VALUE_TYPE,
-    DOMAIN,
-    SUBENTRY_CUSTOM_VALUE,
-    VALUE_TYPE_NUMBER,
-)
+from .const import DOMAIN
 from .coordinator import RutosCoordinator, RutosState
 from .entity import RutosEntity, RutosModemEntity, new_generic_values
-from .parse import resolve_path, to_float
+from .parse import to_float
 
 PARALLEL_UPDATES = 0
 
@@ -329,42 +321,6 @@ class RutosModemSensor(RutosModemEntity, SensorEntity):
         return None if value is None else str(value)
 
 
-# --------------------------------------------------------------------------- #
-# Custom values                                                               #
-# --------------------------------------------------------------------------- #
-
-
-class RutosCustomSensor(RutosEntity, SensorEntity):
-    """A value the user picked by endpoint + path (config subentry)."""
-
-    def __init__(
-        self, coordinator: RutosCoordinator, subentry_id: str, title: str, data: dict
-    ) -> None:
-        super().__init__(coordinator, f"custom_{subentry_id}")
-        self._attr_name = title
-        self._endpoint: str = data[CONF_ENDPOINT]
-        self._path: str = data[CONF_PATH]
-        self._numeric = data.get(CONF_VALUE_TYPE) == VALUE_TYPE_NUMBER
-        if self._numeric:
-            self._attr_state_class = SensorStateClass.MEASUREMENT
-            self._attr_native_unit_of_measurement = data.get(CONF_UNIT) or None
-
-    @property
-    def native_value(self) -> Any:
-        """Value at the configured path, None while the router omits it."""
-        value, _ = resolve_path(self.coordinator.data.raw.get(self._endpoint), self._path)
-        if value is None:
-            return None
-        if self._numeric:
-            return to_float(value)
-        return str(value)[:255]
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any]:
-        """Where the value comes from."""
-        return {"endpoint": self._endpoint, "path": self._path}
-
-
 def generic_name(endpoint: str, path: str) -> str:
     """Readable name: ``speedtest/status`` + ``avgDownloadSpeed`` ->
     "Speedtest avg download speed"."""
@@ -420,7 +376,7 @@ class RutosGenericSensor(RutosEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """Where the value comes from (handy for custom values / issues),
+        """Where the value comes from (handy for issues),
         and the raw code where it was translated."""
         attrs: dict[str, Any] = {"endpoint": self._endpoint, "path": self._path}
         value = self.coordinator.data.flat.get(self._endpoint, {}).get(self._path)
@@ -485,14 +441,4 @@ async def async_setup_entry(
             async_add_entities(found)
 
     entry.async_on_unload(coordinator.async_add_listener(_add_new_values))
-    # Custom values (config subentries) stay in the main entry on purpose: they
-    # share the router device, and a device belongs to one subentry - adding
-    # them under their subentry would move the router device back and forth
-    # and Home Assistant would delete the other entities on it. Custom values
-    # whose subentry is gone are removed on reload (see __init__).
-    entities.extend(
-        RutosCustomSensor(coordinator, subentry_id, subentry.title, dict(subentry.data))
-        for subentry_id, subentry in entry.subentries.items()
-        if subentry.subentry_type == SUBENTRY_CUSTOM_VALUE
-    )
     async_add_entities(entities)

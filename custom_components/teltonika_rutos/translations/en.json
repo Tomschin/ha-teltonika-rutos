@@ -45,63 +45,11 @@
       "wrong_device": "This is a different router than the one configured."
     }
   },
-  "config_subentries": {
-    "custom_value": {
-      "initiate_flow": {
-        "user": "Advanced: add raw API value",
-        "reconfigure": "Change custom value"
-      },
-      "entry_type": "Raw API value (advanced)",
-      "step": {
-        "user": {
-          "title": "Custom value",
-          "description": "Turns any value of the RutOS API into a sensor – for values this integration does not know (yet). To see what your router returns, download the diagnostics (integration → ⋮ → Download diagnostics) and look under \"raw\".",
-          "data": {
-            "name": "Name",
-            "endpoint": "API endpoint",
-            "path": "Path to the value",
-            "value_type": "Kind of value",
-            "unit": "Unit"
-          },
-          "data_description": {
-            "name": "The sensor's name in Home Assistant.",
-            "endpoint": "Read endpoint without /api, e.g. modems/status or system/device/status.",
-            "path": "Path inside the answer, separated by dots, list entries by number starting at 0. Example: 0.temperature (first modem, temperature).",
-            "value_type": "Number gives history graphs and statistics; text shows the value as the router sends it.",
-            "unit": "Optional, numbers only, e.g. °C, dBm, %."
-          }
-        },
-        "reconfigure": {
-          "title": "Change custom value",
-          "description": "Change where the value comes from. The value is read from the router once before saving.",
-          "data": {
-            "name": "Name",
-            "endpoint": "API endpoint",
-            "path": "Path to the value",
-            "value_type": "Kind of value",
-            "unit": "Unit"
-          }
-        }
-      },
-      "error": {
-        "invalid_endpoint": "Invalid endpoint. Only read endpoints such as modems/status are allowed (no actions).",
-        "endpoint_permission": "The router user may not read this endpoint. Check its rights on the router.",
-        "endpoint_not_found": "Your router does not know this endpoint.",
-        "path_not_found": "There is no single value at this path. Available here: {hint}",
-        "not_a_number": "The value \"{value}\" is not a number. Choose \"Text\".",
-        "cannot_connect": "Cannot reach the router."
-      },
-      "abort": {
-        "not_loaded": "The integration must be loaded to add custom values.",
-        "reconfigure_successful": "Custom value changed."
-      }
-    }
-  },
   "options": {
     "step": {
       "init": {
         "title": "Router settings",
-        "description": "Switch features on and off, and choose how often they are read, on the device pages (Settings → Devices → the router and its sub-devices, card *Configuration*). Here is the overview, and below how long each read speed is.\n\n{table}\n\nShorter intervals give fresher values, but more database entries and load on the router. Each speed must be at least as long as the one above.",
+        "description": "Switch features on and off, and choose how often they are read, on the device pages (Settings → Devices → the router and its sub-devices, card *Configuration*). Here you set how long each read speed is.\n\nShorter intervals give fresher values, but more database entries and load on the router. Each speed must be at least as long as the one above.",
         "data": {
           "tier_1": "Very fast",
           "tier_2": "Fast",
@@ -109,7 +57,6 @@
           "tier_4": "Slow",
           "tier_5": "Rare",
           "tier_6": "Very rare",
-          "table_head": "Device|Feature|Switched|Read speed|Rights|In the router",
           "router_itself": "the router itself",
           "not_used": "not used"
         },
@@ -124,21 +71,13 @@
       }
     },
     "abort": {
-      "not_loaded": "The integration must be loaded to add values.",
       "cannot_connect": "Could not reach the router."
     },
     "error": {
-      "not_a_number": "The value \"{value}\" is not a number. Choose \"Text\".",
       "tier_order": "Must be at least as long as the faster speed above."
     }
   },
   "selector": {
-    "value_type": {
-      "options": {
-        "number": "Number",
-        "text": "Text"
-      }
-    },
     "groups": {
       "options": {
         "mobile": "Mobile (signal, operator, band, SIM, modem buttons)",
@@ -155,32 +94,21 @@
         "failover": "Failover (which WAN is online)",
         "sim_cards": "SIM cards (default SIM, PIN lock)",
         "sim_switch": "SIM switch (automatic switching per SIM)",
-        "impulse_counter": "Impulse counter (digital input)",
-        "io_scheduler": "I/O scheduler",
         "speedtest": "Speed test (last result)",
         "data_limit": "Mobile data limit",
         "tailscale": "Tailscale",
-        "starlink": "Starlink",
-        "vpn": "VPN (OpenVPN, IPsec)",
         "wireless": "Wi-Fi radios",
         "modem_firmware": "Modem firmware",
         "services": "Service status (status of all router services)",
-        "profiles": "Configuration profile",
         "system_usage": "System usage (RAM, flash, load)",
         "ports": "Ethernet ports (link, speed)",
         "network_devices": "Network interfaces (traffic counters)",
-        "dot1x": "802.1X port authentication",
-        "sms_storage": "SMS storage (used, total)",
-        "ddns": "Dynamic DNS",
         "samba": "Network shares (Samba)",
-        "hotspot": "Hotspot",
-        "rms": "RMS (Teltonika remote management)",
         "firmware": "Firmware updates (router, modem, packages)"
       }
     },
     "group_status": {
       "options": {
-        "all_values": "all values",
         "no_permission": "no permission",
         "not_installed": "package not installed",
         "no_data": "no device found",
@@ -216,22 +144,6 @@
         "h": "h",
         "day": "day",
         "days": "days"
-      }
-    },
-    "rights": {
-      "options": {
-        "ok": "Rights: everything works",
-        "no_write": "Read only: changes from Home Assistant are refused",
-        "no_read": "No read right: this feature cannot be used",
-        "unknown": "Rights not checked (the router did not tell)",
-        "needs_read": "Read: {pages}",
-        "needs_write": "Write: {pages}",
-        "missing": "Missing: {pages}",
-        "where": "Rights are given in the router under System → Administration → User Settings (group of the user Home Assistant logs in with).",
-        "short_ok": "",
-        "short_no_write": "read only",
-        "short_no_read": "no read right",
-        "short_unknown": "not checked"
       }
     },
     "section": {
@@ -378,12 +290,6 @@
       },
       "feature": {
         "name": "{feature}"
-      },
-      "all_values": {
-        "name": "All values as sensors"
-      },
-      "all_values_of": {
-        "name": "{feature}: all values as sensors"
       },
       "check_router": {
         "name": "Look for router firmware"

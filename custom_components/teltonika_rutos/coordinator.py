@@ -56,8 +56,6 @@ from .catalog import (
     tier_seconds,
 )
 from .const import (
-    CONF_ALL_VALUES_PREFIX,
-    CONF_ENDPOINT,
     CONF_FIRMWARE_CHANNEL,
     DEFAULT_FIRMWARE_CHANNEL,
     DOMAIN,
@@ -68,7 +66,6 @@ from .const import (
     FIRMWARE_RETRY_INTERVAL,
     LOGGER,
     MAX_STALE_POLLS,
-    SUBENTRY_CUSTOM_VALUE,
 )
 from .parse import (
     Client,
@@ -132,7 +129,7 @@ class RutosState:
     failover_members: list[dict[str, Any]] = field(default_factory=list)
     # When these values were read from the router (UTC).
     fetched: datetime | None = None
-    # Latest raw response per endpoint (value groups and custom values).
+    # Latest raw response per endpoint (value groups).
     raw: dict[str, Any] = field(default_factory=dict)
     # Generic groups: flattened values per endpoint (see catalog.flatten).
     flat: dict[str, dict[str, Any]] = field(default_factory=dict)
@@ -355,15 +352,11 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
         options = self.config_entry.options
         return tier_seconds(options, group_tier(options, group))
 
-    def all_values(self, group: Group) -> bool:
-        """Create sensors for every value of this group (option, default off)?"""
-        return bool(self.config_entry.options.get(f"{CONF_ALL_VALUES_PREFIX}{group.key}"))
-
     def wants_value(self, group: Group, endpoint: str, path: str) -> bool:
         """Is there a sensor for this value of a generic group?"""
         if group.curated and group.is_covered(path):
             return False
-        return group.is_enabled_field(endpoint, path) or self.all_values(group)
+        return group.is_enabled_field(endpoint, path)
 
     def active_groups(self) -> list[Group]:
         """Selected groups the router can deliver."""
@@ -376,14 +369,6 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
             for g in CATALOG
             if g.key in enabled and self.group_status.get(g.key) in SELECTABLE
         ]
-
-    def custom_endpoints(self) -> set[str]:
-        """Endpoints read for custom values (config subentries)."""
-        return {
-            sub.data[CONF_ENDPOINT]
-            for sub in self.config_entry.subentries.values()
-            if sub.subentry_type == SUBENTRY_CUSTOM_VALUE
-        }
 
     async def _async_update_data(self) -> RutosState:
         try:
@@ -508,9 +493,6 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
                 for endpoint in group.endpoints
                 if endpoint in self._responses
             }
-            for endpoint in self.custom_endpoints():
-                if endpoint not in raw:
-                    raw[endpoint] = await self._optional(endpoint)
         except RutosAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except RutosError as err:

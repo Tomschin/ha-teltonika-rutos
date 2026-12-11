@@ -116,12 +116,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: RutosConfigEntry) -> boo
 
     # Register the router device up front so modem sub-devices can reference
     # it by registry id (DeviceInfo.via_device is deprecated, removed in 2027.8).
-    # All entities of the router, custom values included, belong to the main
-    # entry (no subentry); this also brings the device back if an older
-    # version had moved it into a custom value's subentry.
     router = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
-        config_subentry_id=None,
         **router_device_info(coordinator),
     )
     entry.runtime_data.router_device_id = router.id
@@ -187,8 +183,8 @@ def _generic_value(key: str, group: str) -> tuple[str, str] | None:
 def _remove_switched_off_entities(
     hass: HomeAssistant, entry: RutosConfigEntry, coordinator: RutosCoordinator
 ) -> None:
-    """Drop entities of groups switched off in the options, extra values whose
-    group has "all values" off, and emptied modem sub-devices."""
+    """Drop entities of groups switched off in the options, values no longer
+    shown, and emptied modem sub-devices."""
     off = set(GROUPS) - coordinator.enabled_groups()
     ent_reg = er.async_get(hass)
     prefix = f"{entry.unique_id or entry.entry_id}_"
@@ -196,11 +192,6 @@ def _remove_switched_off_entities(
         if not ent.unique_id.startswith(prefix):
             continue
         key = ent.unique_id.removeprefix(prefix)
-        if key.startswith("custom_"):
-            # Custom value whose subentry was deleted.
-            if key.removeprefix("custom_") not in entry.subentries:
-                ent_reg.async_remove(ent.entity_id)
-            continue
         if (setting := setting_group(key)) and (
             coordinator.group_status.get(setting) not in SELECTABLE
         ):

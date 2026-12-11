@@ -43,21 +43,8 @@ CONF_GROUPS = "groups"
 CONF_GROUPS_OFFERED = "groups_offered"
 # Per-group read interval in the options: interval_<group key>.
 CONF_INTERVAL_PREFIX = "interval_"
-# Per-group switch: create sensors for every value (all_values_<group key>).
-CONF_ALL_VALUES_PREFIX = "all_values_"
 # GNSS: move Home Assistant's home location with the router (off by default).
 CONF_HOME_FOLLOWS_GPS = "home_follows_gps"
-
-# Custom values: config subentries that turn any read endpoint + JSON path
-# into a sensor, for values the integration does not know (yet).
-SUBENTRY_CUSTOM_VALUE = "custom_value"
-CONF_ENDPOINT = "endpoint"
-CONF_PATH = "path"
-CONF_VALUE_TYPE = "value_type"
-CONF_UNIT = "unit"
-VALUE_TYPE_NUMBER = "number"
-VALUE_TYPE_TEXT = "text"
-VALUE_TYPES = [VALUE_TYPE_NUMBER, VALUE_TYPE_TEXT]
 
 # RutOS Web API endpoints (relative to https://<host>/api)
 EP_LOGIN = "login"

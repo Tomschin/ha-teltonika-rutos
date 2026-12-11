@@ -827,6 +827,26 @@ def parse_usage_month(data: Any) -> tuple[DataUsage, DataUsage] | None:
 # --------------------------------------------------------------------------- #
 
 
+def parse_default_gateway(routes: str) -> str | None:
+    """Default gateway (IPv4) from Linux' ``/proc/net/route``; with several,
+    the one with the lowest metric."""
+    best: tuple[int, str] | None = None
+    for line in routes.splitlines()[1:]:
+        fields = line.split()
+        if len(fields) < 7 or fields[1] != "00000000":
+            continue
+        try:
+            gateway = int(fields[2], 16)
+            metric = int(fields[6])
+        except ValueError:
+            continue
+        if not gateway or (best and best[0] <= metric):
+            continue
+        # Hex in host byte order (little endian): 0101A8C0 = 192.168.1.1.
+        best = (metric, ".".join(str(b) for b in gateway.to_bytes(4, "little")))
+    return best[1] if best else None
+
+
 def parse_available_firmware(data: Any, channel: str = "stable") -> str | None:
     """Parse ``GET /firmware/device/updates/status`` -> offered version or None.
 
@@ -889,42 +909,6 @@ def parse_progress(data: Any) -> tuple[float | None, str | None]:
 _ENDPOINT_RE = re.compile(r"^[a-z0-9_]+(/[a-z0-9_]+)*$")
 # Never offered for custom values: actions change things, login hands out tokens.
 _FORBIDDEN_SEGMENTS = {"actions", "login", "logout"}
-
-
-def normalize_endpoint(value: str) -> str | None:
-    """``/api/modems/status`` -> ``modems/status``; None if not a safe read path."""
-    endpoint = value.strip().lower().strip("/")
-    endpoint = endpoint.removeprefix("api/")
-    if not _ENDPOINT_RE.match(endpoint):
-        return None
-    if _FORBIDDEN_SEGMENTS & set(endpoint.split("/")):
-        return None
-    return endpoint
-
-
-def normalize_path(value: str) -> str:
-    """``data[0].temperature`` -> ``0.temperature`` (the API's ``data`` is implied)."""
-    path = re.sub(r"\[(\d+)\]", r".\1", value.strip()).strip(".")
-    if path == "data":
-        return ""
-    return path.removeprefix("data.")
-
-
-def resolve_path(data: Any, path: str) -> tuple[Any, list[str]]:
-    """Follow ``path``; return the value (None if missing) and, when it breaks
-    off, the keys/indices available at the last level reached (for hints)."""
-    cur = data
-    for part in [p for p in path.split(".") if p]:
-        if isinstance(cur, dict) and part in cur:
-            cur = cur[part]
-        elif isinstance(cur, list) and part.isdigit() and int(part) < len(cur):
-            cur = cur[int(part)]
-        else:
-            return None, _children(cur)
-    if isinstance(cur, (dict, list)):
-        # A whole object is not a sensor value; point at what is inside.
-        return None, _children(cur)
-    return (None if _is_missing(cur) else cur), []
 
 
 def _children(node: Any) -> list[str]:

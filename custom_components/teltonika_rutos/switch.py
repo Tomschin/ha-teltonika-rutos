@@ -27,17 +27,15 @@ from .catalog import (
     Group,
     enabled_groups,
     option_section,
-    with_flag,
     with_group,
 )
-from .const import CONF_ALL_VALUES_PREFIX, CONF_HOME_FOLLOWS_GPS, DOMAIN
+from .const import CONF_HOME_FOLLOWS_GPS, DOMAIN
 from .control import async_put
 from .coordinator import FirmwareCoordinator, RutosCoordinator
 from .entity import RutosEntity, RutosFotaEntity
 from .parse import IoPin, WanLink, sim_label
 from .settings import (
     RutosSettingEntity,
-    alone_on_device,
     async_feature_names,
     setting_groups,
 )
@@ -261,30 +259,6 @@ class RutosFeatureSwitch(RutosSettingEntity, SwitchEntity):
         self._save(with_group(self._options, self._feature.key, False))
 
 
-class RutosAllValuesSwitch(RutosSettingEntity, SwitchEntity):
-    """Sensors for every value of a feature (new ones start disabled)."""
-
-    def __init__(
-        self, coordinator: RutosCoordinator, group: Group, name: str, alone: bool
-    ) -> None:
-        super().__init__(
-            coordinator, f"set_{group.key}_all", option_section(group.key), "" if alone else name
-        )
-        self._id_suffix = name if alone else None
-        self._option = f"{CONF_ALL_VALUES_PREFIX}{group.key}"
-        self._attr_translation_key = "all_values" if alone else "all_values_of"
-
-    @property
-    def is_on(self) -> bool:
-        return bool(self._options.get(self._option))
-
-    async def async_turn_on(self, **kwargs: Any) -> None:
-        self._save(with_flag(self._options, self._option, True))
-
-    async def async_turn_off(self, **kwargs: Any) -> None:
-        self._save(with_flag(self._options, self._option, False))
-
-
 class RutosFirmwareCheckSwitch(RutosSettingEntity, SwitchEntity):
     """What the update check looks for: router firmware, modem firmware,
     packages. Greyed out while FOTA is off in the router (nothing is looked for)."""
@@ -366,9 +340,6 @@ async def async_setup_entry(
     for group in setting_groups(coordinator):
         name = names.get(group.key, group.key)
         settings.append(RutosFeatureSwitch(coordinator, group, name))
-        if group.offers_all_values:
-            alone = alone_on_device(coordinator, group)
-            settings.append(RutosAllValuesSwitch(coordinator, group, name, alone))
     async_add_entities(settings)
     known: set[str] = set()
 

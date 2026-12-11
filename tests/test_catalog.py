@@ -65,25 +65,21 @@ def test_flatten():
 
 
 def test_options_pages_have_texts():
-    """One options page (table + read intervals); settings on the devices."""
+    """One options page (read intervals); settings on the devices."""
     for name in ("strings.json", "translations/de.json"):
         strings = _strings(name)
         steps = strings["options"]["step"]
         assert set(steps) == {"init"}
         init = steps["init"]
-        assert "{table}" in init["description"]
-        assert len(init["data"]["table_head"].split("|")) == 6
         for n in catalog.TIERS:
             assert f"tier_{n}" in init["data"]
             assert f"{{used_{n}}}" in init["data_description"][f"tier_{n}"]
         assert "tier_order" in strings["options"]["error"]
         sections = strings["selector"]["section"]["options"]
         assert set(catalog.OPTION_SECTIONS) | {catalog.DEVICE_FIRMWARE} <= set(sections)
-        rights = strings["selector"]["rights"]["options"]
-        assert {"ok", "no_read", "no_write", "unknown", "short_no_write"} <= set(rights)
         assert "firmware" in strings["selector"]["groups"]["options"]
         switches, selects = strings["entity"]["switch"], strings["entity"]["select"]
-        for key in ("feature", "all_values", "all_values_of", "check_router"):
+        for key in ("feature", "check_router"):
             assert key in switches, (name, key)
         for key in catalog.FIRMWARE_GROUPS:
             assert f"check_{key}" in switches, (name, key)
@@ -110,7 +106,7 @@ def test_switching_keeps_the_speed():
     on = catalog.with_firmware_speed(off, 5)
     assert catalog.firmware_tier(on) == 5
     assert catalog.group_tier(on, catalog.GROUPS_BY_KEY[catalog.GROUP_PACKAGES]) == 5
-    assert catalog.setting_group("set_io_scheduler_on") == "io_scheduler"
+    assert catalog.setting_group("set_clients_wired_on") == "clients_wired"
     assert catalog.entity_group("set_gnss_speed") is None
 
 
@@ -121,8 +117,6 @@ def test_read_speeds():
     for n, seconds in catalog.DEFAULT_TIER_SECONDS.items():
         assert seconds in catalog.TIER_OPTIONS[n]
     assert all(g.menu in (*catalog.MENUS, catalog.MENU_FIRMWARE) for g in catalog.CATALOG)
-    in_menus = {g.key for g in catalog.CATALOG if g.menu in catalog.MENUS}
-    assert in_menus == set(catalog.FEATURE_ORDER)
     assert {g.key for g in catalog.CATALOG if g.menu == catalog.MENU_FIRMWARE} == set(
         catalog.FIRMWARE_GROUPS
     )
@@ -154,23 +148,8 @@ def test_speedtest_speed_is_bytes_per_second():
     assert round(32822344 * meta.scale, 1) == 262.6
 
 
-def test_rights_check():
-    acls = rights.parse_acls(
-        {"api": {"/sim_cards/*": ["read"], "/modems/*": ["read", "write"], "/x": "y"}}
-    )
-    assert acls == {"/sim_cards/*": {"read"}, "/modems/*": {"read", "write"}}
-    assert rights.allowed(acls, "modems/{modem_id}/actions/switch_sim", "write")
-    assert rights.allowed(acls, "sim_cards/status", "read")
-    assert not rights.allowed(acls, "sim_cards/config", "write")
-    group = catalog.GROUPS_BY_KEY[catalog.GROUP_SIM_CARDS]
-    result = rights.check(group.endpoints, group.writes, acls)
-    assert result.state == rights.RIGHTS_NO_WRITE
-    assert result.missing == ("Network → Mobile → SIM",)
-    assert rights.check(("gps/position/status",), (), acls).state == rights.RIGHTS_NO_READ
-    assert rights.check(("modems/status",), (), acls).state == rights.RIGHTS_OK
-    assert rights.check(("modems/status",), (), None).state == rights.RIGHTS_UNKNOWN
-    assert rights.check(("modems/status",), (), None, False).state == rights.RIGHTS_NO_READ
-    # Every path the integration reads or writes has a router page.
+def test_every_path_has_a_router_page():
+    """The Repairs notice names the router page for every path used."""
     for g in catalog.CATALOG:
         for path in (*g.endpoints, *g.writes):
             assert "→" in rights.page(path), path
@@ -183,11 +162,21 @@ def test_sim_label():
     assert parse.sim_label({"position": "3", "esim_profile": "1"}) == "eSIM 1"
 
 
-def test_all_values_only_where_there_are_more_values():
-    by_key = catalog.GROUPS_BY_KEY
-    for key in ("internet_connection", "samba", "hotspot", "rms", "profiles", "modem_firmware"):
-        assert not by_key[key].offers_all_values, key
-    assert by_key["mobile"].offers_all_values
+def test_every_generic_group_has_sensors():
+    """Without "all values", a group with no default values would show nothing."""
+    for group in catalog.CATALOG:
+        if not group.curated:
+            assert group.enabled, group.key
+
+
+def test_removed_features_are_gone():
+    removed = {
+        "profiles", "sms_storage", "starlink", "ddns", "dot1x", "hotspot", "vpn", "rms",
+        "impulse_counter", "io_scheduler",
+    }
+    assert not removed & set(catalog.GROUP_KEYS)
+    for name in ("strings.json", "translations/de.json"):
+        assert not removed & set(_strings(name)["selector"]["groups"]["options"])
 
 
 def test_entities_on_topic_devices():
@@ -200,7 +189,7 @@ def test_entities_on_topic_devices():
     assert device("pkg_tailscale") == catalog.DEVICE_FIRMWARE
     assert device("fota_enabled") == catalog.DEVICE_FIRMWARE
     assert device("wanctl_mob1s1a1") == catalog.DEVICE_INTERNET
-    assert device("g_io_scheduler_io/scheduler/status:x") == catalog.DEVICE_IO
+    assert device("io_dout1") == catalog.DEVICE_IO
     assert device("last_boot") is None
     assert device("reboot") is None
     assert set(catalog.GROUP_DEVICE.values()) <= set(catalog.DEVICES)
@@ -238,20 +227,15 @@ def test_yes_no_values():
     assert group.is_bool("gps/global", "glonass_sup", "1")
     assert not group.is_bool("x", "radio0.channel", "1")
     assert not group.is_bool("x", "enabled", "maybe")
-    rms = catalog.GROUPS_BY_KEY["rms"]
-    assert not rms.is_bool("rms/status", "status", "2")
-    assert catalog.value_text("rms/status", "status", "2") == "Standby"
     assert catalog.value_text("tailscale/status", "0.status", "3") == "Needs machine authorization"
-    assert catalog.value_text("starlink/status", "status", "3") is None
+    assert catalog.value_text("samba/status", "status", "3") is None
 
 
-def test_every_feature_has_an_options_page():
-    """Each feature (but firmware) sits on a device page and, where known,
-    says where it is in the router's web interface."""
+def test_every_feature_has_a_device_page():
+    """Each feature (but firmware) sits on a device page."""
     for group in catalog.CATALOG:
         if group.menu == catalog.MENU_FIRMWARE:
             continue
         assert catalog.option_section(group.key) in catalog.OPTION_SECTIONS
-    assert set(catalog.ROUTER_PATHS) <= set(catalog.GROUPS_BY_KEY)
     assert catalog.option_section("clients") == catalog.DEVICE_WIFI
     assert catalog.option_section("system_usage") == catalog.SECTION_ROUTER

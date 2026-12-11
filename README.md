@@ -53,9 +53,8 @@ Devices*, the router and its sub-devices *GPS*, *I/O*, *Internet*, *Mobile*,
 
 | Entity | Meaning |
 | --- | --- |
-| Switch *&lt;feature&gt;* (e.g. *Starlink*) | Feature on/off. Off: it is not read and its entities are removed; the device page, the switch and the read speed stay, so switching on again brings back the old speed. |
+| Switch *&lt;feature&gt;* (e.g. *Tailscale*) | Feature on/off. Off: it is not read and its entities are removed; the device page, the switch and the read speed stay, so switching on again brings back the old speed. |
 | Select *Read speed* | How often the feature is read: Very fast … Very rare (how long each is, is set in the options). On a device with several features: *Read speed &lt;feature&gt;*. |
-| Switch *All values as sensors* | Only where the router has more values than the default sensors: every value becomes a sensor (new ones start disabled). |
 | Switch *Home location follows the router* (GPS) | For routers in vehicles: Home Assistant's home location follows the GPS position. |
 
 On the **Firmware** device: select *Update check* (how often Home Assistant asks
@@ -73,16 +72,11 @@ open it and confirm.
 
 ## Options
 
-*Settings → Devices & services → Teltonika RutOS → Configure* shows one page:
-
-* a **table of all features**: device, on/off, read speed, the **router rights**
-  of the router user (✓ everything works, ⚠ read only: changes from Home
-  Assistant are refused, ✗ no read right) and where the feature is in the
-  router's web interface (e.g. *Services → VPN → Tailscale*);
-* the **read intervals**: how long each read speed is (defaults 30 s, 1 min,
-  5 min, 15 min, 1 h, 6 h; each at least as long as the faster one). Below each
-  it says which features use it. *Fast* also reads the router itself. All reads
-  go over the local network (no mobile data).
+*Settings → Devices & services → Teltonika RutOS → Configure* sets the
+**read intervals**: how long each read speed is (defaults 30 s, 1 min, 5 min,
+15 min, 1 h, 6 h; each at least as long as the faster one). Below each it says
+which features use it. *Fast* also reads the router itself. All reads go over
+the local network (no mobile data).
 
 Rights are given in the router under *System → Administration → User Settings*
 (group of the user Home Assistant logs in with).
@@ -101,9 +95,8 @@ Changing them needs **write** access to *System → Firmware* for the router use
 ## What is read: features
 
 On setup the integration asks the router once for every feature it knows and
-offers what the router answers. Features the router cannot deliver stay visible
-in the options table as *Not available* with the reason (no permission, package not
-installed, no device found). Features your hardware lacks (e.g. GPS) are not shown.
+offers what the router answers. Features your hardware lacks (e.g. GPS) are not
+shown.
 If a feature you selected loses its permission, a notice appears under
 *Settings → Repairs*. After changing rights or installing packages on the
 router, reload the integration.
@@ -115,11 +108,6 @@ All values stay in your Home Assistant, personal ones too (GPS position, IP
 addresses, ...); **passwords, keys and tokens never become entities**. The
 diagnostics download and the tools redact personal data.
 
-The page of a feature that gets generic sensors has the switch
-**Create sensors for all values**: off by default. When on, every value the
-router delivers for that feature becomes a sensor (new ones start disabled,
-enable them under *Device → Entities*). Turning it off removes them again.
-
 | Feature | On by default | Default read speed | RutOS read right needed (tested, group "user") |
 |---|---|---|---|
 | Mobile, GPS/GNSS, WAN, Data usage, Digital I/O | yes | Fast (1 min) | default "user" group is enough; switching an output needs **write** *Services → Input/Output* |
@@ -127,24 +115,18 @@ enable them under *Device → Entities*). Turning it off removes them again.
 | Failover | yes | Fast (1 min) | *Network* |
 | SIM cards (select **Default SIM**) | yes | Normal (5 min) | default; changing the default SIM needs **write** *Network → Mobile → SIM* |
 | SIM switch (switch **Automatic SIM switching** per SIM, rule counters) | yes | Normal (5 min) | *Network*; switching needs **write** *Network → Mobile → SIM switch* |
-| Impulse counter | yes | Fast (1 min) | default |
-| I/O scheduler | no | Normal (5 min) | default |
 | Speed test (start button, last result) | no | On/Off: read at start and after each test | default; starting a test needs **write** *System → Maintenance → Speed Test* |
 | Mobile data limit | no | Normal (5 min) | default |
-| Tailscale, Starlink | yes | Normal / Fast | default; the package must be installed |
-| VPN (OpenVPN, IPsec) | yes | Normal (5 min) | default |
+| Tailscale | yes | Normal | default; the package must be installed |
 | Wi-Fi radios | no | Normal (5 min) | *Network* |
-| Service status, Configuration profile | no | Rare (1 h) | default |
+| Service status | no | Rare (1 h) | default |
 | Devices in the network (presence) | no, asks for consent | Fast (1 min) | *Network* (Wi-Fi clients); Wi-Fi hardware needed |
 | Wired devices (presence) | no, asks for consent | Normal (5 min, = scan interval) | read and **write** *Status → Network → Topology* (starts the network scan) |
 | Internet connections and failover order | no | Normal (5 min) | read *Network*; switching needs **write** *Network → WAN*, *Network → Mobile* and *Network → Failover* |
 | System usage (RAM, flash, load) | no | Fast (1 min) | not tested |
 | Ethernet ports (link, speed) | no | Fast (1 min) | not tested |
 | Network interfaces (traffic counters per interface) | no | Fast (1 min) | not tested |
-| 802.1X port authentication | no | Normal (5 min) | not tested |
-| SMS storage | no | Slow (15 min) | not tested |
-| Dynamic DNS, RMS | no | Normal (5 min) | not tested |
-| Network shares (Samba), Hotspot | no | Normal (5 min) | not tested; the package must be installed |
+| Network shares (Samba) | no | Normal (5 min) | not tested; the package must be installed |
 
 The router's own answers decide: a feature with no permission is reported, not
 guessed. The table above was measured on a RUTC50 with RutOS 7.24.
@@ -267,27 +249,6 @@ a feature read every hour, read fresh before an automation uses its value:
   target:
     entity_id: sensor.my_router_data_limit
 ```
-
-## Advanced: raw API values
-
-Normally not needed: every value of a supported feature is already an entity
-(enable it under *Device → Entities*). For endpoints the integration does not
-support, *Advanced: add raw API value* on the integration page turns any read
-endpoint + path into a sensor. If you find a useful endpoint, please open an
-issue and help testing, so it can become a proper feature.
-
-| Field | Example | Meaning |
-| --- | --- | --- |
-| Name | Modem temperature | Sensor name in Home Assistant |
-| API endpoint | `modems/status` | Read endpoint, without `/api` |
-| Path to the value | `0.temperature` | Dots between levels, list entries by number from 0 |
-| Kind of value | Number | Number (graphs, statistics) or text |
-| Unit | °C | Optional, numbers only |
-
-The value is read once before saving, so a wrong path is reported right away
-together with the keys available at that point. To see what your router
-returns, download the diagnostics (see below) and look under `raw`. Only read
-endpoints are allowed; actions are refused.
 
 ## Router setup (recommended)
 

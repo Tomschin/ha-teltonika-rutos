@@ -45,63 +45,11 @@
       "wrong_device": "Das ist ein anderer Router als der eingerichtete."
     }
   },
-  "config_subentries": {
-    "custom_value": {
-      "initiate_flow": {
-        "user": "Fortgeschritten: API-Rohwert hinzufügen",
-        "reconfigure": "Eigenen Wert ändern"
-      },
-      "entry_type": "API-Rohwert (fortgeschritten)",
-      "step": {
-        "user": {
-          "title": "Eigener Wert",
-          "description": "Macht aus einem beliebigen Wert der RutOS-API einen Sensor – für Werte, die die Integration (noch) nicht kennt. Welche Werte dein Router liefert, siehst du im Diagnose-Download (Integration → ⋮ → Diagnose herunterladen) unter „raw“.",
-          "data": {
-            "name": "Name",
-            "endpoint": "API-Endpunkt",
-            "path": "Pfad zum Wert",
-            "value_type": "Art des Werts",
-            "unit": "Einheit"
-          },
-          "data_description": {
-            "name": "So heißt der Sensor in Home Assistant.",
-            "endpoint": "Lese-Endpunkt ohne /api, z. B. modems/status oder system/device/status.",
-            "path": "Pfad innerhalb der Antwort, durch Punkte getrennt, Listen mit Nummer ab 0. Beispiel: 0.temperature (erstes Modem, Temperatur).",
-            "value_type": "Zahl ergibt Verlaufsdiagramme und Statistik, Text zeigt den Wert so, wie der Router ihn liefert.",
-            "unit": "Optional, nur bei Zahlen, z. B. °C, dBm, %."
-          }
-        },
-        "reconfigure": {
-          "title": "Eigenen Wert ändern",
-          "description": "Ändere, woher der Wert kommt. Der Wert wird vor dem Speichern einmal vom Router gelesen.",
-          "data": {
-            "name": "Name",
-            "endpoint": "API-Endpunkt",
-            "path": "Pfad zum Wert",
-            "value_type": "Art des Werts",
-            "unit": "Einheit"
-          }
-        }
-      },
-      "error": {
-        "invalid_endpoint": "Ungültiger Endpunkt. Erlaubt sind nur Lese-Endpunkte wie modems/status (keine Aktionen).",
-        "endpoint_permission": "Der Router-Benutzer darf diesen Endpunkt nicht lesen. Prüfe seine Rechte im Router.",
-        "endpoint_not_found": "Diesen Endpunkt kennt dein Router nicht.",
-        "path_not_found": "Unter diesem Pfad gibt es keinen einzelnen Wert. Möglich an dieser Stelle: {hint}",
-        "not_a_number": "Der Wert „{value}“ ist keine Zahl. Wähle „Text“.",
-        "cannot_connect": "Router nicht erreichbar."
-      },
-      "abort": {
-        "not_loaded": "Die Integration muss geladen sein, um eigene Werte anzulegen.",
-        "reconfigure_successful": "Eigener Wert geändert."
-      }
-    }
-  },
   "options": {
     "step": {
       "init": {
         "title": "Router-Einstellungen",
-        "description": "Funktionen schaltest du ein und aus und wählst, wie oft sie gelesen werden, auf den Geräteseiten (Einstellungen → Geräte → der Router und seine Untergeräte, Karte *Konfiguration*). Hier die Übersicht, darunter wie lang jede Lesegeschwindigkeit ist.\n\n{table}\n\nKürzere Intervalle geben frischere Werte, aber mehr Datenbank-Einträge und Last auf dem Router. Jede Stufe muss mindestens so lang sein wie die darüber.",
+        "description": "Funktionen schaltest du ein und aus und wählst, wie oft sie gelesen werden, auf den Geräteseiten (Einstellungen → Geräte → der Router und seine Untergeräte, Karte *Konfiguration*). Hier stellst du ein, wie lang jede Lesegeschwindigkeit ist.\n\nKürzere Intervalle geben frischere Werte, aber mehr Datenbank-Einträge und Last auf dem Router. Jede Stufe muss mindestens so lang sein wie die darüber.",
         "data": {
           "tier_1": "Sehr schnell",
           "tier_2": "Schnell",
@@ -109,7 +57,6 @@
           "tier_4": "Langsam",
           "tier_5": "Selten",
           "tier_6": "Sehr selten",
-          "table_head": "Gerät|Funktion|Schaltung|Lesegeschwindigkeit|Rechte|Im Router",
           "router_itself": "der Router selbst",
           "not_used": "nicht genutzt"
         },
@@ -124,21 +71,13 @@
       }
     },
     "abort": {
-      "not_loaded": "Die Integration muss geladen sein, um Werte anzulegen.",
       "cannot_connect": "Der Router ist nicht erreichbar."
     },
     "error": {
-      "not_a_number": "Der Wert „{value}“ ist keine Zahl. Wähle „Text“.",
       "tier_order": "Muss mindestens so lang sein wie die schnellere Stufe darüber."
     }
   },
   "selector": {
-    "value_type": {
-      "options": {
-        "number": "Zahl",
-        "text": "Text"
-      }
-    },
     "groups": {
       "options": {
         "mobile": "Mobilfunk (Signal, Betreiber, Band, SIM, Modem-Knöpfe)",
@@ -155,32 +94,21 @@
         "failover": "Failover (welches WAN online ist)",
         "sim_cards": "SIM-Karten (Standard-SIM, PIN-Sperre)",
         "sim_switch": "SIM-Wechsel (automatischer Wechsel pro SIM)",
-        "impulse_counter": "Impulszähler (digitaler Eingang)",
-        "io_scheduler": "I/O-Zeitsteuerung",
         "speedtest": "Speedtest (letztes Ergebnis)",
         "data_limit": "Mobilfunk-Datenlimit",
         "tailscale": "Tailscale",
-        "starlink": "Starlink",
-        "vpn": "VPN (OpenVPN, IPsec)",
         "wireless": "WLAN-Funkmodule",
         "modem_firmware": "Modem-Firmware",
         "services": "Dienststatus (Status aller Router-Dienste)",
-        "profiles": "Konfigurationsprofil",
         "system_usage": "Systemauslastung (RAM, Flash, Last)",
         "ports": "Ethernet-Ports (Verbindung, Geschwindigkeit)",
         "network_devices": "Netzwerk-Schnittstellen (Datenzähler)",
-        "dot1x": "802.1X-Port-Authentifizierung",
-        "sms_storage": "SMS-Speicher (belegt, gesamt)",
-        "ddns": "Dynamisches DNS",
         "samba": "Netzwerkfreigaben (Samba)",
-        "hotspot": "Hotspot",
-        "rms": "RMS (Teltonika-Fernverwaltung)",
         "firmware": "Firmware-Updates (Router, Modem, Pakete)"
       }
     },
     "group_status": {
       "options": {
-        "all_values": "alle Werte",
         "no_permission": "keine Berechtigung",
         "not_installed": "Paket nicht installiert",
         "no_data": "kein Gerät gefunden",
@@ -216,22 +144,6 @@
         "h": "h",
         "day": "Tag",
         "days": "Tage"
-      }
-    },
-    "rights": {
-      "options": {
-        "ok": "Rechte: alles funktioniert",
-        "no_write": "Nur lesen: Änderungen aus Home Assistant werden abgelehnt",
-        "no_read": "Kein Leserecht: diese Funktion kann nicht genutzt werden",
-        "unknown": "Rechte nicht geprüft (der Router gibt sie nicht bekannt)",
-        "needs_read": "Lesen: {pages}",
-        "needs_write": "Schreiben: {pages}",
-        "missing": "Es fehlt: {pages}",
-        "where": "Rechte vergibst du im Router unter System → Administration → User Settings (Gruppe des Benutzers, mit dem sich Home Assistant anmeldet).",
-        "short_ok": "",
-        "short_no_write": "nur lesen",
-        "short_no_read": "kein Leserecht",
-        "short_unknown": "nicht geprüft"
       }
     },
     "section": {
@@ -378,12 +290,6 @@
       },
       "feature": {
         "name": "{feature}"
-      },
-      "all_values": {
-        "name": "Alle Werte als Sensoren"
-      },
-      "all_values_of": {
-        "name": "{feature}: alle Werte als Sensoren"
       },
       "check_router": {
         "name": "Nach Router-Firmware suchen"

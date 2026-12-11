@@ -81,9 +81,6 @@ class Group:
     # API paths the feature's entities write to (switches, selects, buttons);
     # the options show whether the router user may write them.
     writes: tuple[str, ...] = ()
-    # Offer "Sensors for all values" (only where the router has more values
-    # than the default sensors show).
-    all_values: bool = True
     # Further yes/no values of this group ("endpoint:path" patterns) besides
     # the field names every group knows (BOOL_FIELDS).
     bools: tuple[str, ...] = ()
@@ -92,11 +89,6 @@ class Group:
     def generic(self) -> bool:
         """Does this group get generic sensors?"""
         return not self.curated or self.extras
-
-    @property
-    def offers_all_values(self) -> bool:
-        """Is "Sensors for all values" offered for this group?"""
-        return self.generic and self.all_values
 
     def is_covered(self, path: str) -> bool:
         """Value already shown by a hand-made entity?"""
@@ -208,7 +200,6 @@ CATALOG: tuple[Group, ...] = (
             FieldMeta("longitude", unit="°", state_class=None, precision=6),
             FieldMeta("utc_timestamp", device_class="timestamp", state_class=None),
         ),
-        all_values=False,
     ),
     Group(
         GROUP_GNSS_SYSTEMS,
@@ -217,7 +208,6 @@ CATALOG: tuple[Group, ...] = (
         hardware="gnss",
         interval=3600,
         enabled=("*_sup",),
-        all_values=False,
     ),
     Group(GROUP_WAN, ("interfaces/status",), curated=True),
     # Time series (one row per day) - no single values to show.
@@ -279,7 +269,6 @@ CATALOG: tuple[Group, ...] = (
         "internet_connection",
         ("internet_connection/status",),
         enabled=("*",),
-        all_values=False,
     ),
     Group(
         "failover",
@@ -302,22 +291,7 @@ CATALOG: tuple[Group, ...] = (
         interval=300,
         hardware="mobile",
         writes=(EP_SIM_SWITCH_CONFIG,),
-    ),
-    Group(
-        "impulse_counter",
-        ("impulse_counter/global", "impulse_counter/status"),
-        menu=MENU_SERVICES,
-        hardware="io",
-        enabled=("impulse_counter/status:*", "impulse_counter/global:enabled"),
-    ),
-    Group(
-        "io_scheduler",
-        ("io/scheduler/global",),
-        menu=MENU_SERVICES,
-        interval=300,
-        hardware="io",
-        default=False,
-        enabled=("*:enabled",),
+        enabled=("sim_switch/status:*.fail_count", "sim_switch/status:*.max_fail"),
     ),
     # Last result, read at start and after a test started from Home Assistant
     # (a test downloads hundreds of MB, so nothing runs on its own).
@@ -342,6 +316,7 @@ CATALOG: tuple[Group, ...] = (
         interval=300,
         hardware="mobile",
         default=False,
+        enabled=("*",),
     ),
     Group(
         "tailscale",
@@ -350,14 +325,6 @@ CATALOG: tuple[Group, ...] = (
         interval=300,
         package=True,
         enabled=("*.status", "*.message"),
-    ),
-    Group("starlink", ("starlink/status",), menu=MENU_STATUS, package=True, enabled=("*",)),
-    Group(
-        "vpn",
-        ("openvpn/status", "ipsec/status"),
-        menu=MENU_SERVICES,
-        interval=300,
-        enabled=("*.status", "*.state"),
     ),
     Group(
         "wireless",
@@ -380,7 +347,6 @@ CATALOG: tuple[Group, ...] = (
         # Version and update notice: update entity (display only).
         curated=True,
         covered=frozenset({"version", "update_exists"}),
-        all_values=False,
     ),
     Group(
         "services",
@@ -389,15 +355,6 @@ CATALOG: tuple[Group, ...] = (
         interval=3600,
         default=False,
         enabled=("*.status",),
-    ),
-    Group(
-        "profiles",
-        ("profiles/status",),
-        menu=MENU_SYSTEM,
-        interval=3600,
-        default=False,
-        enabled=("*",),
-        all_values=False,
     ),
     # --- added with the full API dump (RutOS 7.26, API v1.18) ---
     Group(
@@ -444,29 +401,6 @@ CATALOG: tuple[Group, ...] = (
         ),
     ),
     Group(
-        "dot1x",
-        ("dot1x/ports/status",),
-        interval=300,
-        default=False,
-    ),
-    Group(
-        "sms_storage",
-        ("messages/storage/status",),
-        menu=MENU_SERVICES,
-        interval=900,
-        hardware="mobile",
-        default=False,
-        enabled=("*.used", "*.total"),
-    ),
-    Group(
-        "ddns",
-        ("ddns/status",),
-        menu=MENU_SERVICES,
-        interval=300,
-        default=False,
-        enabled=("*.is_up", "*.datelast"),
-    ),
-    Group(
         "samba",
         ("samba/status",),
         menu=MENU_SERVICES,
@@ -474,44 +408,10 @@ CATALOG: tuple[Group, ...] = (
         package=True,
         default=False,
         enabled=("*:running",),
-        all_values=False,
-    ),
-    Group(
-        "hotspot",
-        ("hotspot/status",),
-        menu=MENU_SERVICES,
-        interval=300,
-        package=True,
-        default=False,
-        enabled=("*",),
-        all_values=False,
-    ),
-    Group(
-        "rms",
-        ("rms/status",),
-        menu=MENU_SERVICES,
-        interval=300,
-        default=False,
-        enabled=("*",),
-        all_values=False,
     ),
 )
 
 GROUPS_BY_KEY = {g.key: g for g in CATALOG}
-# Order of the features in each menu: as in the router's menu (fixed, so a
-# feature does not move when it is switched on or off).
-FEATURE_ORDER = (
-    # Status
-    "clients", "clients_wired", "services", "data_usage", "starlink",
-    # Network
-    "mobile", "sim_cards", "sim_switch", "data_limit", "wan", "wan_control",
-    "wireless", "failover", "network_devices", "ports", "dot1x", "internet_connection",
-    # Services
-    "rms", "vpn", "tailscale", "sms_storage", "io", "io_scheduler", "impulse_counter",
-    "samba", "gnss", "gnss_systems", "hotspot", "ddns",
-    # System
-    "system_usage", "profiles", "speedtest",
-)
 # Generic values with a better name than the one made from endpoint and path.
 VALUE_NAMES = {
     "gps/position/status:latitude": "Latitude",
@@ -521,13 +421,10 @@ VALUE_NAMES = {
     "gps/global:galileo_sup": "Galileo",
     "gps/global:beidou_sup": "BeiDou",
     "gps/global:dpo_enabled": "Dynamic power optimization",
-    "rms/status:status": "RMS connection type",
 }
 # Status codes a router value holds, by "endpoint:path" pattern. Tailscale
 # passes on its own backend state (ipn.State); Teltonika does not document it.
 VALUE_TEXTS: dict[str, dict[str, str]] = {
-    # Same codes as the setting "Connection type" (rms/config enable).
-    "rms/status:status": {"0": "Disabled", "1": "Enabled", "2": "Standby"},
     "tailscale/status:*status": {
         "0": "No state",
         "1": "In use by another user",
@@ -573,30 +470,21 @@ GROUP_DEVICE = {
     GROUP_SIM_SWITCH: DEVICE_MOBILE,
     "data_limit": DEVICE_MOBILE,
     GROUP_DATA_USAGE: DEVICE_MOBILE,
-    "sms_storage": DEVICE_MOBILE,
     GROUP_WAN: DEVICE_INTERNET,
     GROUP_WAN_CONTROL: DEVICE_INTERNET,
     "failover": DEVICE_INTERNET,
     "internet_connection": DEVICE_INTERNET,
     GROUP_SPEEDTEST: DEVICE_INTERNET,
-    "starlink": DEVICE_INTERNET,
-    "ddns": DEVICE_INTERNET,
     GROUP_CLIENTS: DEVICE_NETWORK,
     GROUP_CLIENTS_WIRED: DEVICE_NETWORK,
     "wireless": DEVICE_NETWORK,
     "ports": DEVICE_NETWORK,
     "network_devices": DEVICE_NETWORK,
-    "dot1x": DEVICE_NETWORK,
-    "hotspot": DEVICE_NETWORK,
     "samba": DEVICE_NETWORK,
-    "vpn": DEVICE_REMOTE,
     "tailscale": DEVICE_REMOTE,
-    "rms": DEVICE_REMOTE,
     GROUP_GNSS: DEVICE_GPS,
     GROUP_GNSS_SYSTEMS: DEVICE_GPS,
     GROUP_IO: DEVICE_IO,
-    "io_scheduler": DEVICE_IO,
-    "impulse_counter": DEVICE_IO,
     GROUP_PACKAGES: DEVICE_FIRMWARE,
     GROUP_MODEM_FIRMWARE: DEVICE_FIRMWARE,
     "services": DEVICE_SERVICES,
@@ -627,45 +515,6 @@ def option_section(group: str) -> str:
     return _OPTION_DEVICE.get(group, SECTION_ROUTER)
 
 
-# Where a feature is found in the router's web interface (RutOS 7.x, English
-# menu). From Teltonika's API description (x-web menu), corrected where the
-# web interface differs.
-ROUTER_PATHS = {
-    GROUP_MOBILE: "Network → Mobile",
-    GROUP_SIM_CARDS: "Network → Mobile → SIM",
-    GROUP_SIM_SWITCH: "Network → Mobile → SIM",
-    "data_limit": "Network → Mobile → Data Limit",
-    GROUP_DATA_USAGE: "Status → Network → Network Usage",
-    "sms_storage": "Services → Mobile Utilities → Messages",
-    GROUP_WAN: "Network → WAN",
-    GROUP_WAN_CONTROL: "Network → WAN, Network → Failover",
-    "failover": "Network → Failover",
-    "internet_connection": "Network → Internet Status",
-    GROUP_SPEEDTEST: "System → Maintenance → Speed Test",
-    "starlink": "Status → Starlink",
-    "ddns": "Services → Dynamic DNS",
-    GROUP_CLIENTS: "Network → Wireless, Status → Network → LAN",
-    GROUP_CLIENTS_WIRED: "Status → Network → Topology",
-    "wireless": "Network → Wireless",
-    "ports": "Network → Ports",
-    "network_devices": "Network → Devices",
-    "dot1x": "Network → Ports → 802.1X",
-    "hotspot": "Services → Hotspot",
-    "samba": "Services → SD & USB Tools → Network Shares",
-    "vpn": "Services → VPN",
-    "tailscale": "Services → VPN → Tailscale",
-    "rms": "Services → SD-WAN → RMS",
-    GROUP_GNSS: "Services → GNSS",
-    GROUP_GNSS_SYSTEMS: "Services → GNSS",
-    GROUP_IO: "Services → Input/Output",
-    "io_scheduler": "Services → Input/Output → Scheduler",
-    "impulse_counter": "Services → Input/Output → Impulse Counter",
-    "services": "Status → Services",
-    "system_usage": "Status → System",
-    "profiles": "System → Administration → Profiles",
-}
-
-
 def entity_group(key: str) -> str | None:
     """Feature of an entity, from the key part of its unique id."""
     if key.startswith("set_"):
@@ -674,7 +523,7 @@ def entity_group(key: str) -> str | None:
     if key.startswith("g_"):
         # Generic sensor: g_<group>_<endpoint>:<path>
         rest = key[2:]
-        # Longest key first: "io_scheduler" must not match "io".
+        # Longest key first: "clients_wired" must not match "clients".
         groups = sorted(GROUP_KEYS, key=len, reverse=True)
         return next((g for g in groups if rest.startswith(f"{g}_")), None)
     if key.startswith("pkg_"):

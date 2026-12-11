@@ -241,3 +241,15 @@ def test_speedtest_servers():
     ]
     assert parse.speedtest_servers(None, "last.example") == ["last.example"]
     assert parse.speedtest_servers([], None) == []
+
+
+def test_default_gateway():
+    header = "Iface Destination Gateway Flags RefCnt Use Metric Mask MTU Window IRTT\n"
+    routes = header + (
+        "end0 00000000 FE01A8C0 0003 0 0 600 00000000 0 0 0\n"
+        "end0 00000000 0101A8C0 0003 0 0 100 00000000 0 0 0\n"
+        "end0 0001A8C0 00000000 0001 0 0 100 00FFFFFF 0 0 0\n"
+    )
+    assert parse.parse_default_gateway(routes) == "192.168.1.1"
+    assert parse.parse_default_gateway(header) is None
+    assert parse.parse_default_gateway("") is None
