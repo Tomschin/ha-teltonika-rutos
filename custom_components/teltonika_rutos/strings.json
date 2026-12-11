@@ -34,7 +34,7 @@
       },
       "features": {
         "title": "Choose features",
-        "description": "What do you want to see in Home Assistant? Nothing is ticked yet; you can add or delete features later on the integration page.",
+        "description": "What do you want to see in Home Assistant? Tick what you need. You can add or delete features later on the integration page.",
         "data": {
           "areas": "Features"
         }
@@ -50,7 +50,7 @@
           "consent": "I agree to presence detection"
         },
         "data_description": {
-          "consent": "Without this tick, presence detection is not added."
+          "consent": "If you do not agree, presence detection is not added."
         }
       }
     },
@@ -409,6 +409,9 @@
     },
     "fota_off": {
       "message": "FOTA is off in the router: no update is looked for (router, modem, packages). Switch it on with the switch *FOTA* or in the router under System → Firmware → FOTA."
+    },
+    "router_not_removable": {
+      "message": "This is the router itself. To remove it, delete the integration (menu next to its name)."
     }
   },
   "issues": {

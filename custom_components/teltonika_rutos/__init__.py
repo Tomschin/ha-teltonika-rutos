@@ -13,7 +13,11 @@ from homeassistant.const import (
     Platform,
 )
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    ConfigEntryNotReady,
+    HomeAssistantError,
+)
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -246,6 +250,26 @@ async def _async_rediscover(hass: HomeAssistant, entry: RutosConfigEntry) -> Non
     if changed:
         LOGGER.info("Router permissions or packages changed; reloading")
         hass.config_entries.async_schedule_reload(entry.entry_id)
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: RutosConfigEntry, device: dr.DeviceEntry
+) -> bool:
+    """"Delete" in a feature device's menu deletes the feature."""
+    subentry_id = getattr(device, "config_subentry_id", None)
+    if subentry_id not in entry.subentries:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN, translation_key="router_not_removable"
+        )
+
+    @callback
+    def remove_feature() -> None:
+        if subentry_id in entry.subentries:
+            hass.config_entries.async_remove_subentry(entry, subentry_id)
+
+    # After Home Assistant has removed the device.
+    hass.loop.call_soon(remove_feature)
+    return True
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: RutosConfigEntry) -> None:

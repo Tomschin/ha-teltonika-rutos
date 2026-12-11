@@ -34,7 +34,7 @@
       },
       "features": {
         "title": "Funktionen auswählen",
-        "description": "Was möchtest du in Home Assistant sehen? Noch ist nichts angekreuzt; du kannst Funktionen später auf der Integrationsseite hinzufügen oder löschen.",
+        "description": "Was möchtest du in Home Assistant sehen? Kreuze an, was du brauchst. Du kannst Funktionen später auf der Integrationsseite hinzufügen oder löschen.",
         "data": {
           "areas": "Funktionen"
         }
@@ -50,7 +50,7 @@
           "consent": "Ich stimme der Anwesenheitserkennung zu"
         },
         "data_description": {
-          "consent": "Ohne diesen Haken wird die Anwesenheitserkennung nicht hinzugefügt."
+          "consent": "Wenn du nicht zustimmst, wird die Anwesenheitserkennung nicht hinzugefügt."
         }
       }
     },
@@ -409,6 +409,9 @@
     },
     "fota_off": {
       "message": "FOTA ist im Router aus: Es wird nach keinen Updates gesucht (Router, Modem, Pakete). Einschalten mit dem Schalter *FOTA* oder im Router unter System → Firmware → FOTA."
+    },
+    "router_not_removable": {
+      "message": "Das ist der Router selbst. Um ihn zu entfernen, lösche die Integration (Menü neben ihrem Namen)."
     }
   },
   "issues": {

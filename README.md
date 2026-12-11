@@ -53,8 +53,8 @@ choose.
 
 * **Add a feature later:** *Settings → Devices & services → Teltonika RutOS →
   Add feature*.
-* **Remove a feature:** ⋮ next to it → *Delete*. Its device and entities go
-  with it.
+* **Remove a feature:** ⋮ next to it or next to its device → *Delete*. Its
+  device and entities go with it.
 * **Presence detection** (*Wi-Fi devices*, *Wired devices*) asks for your
   consent first.
 
