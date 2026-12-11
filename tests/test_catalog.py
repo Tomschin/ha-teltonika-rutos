@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from conftest import SOURCE, catalog, redact, rights
+from conftest import SOURCE, catalog, estimate, parse, redact, rights
 
 
 def _strings(name: str) -> dict:
@@ -36,10 +36,9 @@ def test_german_has_the_same_keys():
     assert keys(_strings("translations/de.json")) == keys(_strings("strings.json"))
 
 
-def test_personal_groups_are_opt_in():
-    for group in catalog.CATALOG:
-        if group.personal:
-            assert group.default is False, group.key
+def test_presence_needs_consent():
+    personal = {catalog.GROUP_DEVICE[g.key] for g in catalog.CATALOG if g.personal}
+    assert personal == set(catalog.PERSONAL_AREAS)
 
 
 def test_redact_hides_identifiers():
@@ -64,33 +63,59 @@ def test_flatten():
     assert all(isinstance(k, str) for k in flat)
 
 
-def test_options_pages_have_texts():
-    """One options page (read interval); settings on the devices."""
+def test_dialogs_have_texts():
+    """Setup checklist, "Add feature" and the one options page."""
     for name in ("strings.json", "translations/de.json"):
         strings = _strings(name)
-        steps = strings["options"]["step"]
-        assert set(steps) == {"init"}
-        init = steps["init"]
-        assert "scan_interval" in init["data"]
-        sections = strings["selector"]["section"]["options"]
-        assert set(catalog.OPTION_SECTIONS) | {catalog.DEVICE_FIRMWARE} <= set(sections)
-        assert "firmware" in strings["selector"]["groups"]["options"]
-        switches = strings["entity"]["switch"]
-        for key in ("feature", "check_router"):
-            assert key in switches, (name, key)
-        for key in catalog.FIRMWARE_GROUPS:
-            assert f"check_{key}" in switches, (name, key)
+        assert set(strings["options"]["step"]) == {"init"}
+        assert "scan_interval" in strings["options"]["step"]["init"]["data"]
+        steps = strings["config"]["step"]
+        assert "areas" in steps["features"]["data"]
+        for step in ("summary", "summary_presence"):
+            assert "{count}" in steps[step]["description"]
+            assert "{total}" in steps[step]["description"]
+        assert "consent" in steps["summary_presence"]["data"]
+        flow = strings["config_subentries"][catalog.SUBENTRY_FEATURE]
+        assert flow["initiate_flow"]["user"]
+        assert set(flow["step"]) == {"user", "consent"}
+        assert {"all_added", "not_loaded", "cannot_connect", "no_consent"} <= set(flow["abort"])
+        assert set(strings["selector"]["section"]["options"]) == set(catalog.DEVICES)
         assert "poll_now" in strings["entity"]["button"]
         assert "last_poll" in strings["entity"]["sensor"]
-        confirm = strings["issues"]["track_clients"]["fix_flow"]["step"]["confirm"]
-        assert "confirm" in confirm["data"]
 
 
-def test_switching_features():
-    options = catalog.with_group({}, "gnss", False)
-    assert "gnss" not in catalog.enabled_groups(options)
-    assert "gnss" in catalog.enabled_groups(catalog.with_group(options, "gnss", True))
-    assert catalog.setting_group("set_clients_wired_on") == "clients_wired"
+class _Subentry:
+    def __init__(self, area):
+        self.subentry_type = catalog.SUBENTRY_FEATURE
+        self.data = {catalog.CONF_AREA: area}
+
+
+def test_only_added_features_are_read():
+    entry = type("Entry", (), {"subentries": {"a": _Subentry(catalog.DEVICE_GPS)}})()
+    assert catalog.selected_areas(entry) == {catalog.DEVICE_GPS}
+    # The router's own values are always read.
+    assert catalog.groups_for(set()) == {"system_usage"}
+    assert catalog.groups_for({catalog.DEVICE_GPS}) == {"system_usage", "gnss", "gnss_systems"}
+    assert catalog.groups_for(set(catalog.DEVICES)) == set(catalog.GROUP_KEYS)
+
+
+def test_only_offer_what_the_router_can():
+    status = {g.key: catalog.STATUS_NO_HARDWARE for g in catalog.CATALOG}
+    assert catalog.available_areas(status) == [catalog.DEVICE_FIRMWARE]
+    status["gnss"] = catalog.STATUS_OK
+    assert catalog.available_areas(status) == [catalog.DEVICE_FIRMWARE, catalog.DEVICE_GPS]
+
+
+def test_entity_estimate(rutc50):
+    endpoints = ("modems/status", "interfaces/status", "io/status", "data_usage/month/status")
+    responses = {ep: rutc50(ep) for ep in endpoints}
+    status = {g.key: catalog.STATUS_OK for g in catalog.CATALOG}
+    assert estimate.count_entities(catalog.DEVICE_IO, status, responses) == len(
+        parse.parse_io(responses["io/status"])
+    )
+    assert estimate.count_entities(catalog.DEVICE_MOBILE, status, responses) > 10
+    assert estimate.count_entities(catalog.DEVICE_FIRMWARE, status, {}) == 4
+    assert estimate.count_entities(catalog.DEVICE_REMOTE, status, {}) == 0
 
 
 def test_one_read_interval():
@@ -138,8 +163,6 @@ def test_every_path_has_a_router_page():
 
 
 def test_sim_label():
-    from conftest import parse
-
     assert parse.sim_label({"sim": "2"}) == "SIM 2"
     assert parse.sim_label({"position": "3", "esim_profile": "1"}) == "eSIM 1"
 
@@ -213,11 +236,11 @@ def test_yes_no_values():
     assert catalog.value_text("samba/status", "status", "3") is None
 
 
-def test_every_feature_has_a_device_page():
-    """Each feature (but firmware) sits on a device page."""
-    for group in catalog.CATALOG:
-        if group.menu == catalog.MENU_FIRMWARE:
-            continue
-        assert catalog.option_section(group.key) in catalog.OPTION_SECTIONS
-    assert catalog.option_section("clients") == catalog.DEVICE_WIFI
-    assert catalog.option_section("system_usage") == catalog.SECTION_ROUTER
+def test_every_group_belongs_to_a_feature_or_the_router():
+    assert {g.key for g in catalog.CATALOG if g.key not in catalog.GROUP_DEVICE} == {"system_usage"}
+    for area in catalog.DEVICES:
+        assert catalog.area_groups(area), area
+    assert catalog.entity_device("wifi_clients") == catalog.DEVICE_WIFI
+    assert catalog.entity_device("gps_home_follows") == catalog.DEVICE_GPS
+    assert catalog.entity_device("poll_now") is None
+    assert catalog.entity_device("last_poll") is None

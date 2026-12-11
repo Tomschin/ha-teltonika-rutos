@@ -24,7 +24,7 @@ from .const import (
     LOGGER,
 )
 from .coordinator import FirmwareCoordinator, RutosCoordinator
-from .entity import RutosEntity, RutosModemEntity
+from .entity import RutosEntity, RutosModemEntity, by_area
 from .speedtest import SpeedTester
 
 PARALLEL_UPDATES = 1
@@ -72,7 +72,8 @@ class RutosPollButton(RutosEntity, ButtonEntity):
     async def async_press(self) -> None:
         """Poll."""
         await self.coordinator.async_poll_now()
-        await self._firmware.async_refresh()
+        if self._firmware.check_updates:
+            await self._firmware.async_refresh()
 
 
 class RutosRebootButton(RutosEntity, ButtonEntity):
@@ -172,6 +173,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up buttons."""
+    async_add_entities = by_area(entry, async_add_entities)
     coordinator = entry.runtime_data.coordinator
     entities: list[ButtonEntity] = [
         RutosPollButton(coordinator, entry.runtime_data.firmware),

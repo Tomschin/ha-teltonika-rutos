@@ -34,7 +34,7 @@ from . import RutosConfigEntry
 from .catalog import VALUE_NAMES, Group, value_text
 from .const import DOMAIN
 from .coordinator import RutosCoordinator, RutosState
-from .entity import RutosEntity, RutosModemEntity, new_generic_values
+from .entity import RutosEntity, RutosModemEntity, by_area, new_generic_values
 from .parse import to_float
 
 PARALLEL_UPDATES = 0
@@ -395,6 +395,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Create only the sensors this device actually reports."""
+    async_add_entities = by_area(entry, async_add_entities)
     coordinator = entry.runtime_data.coordinator
     data = coordinator.data
     entities: list[SensorEntity] = [

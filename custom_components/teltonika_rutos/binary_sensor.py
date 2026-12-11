@@ -19,7 +19,13 @@ from . import RutosConfigEntry
 from .catalog import VALUE_NAMES, Group
 from .const import DOMAIN
 from .coordinator import FirmwareCoordinator, RutosCoordinator, RutosState
-from .entity import RutosEntity, RutosFotaEntity, RutosModemEntity, new_generic_values
+from .entity import (
+    RutosEntity,
+    RutosFotaEntity,
+    RutosModemEntity,
+    by_area,
+    new_generic_values,
+)
 from .parse import IoPin, to_bool
 from .sensor import generic_name
 
@@ -167,6 +173,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up binary sensors."""
+    async_add_entities = by_area(entry, async_add_entities)
     coordinator = entry.runtime_data.coordinator
     data = coordinator.data
     entities: list[BinarySensorEntity] = [

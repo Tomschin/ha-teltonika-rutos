@@ -31,6 +31,27 @@
           "password": "Password",
           "verify_ssl": "Verify SSL certificate"
         }
+      },
+      "features": {
+        "title": "Choose features",
+        "description": "What do you want to see in Home Assistant? Nothing is ticked yet; you can add or delete features later on the integration page.",
+        "data": {
+          "areas": "Features"
+        }
+      },
+      "summary": {
+        "title": "Summary",
+        "description": "Your selection creates about {count} entities.\n\nIf you selected everything, about {total} entities would be created. That could put a heavy load on your system."
+      },
+      "summary_presence": {
+        "title": "Summary",
+        "description": "Your selection creates about {count} entities.\n\nIf you selected everything, about {total} entities would be created. That could put a heavy load on your system.\n\n**Presence detection** records which phones, laptops and other devices are in your network, and therefore who is at home. Only switch it on if the people concerned agree.",
+        "data": {
+          "consent": "I agree to presence detection"
+        },
+        "data_description": {
+          "consent": "Without this tick, presence detection is not added."
+        }
       }
     },
     "error": {
@@ -120,7 +141,6 @@
     },
     "section": {
       "options": {
-        "router": "Router",
         "firmware": "Firmware",
         "mobile": "Mobile",
         "internet": "Internet",
@@ -131,6 +151,12 @@
         "services": "Service status",
         "wifi_devices": "Wi-Fi devices",
         "wired_devices": "Wired devices"
+      }
+    },
+    "words": {
+      "options": {
+        "about": "about",
+        "entities": "entities"
       }
     }
   },
@@ -228,18 +254,6 @@
       },
       "home_follows_gps": {
         "name": "Home location follows the router"
-      },
-      "feature": {
-        "name": "{feature}"
-      },
-      "check_router": {
-        "name": "Look for router firmware"
-      },
-      "check_modem_firmware": {
-        "name": "Look for modem firmware"
-      },
-      "check_packages": {
-        "name": "Look for package updates"
       }
     },
     "device_tracker": {
@@ -404,7 +418,7 @@
     },
     "wired_scan_no_permission": {
       "title": "{router} may not scan for wired devices",
-      "description": "The feature *Wired devices* needs the router's network scan, and the router user may not start it. Wired devices therefore show as unknown.\n\nRouter web UI: System → Administration → User Settings, edit the router user's group. With *Write action: Allow*, add *Status → Network → Topology* to the *Write access* list. Reading must be allowed too (with *Read action: Deny*, *Status → Network → Topology* must not be on the *Read access* list). Save and reload the integration. Or deselect the feature in the integration options."
+      "description": "The feature *Wired devices* needs the router's network scan, and the router user may not start it. Wired devices therefore show as unknown.\n\nRouter web UI: System → Administration → User Settings, edit the router user's group. With *Write action: Allow*, add *Status → Network → Topology* to the *Write access* list. Reading must be allowed too (with *Read action: Deny*, *Status → Network → Topology* must not be on the *Read access* list). Save and reload the integration. Or delete the feature on the integration page."
     },
     "packages_unwatched": {
       "title": "Package updates of {router} are not watched",
@@ -412,20 +426,35 @@
     },
     "group_unavailable": {
       "title": "Features of {router} cannot be read",
-      "description": "Home Assistant cannot read some features you selected.\n\nNo permission (feature: read right needed):{no_permission}\nPackage not installed: {not_installed}\n\nNo permission: router web UI System → Administration → User Settings, edit the group of the router user. With *Read action: Deny* the *Read access* list is a block list: remove the matching entries (e.g. *Network*). With *Read action: Allow* it is an allow list: add them.\nPackage not installed: install it under System → Package Manager.\n\nThen reload the integration. Or deselect them in the integration options."
-    },
-    "track_clients": {
-      "title": "{router}: track devices in the network ({feature})?",
-      "fix_flow": {
-        "step": {
-          "confirm": {
-            "title": "Track devices in the network?",
-            "description": "These features show which devices are in the router's network (on its Wi-Fi, or on the cable by a network scan every few minutes), with their names and addresses. Home Assistant can then tell when a person comes home or leaves.\n\nThat is data about other people (family, guests, employees). Only switch it on if you may monitor these devices and the people using them are informed.\n\nEvery device gets a tracker. Disable the ones you don't need under the router device → Entities. Deselecting both features removes all trackers. The diagnostics download never contains this data.\n\nWithout the tick the feature stays off.",
-            "data": {
-              "confirm": "I may track these devices, and the people using them know about it"
-            }
+      "description": "Home Assistant cannot read some features you selected.\n\nNo permission (feature: read right needed):{no_permission}\nPackage not installed: {not_installed}\n\nNo permission: router web UI System → Administration → User Settings, edit the group of the router user. With *Read action: Deny* the *Read access* list is a block list: remove the matching entries (e.g. *Network*). With *Read action: Allow* it is an allow list: add them.\nPackage not installed: install it under System → Package Manager.\n\nThen reload the integration. Or delete the feature on the integration page."
+    }
+  },
+  "config_subentries": {
+    "feature": {
+      "entry_type": "Feature",
+      "initiate_flow": {
+        "user": "Add feature"
+      },
+      "step": {
+        "user": {
+          "title": "Add feature",
+          "data": {
+            "area": "Feature"
+          }
+        },
+        "consent": {
+          "title": "Presence detection",
+          "description": "This records which phones, laptops and other devices are in your network, and therefore who is at home. Only switch it on if the people concerned agree.",
+          "data": {
+            "consent": "I agree to presence detection"
           }
         }
+      },
+      "abort": {
+        "all_added": "All features this router offers are already added.",
+        "not_loaded": "The router is not connected right now.",
+        "cannot_connect": "Could not reach the router.",
+        "no_consent": "Not added: presence detection needs your consent."
       }
     }
   }

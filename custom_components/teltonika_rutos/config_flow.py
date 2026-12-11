@@ -9,9 +9,12 @@ from typing import Any
 import voluptuous as vol
 from homeassistant.config_entries import (
     ConfigEntry,
+    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
+    ConfigSubentryFlow,
     OptionsFlow,
+    SubentryFlowResult,
 )
 from homeassistant.const import (
     CONF_HOST,
@@ -24,6 +27,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -37,7 +41,15 @@ from .api import (
     RutosConnectionError,
     RutosError,
 )
-from .catalog import SCAN_OPTIONS, scan_seconds
+from .catalog import (
+    CONF_AREA,
+    PERSONAL_AREAS,
+    SCAN_OPTIONS,
+    SUBENTRY_FEATURE,
+    available_areas,
+    scan_seconds,
+    selected_areas,
+)
 from .const import (
     CONF_SCHEME,
     DEFAULT_USERNAME,
@@ -45,10 +57,14 @@ from .const import (
     EP_SYSTEM_DEVICE,
     LOGGER,
 )
+from .estimate import count_entities
 from .parse import parse_default_gateway, parse_device
+from .probe import Probe, async_probe
 
 # Address of a Teltonika router out of the box.
 FALLBACK_HOST = "192.168.1.1"
+CONF_AREAS = "areas"
+CONF_CONSENT = "consent"
 
 USER_SCHEMA = vol.Schema(
     {
@@ -69,8 +85,11 @@ def _default_gateway() -> str | None:
     return parse_default_gateway(routes)
 
 
-async def _validate(hass: HomeAssistant, data: Mapping[str, Any]) -> dict[str, Any]:
-    """Log in, read identity. Returns extra data for the entry."""
+async def _validate(
+    hass: HomeAssistant, data: Mapping[str, Any], probe: bool = False
+) -> dict[str, Any]:
+    """Log in, read identity (and, for a new router, what it can deliver).
+    Returns extra data for the entry."""
     api = RutosApi(
         async_get_clientsession(hass, verify_ssl=data.get(CONF_VERIFY_SSL, False)),
         data[CONF_HOST],
@@ -80,16 +99,72 @@ async def _validate(hass: HomeAssistant, data: Mapping[str, Any]) -> dict[str, A
     )
     scheme = await api.async_detect_scheme()
     info = parse_device(await api.get(EP_SYSTEM_DEVICE))
+    found = await async_probe(api) if probe else None
     await api.async_logout()
     unique = info.serial or (format_mac(info.mac) if info.mac else None) or data[CONF_HOST]
     title = info.name or info.model or data[CONF_HOST]
-    return {"scheme": scheme, "unique_id": str(unique), "title": title}
+    return {"scheme": scheme, "unique_id": str(unique), "title": title, "probe": found}
+
+
+async def _texts(hass: HomeAssistant) -> dict[str, str]:
+    return await async_get_translations(hass, hass.config.language, "selector", {DOMAIN})
+
+
+def _area_name(tr: Mapping[str, str], area: str) -> str:
+    return tr.get(f"component.{DOMAIN}.selector.section.options.{area}", area)
+
+
+def _count(probe: Probe, area: str) -> int:
+    return count_entities(area, probe.status, probe.responses)
+
+
+def _area_selector(
+    tr: Mapping[str, str], probe: Probe, areas: list[str], multiple: bool
+) -> SelectSelector:
+    """Features to pick, each with the number of entities it brings."""
+    word = f"component.{DOMAIN}.selector.words.options"
+    about = tr.get(f"{word}.about", "about")
+    entities = tr.get(f"{word}.entities", "entities")
+    return SelectSelector(
+        SelectSelectorConfig(
+            options=[
+                SelectOptionDict(
+                    value=a,
+                    label=f"{_area_name(tr, a)} ({about} {_count(probe, a)} {entities})",
+                )
+                for a in areas
+            ],
+            multiple=multiple,
+            mode=SelectSelectorMode.LIST,
+        )
+    )
+
+
+def _subentry(tr: Mapping[str, str], area: str) -> dict[str, Any]:
+    return {
+        "subentry_type": SUBENTRY_FEATURE,
+        "title": _area_name(tr, area),
+        "data": {CONF_AREA: area},
+        "unique_id": area,
+    }
 
 
 class RutosConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow."""
 
     VERSION = 1
+
+    def __init__(self) -> None:
+        self._new: dict[str, Any] = {}
+        self._areas: list[str] = []
+
+    @classmethod
+    @callback
+    def async_get_supported_subentry_types(
+        cls, config_entry: ConfigEntry
+    ) -> dict[str, type[ConfigSubentryFlow]]:
+        """Features can be added (and deleted) on the integration page."""
+        return {SUBENTRY_FEATURE: RutosFeatureFlow}
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -98,7 +173,7 @@ class RutosConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             try:
-                result = await _validate(self.hass, user_input)
+                result = await _validate(self.hass, user_input, probe=True)
             except RutosAuthError:
                 errors["base"] = "invalid_auth"
             except RutosConnectionError:
@@ -109,10 +184,12 @@ class RutosConfigFlow(ConfigFlow, domain=DOMAIN):
             else:
                 await self.async_set_unique_id(result["unique_id"])
                 self._abort_if_unique_id_configured(updates={CONF_HOST: user_input[CONF_HOST]})
-                return self.async_create_entry(
-                    title=result["title"],
-                    data={**user_input, CONF_SCHEME: result["scheme"]},
-                )
+                self._new = {
+                    "title": result["title"],
+                    "data": {**user_input, CONF_SCHEME: result["scheme"]},
+                    "probe": result["probe"],
+                }
+                return await self.async_step_features()
         if user_input is None:
             gateway = await self.hass.async_add_executor_job(_default_gateway)
             suggested = {CONF_HOST: gateway or FALLBACK_HOST}
@@ -123,6 +200,58 @@ class RutosConfigFlow(ConfigFlow, domain=DOMAIN):
             data_schema=self.add_suggested_values_to_schema(USER_SCHEMA, suggested),
             errors=errors,
         )
+
+    async def async_step_features(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Checklist of the features, nothing ticked."""
+        if user_input is not None:
+            self._areas = user_input.get(CONF_AREAS, [])
+            return await self.async_step_summary()
+        probe = self._new["probe"]
+        selector = _area_selector(
+            await _texts(self.hass), probe, available_areas(probe.status), multiple=True
+        )
+        return self.async_show_form(
+            step_id="features",
+            data_schema=vol.Schema({vol.Optional(CONF_AREAS, default=[]): selector}),
+        )
+
+    async def async_step_summary(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """How many entities that makes; consent for presence detection."""
+        probe = self._new["probe"]
+        personal = [a for a in self._areas if a in PERSONAL_AREAS]
+        tr = await _texts(self.hass)
+        if user_input is not None:
+            consent = user_input.get(CONF_CONSENT, False)
+            return self.async_create_entry(
+                title=self._new["title"],
+                data=self._new["data"],
+                subentries=[
+                    _subentry(tr, a)
+                    for a in self._areas
+                    if consent or a not in PERSONAL_AREAS
+                ],
+            )
+        schema: dict[Any, Any] = {}
+        if personal:
+            schema[vol.Required(CONF_CONSENT, default=False)] = BooleanSelector()
+        return self.async_show_form(
+            step_id="summary_presence" if personal else "summary",
+            data_schema=vol.Schema(schema),
+            description_placeholders={
+                "count": str(sum(_count(probe, a) for a in self._areas)),
+                "total": str(sum(_count(probe, a) for a in available_areas(probe.status))),
+            },
+        )
+
+    async def async_step_summary_presence(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The summary with the consent box."""
+        return await self.async_step_summary(user_input)
 
     async def async_step_reauth(
         self, entry_data: Mapping[str, Any]
@@ -210,6 +339,61 @@ def _duration(seconds: int, tr: Mapping[str, str]) -> str:
                 unit = "day" if count == 1 else "days"
             return f"{count} {tr.get(f'{prefix}.{unit}', unit)}"
     return f"{seconds} {tr.get(f'{prefix}.s', 's')}"
+
+
+class RutosFeatureFlow(ConfigSubentryFlow):
+    """"Add feature": one of the features not added yet."""
+
+    def __init__(self) -> None:
+        self._probe: Probe | None = None
+        self._area = ""
+
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Pick the feature."""
+        entry = self._get_entry()
+        if user_input is not None:
+            self._area = user_input[CONF_AREA]
+            if self._area in PERSONAL_AREAS:
+                return await self.async_step_consent()
+            return await self._async_add()
+        if entry.state is not ConfigEntryState.LOADED:
+            return self.async_abort(reason="not_loaded")
+        try:
+            self._probe = await async_probe(entry.runtime_data.api)
+        except RutosError:
+            return self.async_abort(reason="cannot_connect")
+        added = selected_areas(entry)
+        missing = [a for a in available_areas(self._probe.status) if a not in added]
+        if not missing:
+            return self.async_abort(reason="all_added")
+        selector = _area_selector(await _texts(self.hass), self._probe, missing, multiple=False)
+        return self.async_show_form(
+            step_id="user",
+            data_schema=vol.Schema({vol.Required(CONF_AREA): selector}),
+        )
+
+    async def async_step_consent(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Devices of other people: only with consent."""
+        if user_input is not None:
+            if not user_input.get(CONF_CONSENT):
+                return self.async_abort(reason="no_consent")
+            return await self._async_add()
+        return self.async_show_form(
+            step_id="consent",
+            data_schema=vol.Schema(
+                {vol.Required(CONF_CONSENT, default=False): BooleanSelector()}
+            ),
+        )
+
+    async def _async_add(self) -> SubentryFlowResult:
+        data = _subentry(await _texts(self.hass), self._area)
+        return self.async_create_entry(
+            title=data["title"], data=data["data"], unique_id=data["unique_id"]
+        )
 
 
 class RutosOptionsFlow(OptionsFlow):

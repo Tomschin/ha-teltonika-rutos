@@ -31,6 +31,27 @@
           "password": "Passwort",
           "verify_ssl": "SSL-Zertifikat prüfen"
         }
+      },
+      "features": {
+        "title": "Funktionen auswählen",
+        "description": "Was möchtest du in Home Assistant sehen? Noch ist nichts angekreuzt; du kannst Funktionen später auf der Integrationsseite hinzufügen oder löschen.",
+        "data": {
+          "areas": "Funktionen"
+        }
+      },
+      "summary": {
+        "title": "Zusammenfassung",
+        "description": "Deine Auswahl ergibt rund {count} Entitäten.\n\nWenn du alles auswählst, würden rund {total} Entitäten entstehen. Das könnte dein System stark belasten."
+      },
+      "summary_presence": {
+        "title": "Zusammenfassung",
+        "description": "Deine Auswahl ergibt rund {count} Entitäten.\n\nWenn du alles auswählst, würden rund {total} Entitäten entstehen. Das könnte dein System stark belasten.\n\nDie **Anwesenheitserkennung** erfasst, welche Handys, Laptops und anderen Geräte in deinem Netz sind, und damit, wer zu Hause ist. Schalte sie nur ein, wenn die Betroffenen einverstanden sind.",
+        "data": {
+          "consent": "Ich stimme der Anwesenheitserkennung zu"
+        },
+        "data_description": {
+          "consent": "Ohne diesen Haken wird die Anwesenheitserkennung nicht hinzugefügt."
+        }
       }
     },
     "error": {
@@ -120,7 +141,6 @@
     },
     "section": {
       "options": {
-        "router": "Router",
         "firmware": "Firmware",
         "mobile": "Mobilfunk",
         "internet": "Internet",
@@ -131,6 +151,12 @@
         "services": "Dienststatus",
         "wifi_devices": "WLAN-Geräte",
         "wired_devices": "Kabel-Geräte"
+      }
+    },
+    "words": {
+      "options": {
+        "about": "ca.",
+        "entities": "Entitäten"
       }
     }
   },
@@ -228,18 +254,6 @@
       },
       "home_follows_gps": {
         "name": "Heimatort folgt dem Router"
-      },
-      "feature": {
-        "name": "{feature}"
-      },
-      "check_router": {
-        "name": "Nach Router-Firmware suchen"
-      },
-      "check_modem_firmware": {
-        "name": "Nach Modem-Firmware suchen"
-      },
-      "check_packages": {
-        "name": "Nach Paket-Updates suchen"
       }
     },
     "device_tracker": {
@@ -404,7 +418,7 @@
     },
     "wired_scan_no_permission": {
       "title": "{router} darf nicht nach Kabel-Geräten suchen",
-      "description": "Die Funktion *Geräte am Kabel* braucht den Netzwerk-Scan des Routers, und der Router-Benutzer darf ihn nicht starten. Geräte am Kabel stehen deshalb auf „Unbekannt“.\n\nRouter-Weboberfläche: System → Administration → User Settings, die Gruppe des Router-Benutzers bearbeiten. Bei *Write action: Allow* den Eintrag *Status → Network → Topology* zur Liste *Write access* hinzufügen. Lesen muss ebenfalls erlaubt sein (bei *Read action: Deny* darf *Status → Network → Topology* nicht in der Liste *Read access* stehen). Speichern und die Integration neu laden. Oder die Funktion in den Optionen der Integration abwählen."
+      "description": "Die Funktion *Geräte am Kabel* braucht den Netzwerk-Scan des Routers, und der Router-Benutzer darf ihn nicht starten. Geräte am Kabel stehen deshalb auf „Unbekannt“.\n\nRouter-Weboberfläche: System → Administration → User Settings, die Gruppe des Router-Benutzers bearbeiten. Bei *Write action: Allow* den Eintrag *Status → Network → Topology* zur Liste *Write access* hinzufügen. Lesen muss ebenfalls erlaubt sein (bei *Read action: Deny* darf *Status → Network → Topology* nicht in der Liste *Read access* stehen). Speichern und die Integration neu laden. Oder die Funktion auf der Integrationsseite löschen."
     },
     "packages_unwatched": {
       "title": "Paket-Updates von {router} werden nicht überwacht",
@@ -412,20 +426,35 @@
     },
     "group_unavailable": {
       "title": "Funktionen von {router} nicht lesbar",
-      "description": "Home Assistant kann einige gewählte Funktionen nicht lesen.\n\nKeine Berechtigung (Funktion: nötiges Leserecht):{no_permission}\nPaket nicht installiert: {not_installed}\n\nKeine Berechtigung: Router-Weboberfläche System → Administration → User Settings, die Gruppe des Router-Benutzers bearbeiten. Bei *Read action: Deny* ist die Liste *Read access* eine Sperrliste: die passenden Einträge entfernen (z. B. *Network*). Bei *Read action: Allow* ist sie eine Erlaubnisliste: hinzufügen.\nPaket nicht installiert: unter System → Package Manager installieren.\n\nDanach die Integration neu laden. Oder sie in den Optionen der Integration abwählen."
-    },
-    "track_clients": {
-      "title": "{router}: Geräte im Netz verfolgen ({feature})?",
-      "fix_flow": {
-        "step": {
-          "confirm": {
-            "title": "Geräte im Netz verfolgen?",
-            "description": "Diese Funktionen zeigen, welche Geräte im Netz des Routers sind (im WLAN, oder per Netzwerk-Scan alle paar Minuten am Kabel), samt Namen und Adressen. Home Assistant kann daraus erkennen, wann jemand nach Hause kommt oder geht.\n\nDas sind Daten über andere Personen (Familie, Gäste, Mitarbeiter). Schalte sie nur ein, wenn du diese Geräte überwachen darfst und die Nutzer davon wissen.\n\nJedes Gerät bekommt einen Tracker. Nicht benötigte deaktivierst du unter Router-Gerät → Entitäten. Abwählen beider Funktionen entfernt alle Tracker. Der Diagnose-Download enthält diese Daten nie.\n\nOhne Häkchen bleibt die Funktion aus.",
-            "data": {
-              "confirm": "Ich darf diese Geräte verfolgen, und die Nutzer wissen davon"
-            }
+      "description": "Home Assistant kann einige gewählte Funktionen nicht lesen.\n\nKeine Berechtigung (Funktion: nötiges Leserecht):{no_permission}\nPaket nicht installiert: {not_installed}\n\nKeine Berechtigung: Router-Weboberfläche System → Administration → User Settings, die Gruppe des Router-Benutzers bearbeiten. Bei *Read action: Deny* ist die Liste *Read access* eine Sperrliste: die passenden Einträge entfernen (z. B. *Network*). Bei *Read action: Allow* ist sie eine Erlaubnisliste: hinzufügen.\nPaket nicht installiert: unter System → Package Manager installieren.\n\nDanach die Integration neu laden. Oder die Funktion auf der Integrationsseite löschen."
+    }
+  },
+  "config_subentries": {
+    "feature": {
+      "entry_type": "Funktion",
+      "initiate_flow": {
+        "user": "Funktion hinzufügen"
+      },
+      "step": {
+        "user": {
+          "title": "Funktion hinzufügen",
+          "data": {
+            "area": "Funktion"
+          }
+        },
+        "consent": {
+          "title": "Anwesenheitserkennung",
+          "description": "Sie erfasst, welche Handys, Laptops und anderen Geräte in deinem Netz sind, und damit, wer zu Hause ist. Schalte sie nur ein, wenn die Betroffenen einverstanden sind.",
+          "data": {
+            "consent": "Ich stimme der Anwesenheitserkennung zu"
           }
         }
+      },
+      "abort": {
+        "all_added": "Alle Funktionen dieses Routers sind schon hinzugefügt.",
+        "not_loaded": "Der Router ist gerade nicht verbunden.",
+        "cannot_connect": "Der Router ist nicht erreichbar.",
+        "no_consent": "Nicht hinzugefügt: Die Anwesenheitserkennung braucht deine Zustimmung."
       }
     }
   }

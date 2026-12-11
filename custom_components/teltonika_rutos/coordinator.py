@@ -18,13 +18,12 @@ from .api import (
     RutosAuthError,
     RutosConnectionError,
     RutosError,
-    RutosNoData,
     RutosNotSupported,
     RutosPermissionError,
 )
 from .catalog import (
     CATALOG,
-    CONF_FIRMWARE_ROUTER,
+    DEVICE_FIRMWARE,
     EP_FAILOVER_MEMBERS,
     EP_FAILOVER_POLICIES,
     EP_FAILOVER_RULES,
@@ -45,12 +44,12 @@ from .catalog import (
     STATUS_NO_DATA,
     STATUS_NO_HARDWARE,
     STATUS_NO_PERMISSION,
-    STATUS_NOT_INSTALLED,
     STATUS_OK,
     Group,
-    enabled_groups,
     flatten,
     group_seconds,
+    groups_for,
+    selected_areas,
 )
 from .const import (
     CONF_FIRMWARE_CHANNEL,
@@ -90,8 +89,8 @@ from .parse import (
     parse_usage_month,
     parse_wan,
     parse_wan_links,
-    slim_interfaces_config,
 )
+from .probe import async_read
 
 # Seconds between writes of the last answers to disk.
 VALUES_SAVE_DELAY = 300
@@ -335,8 +334,8 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
         ]
 
     def enabled_groups(self) -> set[str]:
-        """Groups selected in the options (catalog defaults if never saved)."""
-        return enabled_groups(self.config_entry.options)
+        """Groups of the router and of the features the user added."""
+        return groups_for(selected_areas(self.config_entry))
 
     async def async_reread_group(self, key: str) -> None:
         """Read a group again right now (after changing a router setting)."""
@@ -388,23 +387,7 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
 
     async def _read(self, endpoint: str) -> tuple[str, Any]:
         """GET one endpoint; returns (status, data)."""
-        try:
-            data = await self.api.get(endpoint)
-        except RutosPermissionError:
-            return STATUS_NO_PERMISSION, None
-        except RutosNotSupported:
-            return STATUS_NOT_INSTALLED, None
-        except RutosNoData:
-            return STATUS_NO_DATA, None
-        except (RutosConnectionError, RutosAuthError):
-            raise
-        except RutosError as err:
-            LOGGER.debug("Endpoint %s failed: %s", endpoint, err)
-            return STATUS_ERROR, None
-        if endpoint == EP_INTERFACES_CONFIG:
-            # Keep only what the WAN switches need (no APN logins).
-            data = slim_interfaces_config(data)
-        return STATUS_OK, data
+        return await async_read(self.api, endpoint)
 
     async def _probe_groups(self) -> dict[str, str]:
         """Probe every catalog group once (a few requests in parallel)."""
@@ -476,6 +459,12 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
             for group in due:
                 self._last_read[group.key] = now
 
+            # The uptime of some routers is only in interfaces/status: read
+            # it for "Last boot" even without the Internet feature.
+            uptime_source: Any = None
+            if parse_device(system).uptime is None and GROUP_WAN not in {g.key for g in active}:
+                _, uptime_source = await self._read(GROUPS_BY_KEY[GROUP_WAN].endpoints[0])
+
             # Only responses of selected groups; others may be stale.
             raw: dict[str, Any] = {
                 endpoint: self._responses[endpoint]
@@ -483,6 +472,8 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
                 for endpoint in group.endpoints
                 if endpoint in self._responses
             }
+            if uptime_source is not None:
+                raw[GROUPS_BY_KEY[GROUP_WAN].endpoints[0]] = uptime_source
         except RutosAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except RutosError as err:
@@ -508,7 +499,7 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
         usage = group_data(GROUP_DATA_USAGE)
         device = parse_device(system)
         if device.uptime is None:
-            device.uptime = parse_uptime(interfaces)
+            device.uptime = parse_uptime(raw.get(GROUPS_BY_KEY[GROUP_WAN].endpoints[0]))
         today_month = parse_usage_month(usage)
 
         clients = None
@@ -578,13 +569,12 @@ class FirmwareCoordinator(_BaseCoordinator[FirmwareState]):
     """Reads the router's FOTA settings and asks it what Teltonika's FOTA
     server offers (every few hours, or with the button "Poll now").
 
-    The FOTA settings are always read (switch and select depend on them);
-    with "Look for router firmware" off, or FOTA off in the router, no update
-    is looked for.
+    Only used with the Firmware feature; with FOTA off in the router, no
+    update is looked for.
     """
 
     def __init__(self, hass: HomeAssistant, entry: RutosConfigEntry, api: RutosApi) -> None:
-        self.check_updates = bool(entry.options.get(CONF_FIRMWARE_ROUTER, True))
+        self.check_updates = DEVICE_FIRMWARE in selected_areas(entry)
         self._check_interval = timedelta(seconds=FIRMWARE_CHECK_SECONDS)
         super().__init__(hass, entry, api, "teltonika_rutos_firmware", self._check_interval)
 

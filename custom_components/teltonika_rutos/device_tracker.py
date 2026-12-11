@@ -17,9 +17,15 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import RutosConfigEntry
-from .catalog import DEVICE_WIFI, DEVICE_WIRED, GROUP_CLIENTS, GROUP_CLIENTS_WIRED
+from .catalog import (
+    DEVICE_WIFI,
+    DEVICE_WIRED,
+    GROUP_CLIENTS,
+    GROUP_CLIENTS_WIRED,
+    selected_areas,
+)
 from .coordinator import RutosCoordinator
-from .entity import RutosEntity, device_info, topic_device
+from .entity import RutosEntity, by_area, device_info, subentry_id, topic_device
 from .parse import Client
 
 PARALLEL_UPDATES = 0
@@ -85,16 +91,16 @@ class RutosClientTracker(CoordinatorEntity[RutosCoordinator], ScannerEntity):
     """Home/away of one device: associated with the router's Wi-Fi, or found
     on the cable by the router's LAN scan.
 
-    The user consented in the options, so every device starts enabled. Each tracked device gets a device entry
-    (MAC connection), named after the same device in another integration if
-    there is one (e.g. a Shelly), else after its DHCP host name.
+    The user consented when adding the feature, so every device starts
+    enabled. It is named after the same device in another integration if there
+    is one (e.g. a Shelly), else after its DHCP host name.
     """
 
     _attr_has_entity_name = True
 
     @property
     def entity_registry_enabled_default(self) -> bool:
-        """Enabled: tracking was confirmed in the options (ScannerEntity
+        """Enabled: the user agreed to tracking (ScannerEntity
         would disable devices unknown to Home Assistant)."""
         return True
 
@@ -103,6 +109,7 @@ class RutosClientTracker(CoordinatorEntity[RutosCoordinator], ScannerEntity):
         self._mac = mac
         base = coordinator.config_entry.unique_id or coordinator.config_entry.entry_id
         self._attr_unique_id = f"{base}_{CLIENT_KEY}{mac.replace(':', '')}"
+        self.area = self._current_area()
 
     @property
     def unique_id(self) -> str | None:
@@ -114,20 +121,28 @@ class RutosClientTracker(CoordinatorEntity[RutosCoordinator], ScannerEntity):
         connection = (CONNECTION_NETWORK_MAC, self._mac)
         entry_id = self.coordinator.config_entry.entry_id
         for device in dr.async_get(self.hass).async_get_devices(connections={connection}):
-            if entry_id not in device.config_entries and (device.name_by_user or device.name):
+            if getattr(device, "config_entry_id", None) != entry_id and (
+                device.name_by_user or device.name
+            ):
                 return device.name_by_user or device.name
         client = self._current
         return (client.hostname if client else None) or self._mac.upper()
 
     async def async_prepare_to_add_to_hass(self) -> None:
-        """On the router's child device "Wi-Fi devices" or "Wired devices"
-        (how it was connected when Home Assistant started), named after the
-        device."""
-        self._attr_device_info = device_info(
-            self.coordinator, DEVICE_WIRED if self._is_wired() else DEVICE_WIFI
-        )
+        """On the device "Wi-Fi devices" or "Wired devices" (how it was
+        connected when Home Assistant started), named after the device."""
+        self._attr_device_info = device_info(self.coordinator, self.area)
         self._attr_name = self._device_name()
         await super().async_prepare_to_add_to_hass()
+
+    def _current_area(self) -> str:
+        """Feature the tracker belongs to: how it is connected, or the other
+        presence feature if that one was not added."""
+        wanted, other = (
+            (DEVICE_WIRED, DEVICE_WIFI) if self._is_wired() else (DEVICE_WIFI, DEVICE_WIRED)
+        )
+        areas = selected_areas(self.coordinator.config_entry)
+        return other if wanted not in areas and other in areas else wanted
 
     def _is_wired(self) -> bool:
         """On the cable? Devices ever seen on the router's Wi-Fi never are (the
@@ -143,14 +158,17 @@ class RutosClientTracker(CoordinatorEntity[RutosCoordinator], ScannerEntity):
     @callback
     def _handle_coordinator_update(self) -> None:
         """Move the tracker to the Wi-Fi / Wired device when that changed."""
-        topic = DEVICE_WIRED if self._is_wired() else DEVICE_WIFI
+        topic = self._current_area()
         registry = er.async_get(self.hass)
         entry = registry.async_get(self.entity_id) if self.entity_id else None
         if entry is not None:
-            # The sub-device exists once a tracker (or setting) was put on it.
+            # The feature's device exists once an entity was put on it.
             device_id = topic_device(self.hass, self.coordinator, topic)
-            if device_id is not None and entry.device_id != device_id:
-                registry.async_update_entity(self.entity_id, device_id=device_id)
+            sid = subentry_id(self.coordinator.config_entry, topic)
+            if device_id is not None and sid is not None and entry.device_id != device_id:
+                registry.async_update_entity(
+                    self.entity_id, device_id=device_id, config_subentry_id=sid
+                )
         super()._handle_coordinator_update()
 
     @property
@@ -221,6 +239,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """GPS tracker if the router has GNSS; one tracker per device in its network."""
+    async_add_entities = by_area(entry, async_add_entities)
     coordinator = entry.runtime_data.coordinator
     if coordinator.data.gps is not None:
         async_add_entities([RutosGpsTracker(coordinator)])

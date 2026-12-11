@@ -17,7 +17,6 @@ from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
 from typing import Any
 
-from .const import CONF_GROUPS, CONF_GROUPS_OFFERED
 from .parse import MODEM_FIELDS
 from .redact import is_credential, is_sensitive
 
@@ -53,8 +52,6 @@ class Group:
     endpoints: tuple[str, ...]
     # Never read more often than this (seconds), whatever the read interval.
     min_interval: int = 0
-    # Switched on for new installations.
-    default: bool = True
     # Hardware flag from parse_hardware() that must not be False.
     hardware: str | None = None
     # Main entities are hand-made in the platforms.
@@ -65,8 +62,8 @@ class Group:
     covered: frozenset[str] = frozenset()
     # Group comes from an optional router package (Package Manager).
     package: bool = False
-    # Data about other devices/people (presence): explicit consent in the
-    # options, never shown in the diagnostics download.
+    # Data about other devices/people (presence): explicit consent when the
+    # feature is added, never shown in the diagnostics download.
     personal: bool = False
     # Read once at start and then only when asked (e.g. after a speed test).
     on_demand: bool = False
@@ -231,7 +228,6 @@ CATALOG: tuple[Group, ...] = (
         (EP_WIFI_INTERFACES, EP_DHCP_LEASES),
         menu=MENU_STATUS,
         hardware="wifi",
-        default=False,
         curated=True,
         extras=False,
         personal=True,
@@ -245,7 +241,6 @@ CATALOG: tuple[Group, ...] = (
         menu=MENU_STATUS,
         # One scan takes about half a minute on the router.
         min_interval=300,
-        default=False,
         curated=True,
         extras=False,
         personal=True,
@@ -256,7 +251,6 @@ CATALOG: tuple[Group, ...] = (
         GROUP_WAN_CONTROL,
         (EP_INTERFACES_CONFIG, EP_FAILOVER_RULES, EP_FAILOVER_POLICIES, EP_FAILOVER_MEMBERS),
         writes=(EP_INTERFACES_CONFIG, EP_FAILOVER_MEMBERS),
-        default=False,
         curated=True,
         extras=False,
     ),
@@ -295,7 +289,6 @@ CATALOG: tuple[Group, ...] = (
         menu=MENU_SYSTEM,
         on_demand=True,
         writes=("speedtest/actions/start",),
-        default=False,
         enabled=("*:avgDownloadSpeed", "*:avgUploadSpeed", "*:isp", "*:state"),
         meta=(
             # The router reports bytes per second (API docs; 462 MB in < 45 s).
@@ -308,7 +301,6 @@ CATALOG: tuple[Group, ...] = (
         "data_limit",
         ("data_limit/status",),
         hardware="mobile",
-        default=False,
         enabled=("*",),
     ),
     Group(
@@ -322,7 +314,6 @@ CATALOG: tuple[Group, ...] = (
         "wireless",
         ("wireless/devices/status",),
         hardware="wifi",
-        default=False,
         enabled=("*.up", "*.channel"),
     ),
     Group(
@@ -334,7 +325,6 @@ CATALOG: tuple[Group, ...] = (
         menu=MENU_FIRMWARE,
         min_interval=6 * 3600,
         hardware="mobile",
-        default=False,
         # Version and update notice: update entity (display only).
         curated=True,
         covered=frozenset({"version", "update_exists"}),
@@ -343,7 +333,6 @@ CATALOG: tuple[Group, ...] = (
         "services",
         ("services/status",),
         menu=MENU_STATUS,
-        default=False,
         enabled=("*.status",),
     ),
     # --- added with the full API dump (RutOS 7.26, API v1.18) ---
@@ -351,7 +340,6 @@ CATALOG: tuple[Group, ...] = (
         "system_usage",
         ("system/device/usage/status", "integrity/status"),
         menu=MENU_SYSTEM,
-        default=False,
         enabled=(
             "*:memory.ram_percentage",
             "*:memory.flash_percentage",
@@ -371,14 +359,12 @@ CATALOG: tuple[Group, ...] = (
     Group(
         "ports",
         ("ports_settings/status",),
-        default=False,
         enabled=("*.state", "*.speed"),
         meta=(FieldMeta("speed", "Mbit/s", "data_rate"),),
     ),
     Group(
         "network_devices",
         ("network/devices/status",),
-        default=False,
         enabled=("*.statistics.rx_bytes", "*.statistics.tx_bytes"),
         meta=(
             FieldMeta("*_bytes", "MB", "data_size", "total_increasing", scale=1e-6),
@@ -392,7 +378,6 @@ CATALOG: tuple[Group, ...] = (
         ("samba/status",),
         menu=MENU_SERVICES,
         package=True,
-        default=False,
         enabled=("*:running",),
     ),
 )
@@ -461,8 +446,8 @@ GROUP_DEVICE = {
     "failover": DEVICE_INTERNET,
     "internet_connection": DEVICE_INTERNET,
     GROUP_SPEEDTEST: DEVICE_INTERNET,
-    GROUP_CLIENTS: DEVICE_NETWORK,
-    GROUP_CLIENTS_WIRED: DEVICE_NETWORK,
+    GROUP_CLIENTS: DEVICE_WIFI,
+    GROUP_CLIENTS_WIRED: DEVICE_WIRED,
     "wireless": DEVICE_NETWORK,
     "ports": DEVICE_NETWORK,
     "network_devices": DEVICE_NETWORK,
@@ -477,35 +462,45 @@ GROUP_DEVICE = {
 }
 
 
-# Options: features grouped like the devices in Home Assistant. Client
-# trackers sit on the Wi-Fi / Wired devices; groups without a topic device
-# belong to the router itself.
-SECTION_ROUTER = "router"
-OPTION_SECTIONS = (SECTION_ROUTER, *(d for d in DEVICES if d != DEVICE_FIRMWARE))
-_OPTION_DEVICE = {**GROUP_DEVICE, GROUP_CLIENTS: DEVICE_WIFI, GROUP_CLIENTS_WIRED: DEVICE_WIRED}
+# Features: each sub-device is a feature the user adds as a config subentry.
+# Groups without one belong to the router itself and are always on.
+SUBENTRY_FEATURE = "feature"
+CONF_AREA = "area"
+# Features that track other people's devices: only with consent.
+PERSONAL_AREAS = (DEVICE_WIFI, DEVICE_WIRED)
 
 
-def setting_group(key: str) -> str | None:
-    """Feature of a device-page setting (set_<group>_on)."""
-    if not key.startswith("set_"):
-        return None
-    rest = key[4:]
-    return next(
-        (g for g in sorted(GROUP_KEYS, key=len, reverse=True) if rest.startswith(f"{g}_")),
-        None,
-    )
+def area_groups(area: str) -> tuple[str, ...]:
+    """Value groups of a feature."""
+    return tuple(g for g in GROUP_KEYS if GROUP_DEVICE.get(g) == area)
 
 
-def option_section(group: str) -> str:
-    """Options page (device) a feature is set on."""
-    return _OPTION_DEVICE.get(group, SECTION_ROUTER)
+def groups_for(areas: set[str]) -> set[str]:
+    """Value groups to read: the router's own and those of the added features."""
+    return {g for g in GROUP_KEYS if g not in GROUP_DEVICE or GROUP_DEVICE[g] in areas}
+
+
+def selected_areas(entry: Any) -> set[str]:
+    """Features added to a config entry."""
+    return {
+        s.data[CONF_AREA]
+        for s in entry.subentries.values()
+        if s.subentry_type == SUBENTRY_FEATURE
+    }
+
+
+def available_areas(status: Mapping[str, str]) -> list[str]:
+    """Features this router can deliver (firmware updates always)."""
+    return [
+        area
+        for area in DEVICES
+        if area == DEVICE_FIRMWARE
+        or any(status.get(g) in SELECTABLE for g in area_groups(area))
+    ]
 
 
 def entity_group(key: str) -> str | None:
     """Feature of an entity, from the key part of its unique id."""
-    if key.startswith("set_"):
-        # Settings on the device pages stay while their feature is off.
-        return None
     if key.startswith("g_"):
         # Generic sensor: g_<group>_<endpoint>:<path>
         rest = key[2:]
@@ -530,8 +525,7 @@ def entity_group(key: str) -> str | None:
         return GROUP_WAN_CONTROL
     if key == "speedtest_start":
         return GROUP_SPEEDTEST
-    # last_boot falls back to the loopback uptime from interfaces/status.
-    if key.startswith("wan_") or key == "last_boot":
+    if key.startswith("wan_"):
         return GROUP_WAN
     if key.startswith("data_"):
         return GROUP_DATA_USAGE
@@ -542,17 +536,10 @@ def entity_group(key: str) -> str | None:
 
 def entity_device(key: str) -> str | None:
     """Sub-device of an entity (None: the router device itself)."""
-    if key == "last_boot":
-        return None  # router uptime, not a WAN value
     if key == "firmware" or key.startswith("fota_"):
         return DEVICE_FIRMWARE
     group = entity_group(key)
     return GROUP_DEVICE.get(group) if group else None
-DEFAULT_GROUPS = [g.key for g in CATALOG if g.default]
-# Groups that existed before the catalog (0.1.0); used to tell which groups a
-# user saw when saving the options with an older version.
-LEGACY_GROUPS = [GROUP_MOBILE, GROUP_GNSS, GROUP_WAN, GROUP_DATA_USAGE, GROUP_IO]
-
 # One read interval for everything, set in the options (seconds).
 CONF_SCAN_INTERVAL = "scan_interval"
 DEFAULT_SCAN_SECONDS = 60
@@ -576,45 +563,9 @@ def group_seconds(options: Mapping[str, Any], group: Group) -> int:
     return max(scan_seconds(options), group.min_interval)
 
 
-# Look for new router firmware (FOTA); off: only the FOTA settings are read.
-CONF_FIRMWARE_ROUTER = "firmware_router"
 # Router-side writes of the firmware page's entities.
 FIRMWARE_WRITES = ("firmware/actions/fota_download", "firmware/actions/upgrade", "fota/config")
 FIRMWARE_READS = ("fota/config", "firmware/device/updates/status")
-
-
-# --- changing the options (device-page switches) ---------------
-
-
-def enabled_groups(options: Mapping[str, Any]) -> set[str]:
-    """Features switched on (catalog defaults if the options were never saved)."""
-    selected = options.get(CONF_GROUPS)
-    if selected is None:
-        return set(DEFAULT_GROUPS)
-    offered = options.get(CONF_GROUPS_OFFERED, LEGACY_GROUPS)
-    # Groups added in a later version start with their catalog default.
-    return set(selected) | (set(DEFAULT_GROUPS) - set(offered))
-
-
-def with_group(options: Mapping[str, Any], key: str, on: bool) -> dict[str, Any]:
-    """Options with a feature switched on or off."""
-    groups = enabled_groups(options)
-    groups = groups | {key} if on else groups - {key}
-    return {
-        **options,
-        CONF_GROUPS: [g for g in GROUP_KEYS if g in groups],
-        CONF_GROUPS_OFFERED: list(GROUP_KEYS),
-    }
-
-
-def with_flag(options: Mapping[str, Any], key: str, on: bool) -> dict[str, Any]:
-    """Options with a yes/no setting (stored only when on)."""
-    new = dict(options)
-    if on:
-        new[key] = True
-    else:
-        new.pop(key, None)
-    return new
 
 
 # List items are keyed by the first of these fields, so entity ids stay

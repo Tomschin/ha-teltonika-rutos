@@ -15,7 +15,6 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
@@ -26,20 +25,13 @@ from .catalog import (
     CATALOG,
     GROUP_CLIENTS_WIRED,
     GROUP_GNSS,
-    GROUP_MOBILE,
     GROUP_PACKAGES,
     GROUPS_BY_KEY,
-    SELECTABLE,
     STATUS_NO_DATA,
     STATUS_NO_PERMISSION,
     STATUS_NOT_INSTALLED,
     STATUS_OK,
-    entity_group,
     scan_seconds,
-    setting_group,
-)
-from .catalog import (
-    GROUP_KEYS as GROUPS,
 )
 from .const import (
     CONF_HOME_FOLLOWS_GPS,
@@ -138,90 +130,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: RutosConfigEntry) -> boo
     else:
         ir.async_delete_issue(hass, DOMAIN, f"home_zone_override_{entry.entry_id}")
 
-    _remove_switched_off_entities(hass, entry, coordinator)
     names = await _group_names(hass)
     _update_permission_issue(hass, entry, coordinator, names)
     _update_packages_issue(hass, entry, coordinator, names)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    _remove_empty_topic_devices(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_reload_on_options))
     return True
-
-
-@callback
-def _remove_empty_topic_devices(hass: HomeAssistant, entry: RutosConfigEntry) -> None:
-    """Drop devices of this router left without entities: topic sub-devices
-    (Mobile, Internet, ...) and devices in the network that older versions
-    created for their trackers (now on "Wi-Fi devices" / "Wired devices")."""
-    dev_reg = dr.async_get(hass)
-    ent_reg = er.async_get(hass)
-    router_id = entry.runtime_data.router_device_id
-    devices = [
-        *dr.async_entries_for_config_entry(dev_reg, entry.entry_id),
-        *dr.async_child_entries_for_config_entry(dev_reg, entry.entry_id),
-    ]
-    for device in devices:
-        # Never a device another integration shares (older registries).
-        shared = set(getattr(device, "config_entries", ())) - {entry.entry_id}
-        if device.id != router_id and not shared and not (
-            er.async_entries_for_device(ent_reg, device.id, include_disabled_entities=True)
-        ):
-            dev_reg.async_remove_device(device.id)
-
-
-def _generic_value(key: str, group: str) -> tuple[str, str] | None:
-    """(endpoint, path) of a generic sensor key ``g_<group>_<endpoint>:<path>``."""
-    rest = key.removeprefix(f"g_{group}_")
-    if rest == key or ":" not in rest:
-        return None
-    endpoint, path = rest.split(":", 1)
-    return endpoint, path
-
-
-@callback
-def _remove_switched_off_entities(
-    hass: HomeAssistant, entry: RutosConfigEntry, coordinator: RutosCoordinator
-) -> None:
-    """Drop entities of groups switched off in the options, values no longer
-    shown, and emptied modem sub-devices."""
-    off = set(GROUPS) - coordinator.enabled_groups()
-    ent_reg = er.async_get(hass)
-    prefix = f"{entry.unique_id or entry.entry_id}_"
-    for ent in er.async_entries_for_config_entry(ent_reg, entry.entry_id):
-        if not ent.unique_id.startswith(prefix):
-            continue
-        key = ent.unique_id.removeprefix(prefix)
-        if key.startswith("set_") and key.endswith("_speed"):
-            # Read speeds of 0.2.0b1; there is one read interval now.
-            ent_reg.async_remove(ent.entity_id)
-            continue
-        if (setting := setting_group(key)) and (
-            coordinator.group_status.get(setting) not in SELECTABLE
-        ):
-            # Setting of a feature the router can no longer deliver.
-            ent_reg.async_remove(ent.entity_id)
-            continue
-        group = entity_group(key)
-        if key.startswith("g_") and group is None:
-            # Generic sensor of a feature that no longer exists.
-            ent_reg.async_remove(ent.entity_id)
-            continue
-        # Device trackers belong to both presence groups.
-        if key.startswith("client_") and GROUP_CLIENTS_WIRED not in off:
-            continue
-        if group in off:
-            ent_reg.async_remove(ent.entity_id)
-            continue
-        value = _generic_value(key, group) if group else None
-        if value and not coordinator.wants_value(GROUPS_BY_KEY[group], *value):
-            ent_reg.async_remove(ent.entity_id)
-    if GROUP_MOBILE in off:
-        dev_reg = dr.async_get(hass)
-        modem_prefix = f"{prefix}modem_"
-        for device in dr.async_entries_for_config_entry(dev_reg, entry.entry_id):
-            if any(i[1].startswith(modem_prefix) for i in device.identifiers):
-                dev_reg.async_remove_device(device.id)
 
 
 async def _group_names(hass: HomeAssistant) -> dict[str, str]:
@@ -238,11 +153,17 @@ def _update_permission_issue(
     coordinator: RutosCoordinator,
     names: dict[str, str],
 ) -> None:
-    """Repairs entry when a group the user selected cannot be read."""
+    """Repairs entry when a value of an added feature cannot be read."""
     issue_id = f"group_unavailable_{entry.entry_id}"
     selected = coordinator.enabled_groups()
     blocked = {
-        status: sorted(g for g in selected if coordinator.group_status.get(g) == status)
+        status: sorted(
+            g
+            for g in selected
+            if coordinator.group_status.get(g) == status
+            # A feature may include optional packages: missing ones are fine.
+            and not (status == STATUS_NOT_INSTALLED and GROUPS_BY_KEY[g].package)
+        )
         for status in (STATUS_NO_PERMISSION, STATUS_NOT_INSTALLED)
     }
     if not any(blocked.values()):
@@ -310,7 +231,8 @@ async def _async_after_start(hass: HomeAssistant, entry: RutosConfigEntry, fast:
         await _async_rediscover(hass, entry)
     # Firmware check talks to Teltonika's FOTA server via the router (slow on
     # mobile links).
-    await runtime.firmware.async_refresh()
+    if runtime.firmware.check_updates:
+        await runtime.firmware.async_refresh()
 
 
 async def _async_rediscover(hass: HomeAssistant, entry: RutosConfigEntry) -> None:

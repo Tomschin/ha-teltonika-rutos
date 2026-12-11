@@ -22,7 +22,7 @@ from .catalog import (
 from .const import DOMAIN, FIRMWARE_CHANNELS
 from .control import async_put
 from .coordinator import FirmwareCoordinator, RutosCoordinator
-from .entity import RutosEntity, RutosFotaEntity
+from .entity import RutosEntity, RutosFotaEntity, by_area
 from .parse import primary_link, reorder_metrics, sim_label, to_float
 
 PARALLEL_UPDATES = 1
@@ -171,6 +171,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the selects of the selected features."""
+    async_add_entities = by_area(entry, async_add_entities)
     coordinator = entry.runtime_data.coordinator
     async_add_entities([RutosFotaChannelSelect(entry.runtime_data.firmware, coordinator)])
     active = {g.key for g in coordinator.active_groups()}

@@ -39,7 +39,7 @@ from .const import (
     LOGGER,
 )
 from .coordinator import FirmwareCoordinator, RutosCoordinator
-from .entity import RutosEntity, device_info, suggest_entity_id
+from .entity import RutosEntity, by_area, device_info, suggest_entity_id
 from .parse import parse_progress, version_tuple
 
 PARALLEL_UPDATES = 1
@@ -60,6 +60,7 @@ class RutosFirmwareUpdate(CoordinatorEntity[FirmwareCoordinator], UpdateEntity):
     def __init__(self, firmware: FirmwareCoordinator, router: RutosCoordinator) -> None:
         super().__init__(firmware)
         self._router = router
+        self.area = DEVICE_FIRMWARE
         base = firmware.config_entry.unique_id or firmware.config_entry.entry_id
         self._attr_unique_id = f"{base}_firmware"
         self._attr_device_info = device_info(router, DEVICE_FIRMWARE)
@@ -421,6 +422,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Add the firmware update entity (if FOTA is reachable) and package updates."""
+    async_add_entities = by_area(entry, async_add_entities)
     runtime = entry.runtime_data
     async_add_entities(
         RutosPackageUpdate(runtime.coordinator, name)
@@ -428,7 +430,7 @@ async def async_setup_entry(
     )
     async_add_entities(RutosModemUpdate(runtime.coordinator, m) for m in _modems(runtime.coordinator))
     if not runtime.firmware.check_updates:
-        return  # firmware check switched off in the options
+        return  # Firmware feature not added
     # The FOTA check runs in the background after setup; the router's own
     # firmware version is enough to create the entity.
     if not runtime.coordinator.data.device.firmware and (

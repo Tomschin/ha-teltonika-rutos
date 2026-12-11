@@ -33,12 +33,6 @@ FOTA_REBOOT_TIMEOUT = 20 * 60  # seconds
 
 MANUFACTURER = "Teltonika"
 
-# Value groups the user can switch on/off in the options. A group that is off
-# is not polled and its entities are removed. Groups the hardware lacks are
-# not offered at all.
-CONF_GROUPS = "groups"
-# Groups the user saw when saving the options; groups added later use their default.
-CONF_GROUPS_OFFERED = "groups_offered"
 # GNSS: move Home Assistant's home location with the router (off by default).
 CONF_HOME_FOLLOWS_GPS = "home_follows_gps"
 

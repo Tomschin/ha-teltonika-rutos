@@ -7,15 +7,22 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import (
     CONNECTION_NETWORK_MAC,
-    ChildDeviceInfo,
     DeviceInfo,
     format_mac,
 )
 from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import slugify
 
-from .catalog import DEVICE_FIRMWARE, Group, entity_device, entity_group
+from .catalog import (
+    CONF_AREA,
+    DEVICE_FIRMWARE,
+    SUBENTRY_FEATURE,
+    Group,
+    entity_device,
+    entity_group,
+)
 from .const import DOMAIN, EP_FOTA_CONFIG, MANUFACTURER
 from .coordinator import FirmwareCoordinator, RutosCoordinator
 from .parse import FotaConfig, Modem
@@ -48,30 +55,58 @@ def topic_device(hass: HomeAssistant, coordinator: RutosCoordinator, topic: str)
     entry = coordinator.config_entry
     wanted = (DOMAIN, topic_device_id(entry.unique_id or entry.entry_id, topic))
     registry = dr.async_get(hass)
-    for device in (
-        *dr.async_child_entries_for_config_entry(registry, entry.entry_id),
-        *dr.async_entries_for_config_entry(registry, entry.entry_id),
-    ):
+    for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
         if wanted in device.identifiers:
             return device.id
     return None
 
 
-def device_info(
-    coordinator: RutosCoordinator, topic: str | None
-) -> DeviceInfo | ChildDeviceInfo:
-    """The router, or one of its topics (Mobile, Internet, ...): a child device
-    of the router, shown below it as a tree (names in strings.json, device.<topic>)."""
+def device_info(coordinator: RutosCoordinator, topic: str | None) -> DeviceInfo:
+    """The router, or the device of one feature (names in strings.json,
+    device.<topic>)."""
+    if topic is None:
+        return router_device_info(coordinator)
     entry = coordinator.config_entry
     router_id = entry.runtime_data.router_device_id
-    if topic is None or not router_id:
-        return router_device_info(coordinator)
     base = entry.unique_id or entry.entry_id
-    return ChildDeviceInfo(
+    return DeviceInfo(
         identifiers={(DOMAIN, topic_device_id(base, topic))},
-        parent_device_id=router_id,
+        manufacturer=MANUFACTURER,
+        model=coordinator.data.device.model,
         translation_key=topic,
+        **({"via_device_id": router_id} if router_id else {}),
     )
+
+
+def subentry_id(entry, area: str) -> str | None:
+    """Config subentry of a feature."""
+    return next(
+        (
+            s.subentry_id
+            for s in entry.subentries.values()
+            if s.subentry_type == SUBENTRY_FEATURE and s.data[CONF_AREA] == area
+        ),
+        None,
+    )
+
+
+def by_area(entry, async_add_entities: AddConfigEntryEntitiesCallback):
+    """Entity adder that puts each entity into the subentry of its feature
+    (``entity.area``; None: the router itself). Entities of features the user
+    did not add are left out."""
+
+    def add(entities) -> None:
+        groups: dict[str | None, list[Entity]] = {}
+        for entity in entities:
+            area = getattr(entity, "area", None)
+            sid = subentry_id(entry, area) if area else None
+            if area and sid is None:
+                continue
+            groups.setdefault(sid, []).append(entity)
+        for sid, found in groups.items():
+            async_add_entities(found, config_subentry_id=sid)
+
+    return add
 
 
 def suggest_entity_id(entity: Entity, coordinator: RutosCoordinator) -> None:
@@ -101,7 +136,8 @@ class RutosEntity(CoordinatorEntity[RutosCoordinator]):
         super().__init__(coordinator)
         base = coordinator.config_entry.unique_id or coordinator.config_entry.entry_id
         self._attr_unique_id = f"{base}_{key}"
-        self._attr_device_info = device_info(coordinator, entity_device(key))
+        self.area = entity_device(key)
+        self._attr_device_info = device_info(coordinator, self.area)
         self._group = entity_group(key)
 
     async def async_prepare_to_add_to_hass(self) -> None:
@@ -179,6 +215,7 @@ class RutosFotaEntity(CoordinatorEntity[FirmwareCoordinator]):
         base = firmware.config_entry.unique_id or firmware.config_entry.entry_id
         self._attr_unique_id = f"{base}_fota_{key}"
         self._attr_translation_key = f"fota_{key}"
+        self.area = DEVICE_FIRMWARE
         self._attr_device_info = device_info(router, DEVICE_FIRMWARE)
         self._router = router
 

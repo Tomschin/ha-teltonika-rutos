@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant
 
 from . import RutosConfigEntry
 from .api import RutosError
-from .catalog import CATALOG
+from .catalog import CATALOG, selected_areas
 from .const import DIAGNOSTIC_ENDPOINTS
 from .redact import redact
 
@@ -36,6 +36,7 @@ async def async_get_config_entry_diagnostics(
     return {
         "entry": redact(dict(entry.data)),
         "options": dict(entry.options),
+        "features": sorted(selected_areas(entry)),
         "unsupported_endpoints": sorted(
             runtime.coordinator.unsupported | runtime.firmware.unsupported
         ),

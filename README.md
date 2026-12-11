@@ -15,21 +15,21 @@ without GPS simply gets no tracker.
 
 | Platform | Entities |
 |---|---|
-| `update` | **Firmware**: asks the router regularly (every 6 hours, can be switched off) whether Teltonika's FOTA server offers new firmware and installs updates (keeps settings) with progress. Offers the *stable* channel by default; *latest* can be chosen in the integration options |
+| `update` | **Firmware**: asks the router regularly (every 6 hours) whether Teltonika's FOTA server offers new firmware and installs updates (keeps settings) with progress. Offers the *stable* channel by default; *latest* can be chosen on the Firmware device |
 | `device_tracker` | **Location** from the built-in GNSS receiver |
 | `sensor` | Router: last boot, WAN IP, WAN interface, WAN type, mobile data today / this month; GPS: speed, altitude, course, satellites |
 | `sensor` (per modem) | Operator, network type, band, RSSI, RSRP, RSRQ, SINR, signal quality, modem temperature, modem/SIM state, network registration, active SIM, cell ID, ICCID, IMEI |
 | `binary_sensor` | WAN connected, GPS fix; per modem: roaming, mobile data |
 | `button` | Reboot router; per modem: restart mobile connection, switch SIM, restart modem |
-| `switch` | Feature *Internet connections*: one switch per internet connection (SIM, cable, Wi-Fi) |
-| `switch` | Feature *Digital I/O*: one switch per digital output, named as in the router (needs **write** *Services → Input/Output*) |
-| `select` | Feature *Internet connections*: which connection is used first |
+| `switch` | Feature *Internet*: one switch per internet connection (SIM, cable, Wi-Fi) |
+| `switch` | Feature *I/O*: one switch per digital output, named as in the router (needs **write** *Services → Input/Output*) |
+| `select` | Feature *Internet*: which connection is used first |
 
-The entities are grouped on child devices of the router (shown as a tree
-below it), so each device page stays short: *Firmware*, *Mobile*, *Internet*, *Local network*, *VPN and remote
-access*, *GPS*, *I/O*, *Service status*, *Wi-Fi devices* and *Wired devices*. System values (reboot, uptime, RAM, ...) stay on the
-router device. Routers with two modems (e.g. RUTX50 dual-modem variants, RUTM)
-get one sub-device per modem instead of *Mobile* for the modem values.
+Each feature has its own device: *Firmware*, *Mobile*, *Internet*, *Local
+network*, *VPN and remote access*, *GPS*, *I/O*, *Service status*, *Wi-Fi
+devices* and *Wired devices*. System values (reboot, uptime, RAM, ...) stay on
+the router device. Routers with two modems (e.g. RUTX50 dual-modem variants,
+RUTM) get one device per modem for the modem values.
 
 ## Installation
 
@@ -45,29 +45,18 @@ Requires Home Assistant 2026.9 or newer.
 ### Manual
 Copy `custom_components/teltonika_rutos` into your `config/custom_components/` and restart.
 
-## Settings on the device pages
+## Choosing features
 
-Every feature is set **on the device page its entities are on** (*Settings →
-Devices*, the router and its sub-devices *GPS*, *I/O*, *Internet*, *Mobile*,
-..., card *Configuration*):
+When you add the router, you get a checklist of the features it offers, each
+with the number of entities it brings. Nothing is ticked: you only get what you
+choose.
 
-| Entity | Meaning |
-| --- | --- |
-| Switch *&lt;feature&gt;* (e.g. *Tailscale*) | Feature on/off. Off: it is not read and its entities are removed; the device page and the switch stay. |
-| Switch *Home location follows the router* (GPS) | For routers in vehicles: Home Assistant's home location follows the GPS position. |
-
-On the **Firmware** device: select *Update check* (how often Home Assistant asks
-the router what Teltonika offers, or *Off*) and switches *Look for router
-firmware / modem firmware / package updates*. They are greyed out while FOTA is
-off in the router.
-
-Changing a setting reloads the integration (a few seconds). Settings are
-entities, so automations can change them too (e.g. GPS *Very fast* while
-driving).
-
-**Devices in the network** (*Wi-Fi devices*, *Wired devices*): switching them on
-asks for your consent first. A message appears under *Settings → Repairs*;
-open it and confirm.
+* **Add a feature later:** *Settings → Devices & services → Teltonika RutOS →
+  Add feature*.
+* **Remove a feature:** ⋮ next to it → *Delete*. Its device and entities go
+  with it.
+* **Presence detection** (*Wi-Fi devices*, *Wired devices*) asks for your
+  consent first.
 
 ## Options
 
@@ -94,12 +83,11 @@ Changing them needs **write** access to *System → Firmware* for the router use
 
 ## What is read: features
 
-On setup the integration asks the router once for every feature it knows and
-offers what the router answers. Features your hardware lacks (e.g. GPS) are not
-shown.
-If a feature you selected loses its permission, a notice appears under
-*Settings → Repairs*. After changing rights or installing packages on the
-router, reload the integration.
+The integration asks the router for every value it knows and only offers what
+the router answers. Features your hardware lacks (e.g. GPS) are not shown. If an
+added feature loses its permission, a notice appears under *Settings →
+Repairs*. After changing rights or installing packages on the router, reload the
+integration.
 
 Features with hand-made entities have proper names and units. For the other
 features the useful values become sensors named after the router's field.
@@ -108,42 +96,36 @@ All values stay in your Home Assistant, personal ones too (GPS position, IP
 addresses, ...); **passwords, keys and tokens never become entities**. The
 diagnostics download and the tools redact personal data.
 
-| Feature | On by default | RutOS read right needed (tested, group "user") |
+| Feature | Contains | RutOS rights needed (tested, group "user") |
 |---|---|---|
-| Mobile, GPS/GNSS, WAN, Data usage, Digital I/O | yes | default "user" group is enough; switching an output needs **write** *Services → Input/Output* |
-| Internet connection | yes | default |
-| Failover | yes | *Network* |
-| SIM cards (select **Default SIM**) | yes | default; changing the default SIM needs **write** *Network → Mobile → SIM* |
-| SIM switch (switch **Automatic SIM switching** per SIM, rule counters) | yes | *Network*; switching needs **write** *Network → Mobile → SIM switch* |
-| Speed test (start button, last result) | no | default; starting a test needs **write** *System → Maintenance → Speed Test* |
-| Mobile data limit | no | default |
-| Tailscale | yes | default; the package must be installed |
-| Wi-Fi radios | no | *Network* |
-| Service status | no | default |
-| Devices in the network (presence) | no, asks for consent | *Network* (Wi-Fi clients); Wi-Fi hardware needed |
-| Wired devices (presence) | no, asks for consent | read and **write** *Status → Network → Topology* (starts the network scan) |
-| Internet connections and failover order | no | read *Network*; switching needs **write** *Network → WAN*, *Network → Mobile* and *Network → Failover* |
-| System usage (RAM, flash, load) | no | not tested |
-| Ethernet ports (link, speed) | no | not tested |
-| Network interfaces (traffic counters per interface) | no | not tested |
-| Network shares (Samba) | no | not tested; the package must be installed |
+| (the router itself) | restart, last boot, system usage (not tested), poll now | default |
+| Firmware | router and modem firmware updates, package updates, FOTA settings | changing FOTA or installing needs **write** *System → Firmware* |
+| Mobile | modem values and buttons, data usage, default SIM, automatic SIM switching, data limit | default; SIM switching needs *Network*, changing needs **write** *Network → Mobile* |
+| Internet | connection status, failover, switch connections and their order, speed test | read *Network*; switching needs **write** *Network → WAN*, *Network → Mobile* and *Network → Failover*; speed test needs **write** *System → Maintenance → Speed Test* |
+| Local network | Wi-Fi radios, Ethernet ports and traffic counters (not tested), Samba shares (not tested) | *Network* |
+| VPN and remote access | Tailscale | default; the package must be installed |
+| GPS | location, satellites, optional home location follows the router | default |
+| I/O | digital inputs and outputs | default; switching an output needs **write** *Services → Input/Output* |
+| Service status | status of all router services | default |
+| Wi-Fi devices | presence of devices on the router's Wi-Fi | *Network* |
+| Wired devices | presence of devices on the cable | read and **write** *Status → Network → Topology* (starts the network scan) |
 
 The router's own answers decide: a feature with no permission is reported, not
 guessed. The table above was measured on a RUTC50 with RutOS 7.24.
 
 ### Devices in the network (presence detection)
 
-The feature *Devices in the network* shows which devices are connected to the
-router's Wi-Fi, like the router integrations for FRITZ!Box and others. It is
-off by default; switching it on asks you to confirm that you may track these
-devices, because this is data about other people.
+The feature *Wi-Fi devices* shows which devices are connected to the router's
+Wi-Fi, like the router integrations for FRITZ!Box and others. Adding it asks you
+to confirm that you may track these devices, because this is data about other
+people.
 
 * Every device that connects gets a `device_tracker` (home / away),
   enabled (you agreed to tracking). Disable the ones you don't
   need under *Device → Entities*. Names and IPv4
   addresses come from the router's DHCP leases; a device another integration
   knows (e.g. a Shelly) keeps that name.
-* The trackers are on the router's child devices *Wi-Fi devices* and *Wired
+* The trackers are on the devices *Wi-Fi devices* and *Wired
   devices*, by how the device is connected. A device ever seen on the router's
   Wi-Fi stays a Wi-Fi device (the network scan lists Wi-Fi devices too).
 * *Wi-Fi clients* counts the devices connected right now.
@@ -197,7 +179,7 @@ The feature *Speed test* shows the result of the router's last speed test
 
 ### Internet connections and failover order
 
-The feature *Internet connections* (off by default) adds one switch per
+The feature *Internet* adds one switch per
 internet connection the router has set up (mobile SIMs, the cable WAN port,
 Wi-Fi used as WAN) and a select *First internet connection*.
 
@@ -223,8 +205,7 @@ Wi-Fi used as WAN) and a select *First internet connection*.
 
 ### GPS: home location follows the router
 
-For routers in vans, boats or other vehicles: on the page *GPS/GNSS* in the
-options, switch on *Move Home Assistant's home location with the router*. The
+For routers in vans, boats or other vehicles: on the *GPS* device, switch on *Home location follows the router*. The
 home location (and with it the home zone) then follows the router's position,
 so "home" means "at the vehicle".
 
