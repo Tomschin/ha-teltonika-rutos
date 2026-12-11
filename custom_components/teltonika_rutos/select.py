@@ -194,6 +194,7 @@ class RutosSpeedSelect(RutosSettingEntity, SelectEntity):
         super().__init__(
             coordinator, f"set_{group.key}_speed", option_section(group.key), "" if alone else name
         )
+        self._id_suffix = name if alone else None
         self._feature = group
         self._attr_translation_key = "read_speed" if alone else "read_speed_of"
 

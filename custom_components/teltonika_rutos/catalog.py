@@ -172,7 +172,6 @@ EP_FAILOVER_MEMBERS = "failover/members/config"
 EP_SPEEDTEST_STATUS = "speedtest/status"
 EP_MODEM_FW = "firmware/modem/status"
 EP_MODEM_FW_UPDATES = "firmware/modem/updates/status"
-EP_MODEM_FW_PROGRESS = "firmware/modem/progress/status"
 EP_SIM_CARDS_STATUS = "sim_cards/status"
 EP_SIM_CARDS_CONFIG = "sim_cards/config"
 EP_SIM_SWITCH_CONFIG = "sim_switch/config"
@@ -370,12 +369,14 @@ CATALOG: tuple[Group, ...] = (
     ),
     Group(
         GROUP_MODEM_FIRMWARE,
-        (EP_MODEM_FW, EP_MODEM_FW_UPDATES, EP_MODEM_FW_PROGRESS),
+        # Not firmware/modem/progress/status: it only holds the result of the
+        # last FOTA download ("failed: No update found!" for months), which
+        # says nothing about the update offered now.
+        (EP_MODEM_FW, EP_MODEM_FW_UPDATES),
         menu=MENU_FIRMWARE,
         interval=6 * 3600,
         hardware="mobile",
         default=False,
-        enabled=(f"{EP_MODEM_FW_PROGRESS}:status",),
         # Version and update notice: update entity (display only).
         curated=True,
         covered=frozenset({"version", "update_exists"}),
@@ -513,7 +514,6 @@ FEATURE_ORDER = (
 )
 # Generic values with a better name than the one made from endpoint and path.
 VALUE_NAMES = {
-    f"{EP_MODEM_FW_PROGRESS}:status": "Modem update status",
     "gps/position/status:latitude": "Latitude",
     "gps/position/status:longitude": "Longitude",
     "gps/position/status:utc_timestamp": "Last fix",

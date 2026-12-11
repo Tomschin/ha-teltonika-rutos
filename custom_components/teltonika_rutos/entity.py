@@ -91,6 +91,10 @@ def suggest_entity_id(entity: Entity, coordinator: RutosCoordinator) -> None:
     name = entity.name
     if router is None or not isinstance(name, str) or not name:
         return
+    # Settings named without their feature ("Read speed" on a device with one
+    # feature) still get it in the id: select.muc_rut_read_speed_wired_devices.
+    if suffix := getattr(entity, "_id_suffix", None):
+        name = f"{name} {suffix}"
     entity.entity_id = f"{domain}.{slugify(f'{router.name_by_user or router.name} {name}')}"
 
 

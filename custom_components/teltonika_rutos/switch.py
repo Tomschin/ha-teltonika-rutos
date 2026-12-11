@@ -270,6 +270,7 @@ class RutosAllValuesSwitch(RutosSettingEntity, SwitchEntity):
         super().__init__(
             coordinator, f"set_{group.key}_all", option_section(group.key), "" if alone else name
         )
+        self._id_suffix = name if alone else None
         self._option = f"{CONF_ALL_VALUES_PREFIX}{group.key}"
         self._attr_translation_key = "all_values" if alone else "all_values_of"
 
