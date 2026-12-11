@@ -25,13 +25,12 @@ from .api import (
 from .catalog import (
     CATALOG,
     CONF_FIRMWARE_ROUTER,
-    DEFAULT_FIRMWARE_TIER,
     EP_FAILOVER_MEMBERS,
     EP_FAILOVER_POLICIES,
     EP_FAILOVER_RULES,
     EP_INTERFACES_CONFIG,
     EP_TOPOLOGY_SCAN,
-    FIRMWARE_GROUPS,
+    FIRMWARE_CHECK_SECONDS,
     GROUP_CLIENTS,
     GROUP_CLIENTS_WIRED,
     GROUP_DATA_USAGE,
@@ -50,10 +49,8 @@ from .catalog import (
     STATUS_OK,
     Group,
     enabled_groups,
-    firmware_tier,
     flatten,
-    group_tier,
-    tier_seconds,
+    group_seconds,
 )
 from .const import (
     CONF_FIRMWARE_CHANNEL,
@@ -191,15 +188,14 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
 
     On the first poll every catalog group is probed once; the router's answer
     sets the group status (data / no permission / package missing / no data).
-    Each group is read at most every ``Group.interval`` seconds; responses are
-    kept between reads.
+    Groups are read at the read interval (some less often, see
+    ``Group.min_interval``); responses are kept between reads.
     """
 
     def __init__(
         self, hass: HomeAssistant, entry: RutosConfigEntry, api: RutosApi, interval: int
     ) -> None:
         super().__init__(hass, entry, api, "teltonika_rutos", timedelta(seconds=interval))
-        self._base_interval = timedelta(seconds=interval)
         self._failed_polls = 0
         # Hardware the router reports (None = unknown), filled on first poll.
         self.hardware: dict[str, bool | None] = {}
@@ -347,10 +343,14 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
         self._last_read.pop(key, None)
         await self.async_refresh()
 
+    async def async_poll_now(self) -> None:
+        """Read every selected group again right now."""
+        self._last_read.clear()
+        await self.async_refresh()
+
     def group_interval(self, group: Group) -> int:
-        """Seconds between reads of a group (its read speed)."""
-        options = self.config_entry.options
-        return tier_seconds(options, group_tier(options, group))
+        """Seconds between reads of a group."""
+        return group_seconds(self.config_entry.options, group)
 
     def wants_value(self, group: Group, endpoint: str, path: str) -> bool:
         """Is there a sensor for this value of a generic group?"""
@@ -361,9 +361,6 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
     def active_groups(self) -> list[Group]:
         """Selected groups the router can deliver."""
         enabled = self.enabled_groups()
-        # Update check off: no modem firmware or packages either.
-        if firmware_tier(self.config_entry.options) is None:
-            enabled -= set(FIRMWARE_GROUPS)
         return [
             g
             for g in CATALOG
@@ -444,13 +441,6 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
 
             now = time.monotonic()
             active = self.active_groups()
-            # Tick as often as the fastest selected group needs.
-            self.update_interval = timedelta(
-                seconds=min(
-                    [self._base_interval.total_seconds()]
-                    + [self.group_interval(g) for g in active if not g.on_demand]
-                )
-            )
             due = [
                 group
                 for group in active
@@ -586,22 +576,16 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
 
 class FirmwareCoordinator(_BaseCoordinator[FirmwareState]):
     """Reads the router's FOTA settings and asks it what Teltonika's FOTA
-    server offers (speed "Check" in the options, Normal by default).
+    server offers (every few hours, or with the button "Poll now").
 
     The FOTA settings are always read (switch and select depend on them);
-    with Check off, or FOTA off in the router, no update is looked for.
+    with "Look for router firmware" off, or FOTA off in the router, no update
+    is looked for.
     """
 
     def __init__(self, hass: HomeAssistant, entry: RutosConfigEntry, api: RutosApi) -> None:
-        tier = firmware_tier(entry.options)
-        # Check off (or router firmware unticked): still read the FOTA
-        # settings at the default speed.
-        self.check_updates = tier is not None and bool(
-            entry.options.get(CONF_FIRMWARE_ROUTER, True)
-        )
-        self._check_interval = timedelta(
-            seconds=tier_seconds(entry.options, tier or DEFAULT_FIRMWARE_TIER)
-        )
+        self.check_updates = bool(entry.options.get(CONF_FIRMWARE_ROUTER, True))
+        self._check_interval = timedelta(seconds=FIRMWARE_CHECK_SECONDS)
         super().__init__(hass, entry, api, "teltonika_rutos_firmware", self._check_interval)
 
     async def _async_update_data(self) -> FirmwareState:

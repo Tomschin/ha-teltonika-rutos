@@ -37,19 +37,8 @@ from .api import (
     RutosConnectionError,
     RutosError,
 )
-from .catalog import (
-    CONF_TIER_PREFIX,
-    DEFAULT_TIER_SECONDS,
-        MENU_FIRMWARE,
-    TIER_OPTIONS,
-    TIER_ROUTER,
-    TIERS,
-    firmware_tier,
-    group_tier,
-    tier_seconds,
-)
+from .catalog import SCAN_OPTIONS, scan_seconds
 from .const import (
-    CONF_INTERVAL_PREFIX,
     CONF_SCHEME,
     DEFAULT_USERNAME,
     DOMAIN,
@@ -211,9 +200,6 @@ class RutosConfigFlow(ConfigFlow, domain=DOMAIN):
         return RutosOptionsFlow()
 
 
-SECTION_INTERVALS = "read_intervals"
-
-
 def _duration(seconds: int, tr: Mapping[str, str]) -> str:
     """Readable duration: 30 s, 5 min, 6 h, 7 days."""
     prefix = f"component.{DOMAIN}.selector.duration_unit.options"
@@ -227,90 +213,36 @@ def _duration(seconds: int, tr: Mapping[str, str]) -> str:
 
 
 class RutosOptionsFlow(OptionsFlow):
-    """One page: how long each read speed is."""
-
-    def __init__(self) -> None:
-        self._tr: dict[str, str] = {}
-
-    def _text(self, path: str, default: str) -> str:
-        return self._tr.get(f"component.{DOMAIN}.{path}", default)
-
-    async def _load(self) -> None:
-        """Translations (once per dialog)."""
-        for category in ("selector", "options"):
-            self._tr.update(
-                await async_get_translations(
-                    self.hass, self.hass.config.language, category, {DOMAIN}
-                )
-            )
-
-    def _feature_name(self, key: str) -> str:
-        """Name from the feature list, without the part in brackets."""
-        return self._text(f"selector.groups.options.{key}", key).split(" (")[0]
-
-    def _users(self) -> dict[str, str]:
-        """Per read speed: the features (switched on) that use it."""
-        runtime = getattr(self.config_entry, "runtime_data", None)
-        coordinator = runtime.coordinator if runtime else None
-        options = self.config_entry.options
-        used: dict[int, list[str]] = {n: [] for n in TIERS}
-        if (fw := firmware_tier(options)) is not None:
-            used[fw].append(self._text("selector.groups.options.firmware", "Firmware updates"))
-        used[TIER_ROUTER].append(self._text("options.step.init.data.router_itself", "router"))
-        for group in coordinator.active_groups() if coordinator else []:
-            if group.on_demand or group.menu == MENU_FIRMWARE:
-                continue
-            used[group_tier(options, group)].append(self._feature_name(group.key))
-        nobody = self._text("options.step.init.data.not_used", "not used")
-        return {f"used_{n}": ", ".join(names) or nobody for n, names in used.items()}
+    """One setting: how often the router is read."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """The read intervals; each speed at least as long as the one before."""
-        if not self._tr:
-            await self._load()
-        errors: dict[str, str] = {}
-        current = self.config_entry.options
+        """The read interval."""
         if user_input is not None:
-            previous = 0
-            for n in TIERS:
-                name = f"{CONF_TIER_PREFIX}{n}"
-                seconds = int(user_input[name])
-                if seconds < previous:
-                    errors[name] = "tier_order"
-                previous = max(previous, seconds)
-            if not errors:
-                options = {
-                    k: v
-                    for k, v in current.items()
-                    # Older versions: general interval and per-feature seconds.
-                    if k != CONF_SCAN_INTERVAL and not k.startswith(CONF_INTERVAL_PREFIX)
-                }
-                for n in TIERS:
-                    name = f"{CONF_TIER_PREFIX}{n}"
-                    if int(user_input[name]) == DEFAULT_TIER_SECONDS[n]:
-                        options.pop(name, None)
-                    else:
-                        options[name] = int(user_input[name])
-                return self.async_create_entry(data=options)
-        schema: dict[Any, Any] = {}
-        for n in TIERS:
-            name = f"{CONF_TIER_PREFIX}{n}"
-            seconds = int((user_input or {}).get(name) or tier_seconds(current, n))
-            values = sorted({*TIER_OPTIONS[n], seconds})
-            schema[vol.Required(name, default=str(seconds))] = SelectSelector(
-                SelectSelectorConfig(
-                    options=[
-                        SelectOptionDict(value=str(v), label=_duration(v, self._tr))
-                        for v in values
-                    ],
-                    mode=SelectSelectorMode.DROPDOWN,
-                )
-            )
+            options = {
+                k: v
+                for k, v in self.config_entry.options.items()
+                # Read speeds of older versions.
+                if not k.startswith(("tier_", "speed_", "interval_"))
+            }
+            options[CONF_SCAN_INTERVAL] = int(user_input[CONF_SCAN_INTERVAL])
+            return self.async_create_entry(data=options)
+        tr = await async_get_translations(
+            self.hass, self.hass.config.language, "selector", {DOMAIN}
+        )
+        current = scan_seconds(self.config_entry.options)
+        choices = [
+            SelectOptionDict(value=str(v), label=_duration(v, tr))
+            for v in sorted({*SCAN_OPTIONS, current})
+        ]
         return self.async_show_form(
             step_id="init",
-            data_schema=vol.Schema(schema),
-            errors=errors,
-            description_placeholders=self._users(),
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_SCAN_INTERVAL, default=str(current)): SelectSelector(
+                        SelectSelectorConfig(options=choices, mode=SelectSelectorMode.DROPDOWN)
+                    )
+                }
+            ),
         )

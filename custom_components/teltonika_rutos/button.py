@@ -23,7 +23,7 @@ from .const import (
     EP_SYSTEM_REBOOT,
     LOGGER,
 )
-from .coordinator import RutosCoordinator
+from .coordinator import FirmwareCoordinator, RutosCoordinator
 from .entity import RutosEntity, RutosModemEntity
 from .speedtest import SpeedTester
 
@@ -53,6 +53,26 @@ async def _post(coordinator: RutosCoordinator, path: str, *, expect_disconnect: 
             translation_key="action_failed",
             translation_placeholders={"error": str(err)},
         ) from err
+
+
+class RutosPollButton(RutosEntity, ButtonEntity):
+    """Read everything from the router right now, firmware check included."""
+
+    entity_description = ButtonEntityDescription(key="poll_now", translation_key="poll_now")
+
+    def __init__(self, coordinator: RutosCoordinator, firmware: FirmwareCoordinator) -> None:
+        super().__init__(coordinator, "poll_now")
+        self._firmware = firmware
+
+    @property
+    def available(self) -> bool:
+        """Also while the router is unreachable: pressing tries again."""
+        return True
+
+    async def async_press(self) -> None:
+        """Poll."""
+        await self.coordinator.async_poll_now()
+        await self._firmware.async_refresh()
 
 
 class RutosRebootButton(RutosEntity, ButtonEntity):
@@ -153,7 +173,10 @@ async def async_setup_entry(
 ) -> None:
     """Set up buttons."""
     coordinator = entry.runtime_data.coordinator
-    entities: list[ButtonEntity] = [RutosRebootButton(coordinator)]
+    entities: list[ButtonEntity] = [
+        RutosPollButton(coordinator, entry.runtime_data.firmware),
+        RutosRebootButton(coordinator),
+    ]
     if GROUP_SPEEDTEST in {g.key for g in coordinator.active_groups()}:
         entities.append(RutosSpeedtestButton(coordinator))
     for modem_id in coordinator.data.modems:

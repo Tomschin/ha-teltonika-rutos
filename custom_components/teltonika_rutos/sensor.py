@@ -73,7 +73,6 @@ ROUTER_SENSORS: tuple[RutosSensorDescription, ...] = (
         translation_key="last_poll",
         device_class=SensorDeviceClass.TIMESTAMP,
         entity_category=EntityCategory.DIAGNOSTIC,
-        entity_registry_enabled_default=False,
         value_fn=lambda s: s.fetched,
     ),
     RutosSensorDescription(

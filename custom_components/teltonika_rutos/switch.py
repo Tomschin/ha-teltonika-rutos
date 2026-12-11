@@ -236,7 +236,7 @@ class RutosHomeFollowSwitch(RutosEntity, SwitchEntity):
 
 
 class RutosFeatureSwitch(RutosSettingEntity, SwitchEntity):
-    """Feature on/off. Off removes its entities; its read speed is kept."""
+    """Feature on/off. Off removes its entities."""
 
     def __init__(self, coordinator: RutosCoordinator, group: Group, name: str) -> None:
         super().__init__(coordinator, f"set_{group.key}_on", option_section(group.key), name)

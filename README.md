@@ -15,7 +15,7 @@ without GPS simply gets no tracker.
 
 | Platform | Entities |
 |---|---|
-| `update` | **Firmware**: asks the router regularly (default every 5 min, adjustable or off) whether Teltonika's FOTA server offers new firmware and installs updates (keeps settings) with progress. Offers the *stable* channel by default; *latest* can be chosen in the integration options |
+| `update` | **Firmware**: asks the router regularly (every 6 hours, can be switched off) whether Teltonika's FOTA server offers new firmware and installs updates (keeps settings) with progress. Offers the *stable* channel by default; *latest* can be chosen in the integration options |
 | `device_tracker` | **Location** from the built-in GNSS receiver |
 | `sensor` | Router: last boot, WAN IP, WAN interface, WAN type, mobile data today / this month; GPS: speed, altitude, course, satellites |
 | `sensor` (per modem) | Operator, network type, band, RSSI, RSRP, RSRQ, SINR, signal quality, modem temperature, modem/SIM state, network registration, active SIM, cell ID, ICCID, IMEI |
@@ -53,8 +53,7 @@ Devices*, the router and its sub-devices *GPS*, *I/O*, *Internet*, *Mobile*,
 
 | Entity | Meaning |
 | --- | --- |
-| Switch *&lt;feature&gt;* (e.g. *Tailscale*) | Feature on/off. Off: it is not read and its entities are removed; the device page, the switch and the read speed stay, so switching on again brings back the old speed. |
-| Select *Read speed* | How often the feature is read: Very fast … Very rare (how long each is, is set in the options). On a device with several features: *Read speed &lt;feature&gt;*. |
+| Switch *&lt;feature&gt;* (e.g. *Tailscale*) | Feature on/off. Off: it is not read and its entities are removed; the device page and the switch stay. |
 | Switch *Home location follows the router* (GPS) | For routers in vehicles: Home Assistant's home location follows the GPS position. |
 
 On the **Firmware** device: select *Update check* (how often Home Assistant asks
@@ -72,11 +71,12 @@ open it and confirm.
 
 ## Options
 
-*Settings → Devices & services → Teltonika RutOS → Configure* sets the
-**read intervals**: how long each read speed is (defaults 30 s, 1 min, 5 min,
-15 min, 1 h, 6 h; each at least as long as the faster one). Below each it says
-which features use it. *Fast* also reads the router itself. All reads go over
-the local network (no mobile data).
+*Settings → Devices & services → Teltonika RutOS → Configure* sets the **read
+interval** for the whole integration (default 1 min, at least 30 s). Router and
+modem firmware are checked every 6 hours, wired devices are scanned at most
+every 5 minutes, and a speed test only runs when you start it. The button
+**Poll now** reads everything right away; the sensor **Last poll** shows when
+that last happened. All reads go over the local network (no mobile data).
 
 Rights are given in the router under *System → Administration → User Settings*
 (group of the user Home Assistant logs in with).
@@ -108,25 +108,25 @@ All values stay in your Home Assistant, personal ones too (GPS position, IP
 addresses, ...); **passwords, keys and tokens never become entities**. The
 diagnostics download and the tools redact personal data.
 
-| Feature | On by default | Default read speed | RutOS read right needed (tested, group "user") |
-|---|---|---|---|
-| Mobile, GPS/GNSS, WAN, Data usage, Digital I/O | yes | Fast (1 min) | default "user" group is enough; switching an output needs **write** *Services → Input/Output* |
-| Internet connection | yes | Fast (1 min) | default |
-| Failover | yes | Fast (1 min) | *Network* |
-| SIM cards (select **Default SIM**) | yes | Normal (5 min) | default; changing the default SIM needs **write** *Network → Mobile → SIM* |
-| SIM switch (switch **Automatic SIM switching** per SIM, rule counters) | yes | Normal (5 min) | *Network*; switching needs **write** *Network → Mobile → SIM switch* |
-| Speed test (start button, last result) | no | On/Off: read at start and after each test | default; starting a test needs **write** *System → Maintenance → Speed Test* |
-| Mobile data limit | no | Normal (5 min) | default |
-| Tailscale | yes | Normal | default; the package must be installed |
-| Wi-Fi radios | no | Normal (5 min) | *Network* |
-| Service status | no | Rare (1 h) | default |
-| Devices in the network (presence) | no, asks for consent | Fast (1 min) | *Network* (Wi-Fi clients); Wi-Fi hardware needed |
-| Wired devices (presence) | no, asks for consent | Normal (5 min, = scan interval) | read and **write** *Status → Network → Topology* (starts the network scan) |
-| Internet connections and failover order | no | Normal (5 min) | read *Network*; switching needs **write** *Network → WAN*, *Network → Mobile* and *Network → Failover* |
-| System usage (RAM, flash, load) | no | Fast (1 min) | not tested |
-| Ethernet ports (link, speed) | no | Fast (1 min) | not tested |
-| Network interfaces (traffic counters per interface) | no | Fast (1 min) | not tested |
-| Network shares (Samba) | no | Normal (5 min) | not tested; the package must be installed |
+| Feature | On by default | RutOS read right needed (tested, group "user") |
+|---|---|---|
+| Mobile, GPS/GNSS, WAN, Data usage, Digital I/O | yes | default "user" group is enough; switching an output needs **write** *Services → Input/Output* |
+| Internet connection | yes | default |
+| Failover | yes | *Network* |
+| SIM cards (select **Default SIM**) | yes | default; changing the default SIM needs **write** *Network → Mobile → SIM* |
+| SIM switch (switch **Automatic SIM switching** per SIM, rule counters) | yes | *Network*; switching needs **write** *Network → Mobile → SIM switch* |
+| Speed test (start button, last result) | no | default; starting a test needs **write** *System → Maintenance → Speed Test* |
+| Mobile data limit | no | default |
+| Tailscale | yes | default; the package must be installed |
+| Wi-Fi radios | no | *Network* |
+| Service status | no | default |
+| Devices in the network (presence) | no, asks for consent | *Network* (Wi-Fi clients); Wi-Fi hardware needed |
+| Wired devices (presence) | no, asks for consent | read and **write** *Status → Network → Topology* (starts the network scan) |
+| Internet connections and failover order | no | read *Network*; switching needs **write** *Network → WAN*, *Network → Mobile* and *Network → Failover* |
+| System usage (RAM, flash, load) | no | not tested |
+| Ethernet ports (link, speed) | no | not tested |
+| Network interfaces (traffic counters per interface) | no | not tested |
+| Network shares (Samba) | no | not tested; the package must be installed |
 
 The router's own answers decide: a feature with no permission is reported, not
 guessed. The table above was measured on a RUTC50 with RutOS 7.24.
@@ -163,9 +163,8 @@ Network → Topology*) every 5 minutes; one scan takes about 30 seconds on a
 RUTC50. Wired devices get the same trackers as Wi-Fi devices.
 
 * A wired device turns **away only after up to one scan interval** (plus the
-  scan time), not within seconds as on Wi-Fi. Pick a faster read speed on the
-  *Wired devices* page if you need it faster; each scan briefly probes every address
-  of the LAN.
+  scan time), not within seconds as on Wi-Fi. Each scan briefly
+  probes every address of the LAN.
 * How long to wait for a result is taken from the router's own start/stop times
   of the previous scan; if the scan is not finished yet, the result is read
   again a few seconds later.
@@ -219,8 +218,7 @@ Wi-Fi used as WAN) and a select *First internet connection*.
   It changes both the interface priority (used while failover is off) and the
   order of the active failover policy (used while failover is on).
 * The router may reload its network after a change; values update a moment
-  later. The settings are read every 5 minutes, so changes made in the router's
-  web interface show up within that time.
+  later. Changes made in the router's web interface show up with the next read.
 * IPv6 helper interfaces (e.g. `wan6`) are not changed.
 
 ### GPS: home location follows the router
@@ -242,7 +240,7 @@ so "home" means "at the vehicle".
 The action `homeassistant.update_entity` on an entity of this integration reads
 its feature from the router right away (one request, other features are not
 touched). The feature's next regular read is then one interval later. Example:
-a feature read every hour, read fresh before an automation uses its value:
+a value read fresh right before an automation uses it:
 
 ```yaml
 - action: homeassistant.update_entity

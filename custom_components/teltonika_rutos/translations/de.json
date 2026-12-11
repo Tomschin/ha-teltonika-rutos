@@ -49,32 +49,17 @@
     "step": {
       "init": {
         "title": "Router-Einstellungen",
-        "description": "Funktionen schaltest du ein und aus und wählst, wie oft sie gelesen werden, auf den Geräteseiten (Einstellungen → Geräte → der Router und seine Untergeräte, Karte *Konfiguration*). Hier stellst du ein, wie lang jede Lesegeschwindigkeit ist.\n\nKürzere Intervalle geben frischere Werte, aber mehr Datenbank-Einträge und Last auf dem Router. Jede Stufe muss mindestens so lang sein wie die darüber.",
+        "description": "Wie oft Home Assistant den Router abfragt. Kürzer heißt aktuellere Werte, aber mehr Einträge in der Datenbank und mehr Last für den Router.\n\nRouter- und Modem-Firmware werden alle 6 Stunden geprüft, kabelgebundene Geräte höchstens alle 5 Minuten gesucht, und ein Speedtest läuft nur, wenn du ihn startest.",
         "data": {
-          "tier_1": "Sehr schnell",
-          "tier_2": "Schnell",
-          "tier_3": "Normal",
-          "tier_4": "Langsam",
-          "tier_5": "Selten",
-          "tier_6": "Sehr selten",
-          "router_itself": "der Router selbst",
-          "not_used": "nicht genutzt"
+          "scan_interval": "Abfrageintervall"
         },
         "data_description": {
-          "tier_1": "Standard: 30 s. Genutzt von: {used_1}",
-          "tier_2": "Standard: 1 min. Genutzt von: {used_2}",
-          "tier_3": "Standard: 5 min. Genutzt von: {used_3}",
-          "tier_4": "Standard: 15 min. Genutzt von: {used_4}",
-          "tier_5": "Standard: 1 h. Genutzt von: {used_5}",
-          "tier_6": "Standard: 6 h. Genutzt von: {used_6}"
+          "scan_interval": "Standard: 1 min."
         }
       }
     },
     "abort": {
       "cannot_connect": "Der Router ist nicht erreichbar."
-    },
-    "error": {
-      "tier_order": "Muss mindestens so lang sein wie die schnellere Stufe darüber."
     }
   },
   "selector": {
@@ -122,19 +107,6 @@
       "options": {
         "stable": "Stable (empfohlen)",
         "latest": "Latest (nicht breit erprobt)"
-      }
-    },
-    "read_speed": {
-      "options": {
-        "off": "Aus",
-        "unavailable": "Nicht verfügbar",
-        "tier_1": "Sehr schnell",
-        "tier_2": "Schnell",
-        "tier_3": "Normal",
-        "tier_4": "Langsam",
-        "tier_5": "Selten",
-        "tier_6": "Sehr selten",
-        "on": "An"
       }
     },
     "duration_unit": {
@@ -224,6 +196,9 @@
       },
       "speedtest_start": {
         "name": "Speedtest starten"
+      },
+      "poll_now": {
+        "name": "Jetzt abfragen"
       }
     },
     "select": {
@@ -239,40 +214,6 @@
       },
       "default_sim": {
         "name": "Standard-SIM"
-      },
-      "read_speed": {
-        "name": "Lesegeschwindigkeit",
-        "state": {
-          "tier_1": "Sehr schnell",
-          "tier_2": "Schnell",
-          "tier_3": "Normal",
-          "tier_4": "Langsam",
-          "tier_5": "Selten",
-          "tier_6": "Sehr selten"
-        }
-      },
-      "read_speed_of": {
-        "name": "Lesegeschwindigkeit {feature}",
-        "state": {
-          "tier_1": "Sehr schnell",
-          "tier_2": "Schnell",
-          "tier_3": "Normal",
-          "tier_4": "Langsam",
-          "tier_5": "Selten",
-          "tier_6": "Sehr selten"
-        }
-      },
-      "update_check": {
-        "name": "Update-Suche",
-        "state": {
-          "off": "Aus",
-          "tier_1": "Sehr schnell",
-          "tier_2": "Schnell",
-          "tier_3": "Normal",
-          "tier_4": "Langsam",
-          "tier_5": "Selten",
-          "tier_6": "Sehr selten"
-        }
       }
     },
     "switch": {

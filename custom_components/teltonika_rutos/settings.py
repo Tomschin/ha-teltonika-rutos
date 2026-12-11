@@ -1,9 +1,8 @@
-"""Settings on the device pages: each feature can be switched on/off and its
-read speed chosen right where its entities are (instead of in the options).
+"""Settings on the device pages: each feature can be switched on/off right
+where its entities are (instead of in the options).
 
 Changing a setting changes the config entry's options; the integration then
-reloads (like after the options dialog). The read speed is kept while a
-feature is off.
+reloads (like after the options dialog).
 """
 
 from __future__ import annotations
@@ -21,7 +20,6 @@ from .catalog import (
     SECTION_ROUTER,
     SELECTABLE,
     Group,
-    option_section,
 )
 from .const import DOMAIN
 from .coordinator import RutosCoordinator
@@ -38,12 +36,6 @@ def setting_groups(coordinator: RutosCoordinator) -> list[Group]:
         for g in CATALOG
         if g.menu != MENU_FIRMWARE and coordinator.group_status.get(g.key) in SELECTABLE
     ]
-
-
-def alone_on_device(coordinator: RutosCoordinator, group: Group) -> bool:
-    """Only feature on its device? Then its settings need no feature name."""
-    section = option_section(group.key)
-    return sum(option_section(g.key) == section for g in setting_groups(coordinator)) == 1
 
 
 async def async_feature_names(hass: HomeAssistant) -> dict[str, str]:

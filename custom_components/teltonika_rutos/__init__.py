@@ -34,10 +34,9 @@ from .catalog import (
     STATUS_NO_PERMISSION,
     STATUS_NOT_INSTALLED,
     STATUS_OK,
-    TIER_ROUTER,
     entity_group,
+    scan_seconds,
     setting_group,
-    tier_seconds,
 )
 from .catalog import (
     GROUP_KEYS as GROUPS,
@@ -97,8 +96,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: RutosConfigEntry) -> boo
     except RutosError as err:
         raise ConfigEntryNotReady(str(err)) from err
 
-    interval = tier_seconds(entry.options, TIER_ROUTER)
-    coordinator = RutosCoordinator(hass, entry, api, interval)
+    coordinator = RutosCoordinator(hass, entry, api, scan_seconds(entry.options))
     firmware = FirmwareCoordinator(hass, entry, api)
     entry.runtime_data = RutosRuntimeData(api, coordinator, firmware)
 
@@ -116,9 +114,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: RutosConfigEntry) -> boo
 
     # Register the router device up front so modem sub-devices can reference
     # it by registry id (DeviceInfo.via_device is deprecated, removed in 2027.8).
+    info = router_device_info(coordinator)
     router = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
-        **router_device_info(coordinator),
+        # DeviceInfo is a dataclass in newer Home Assistant, a dict before.
+        **(info.as_dict() if hasattr(info, "as_dict") else info),
     )
     entry.runtime_data.router_device_id = router.id
 
@@ -192,6 +192,10 @@ def _remove_switched_off_entities(
         if not ent.unique_id.startswith(prefix):
             continue
         key = ent.unique_id.removeprefix(prefix)
+        if key.startswith("set_") and key.endswith("_speed"):
+            # Read speeds of 0.2.0b1; there is one read interval now.
+            ent_reg.async_remove(ent.entity_id)
+            continue
         if (setting := setting_group(key)) and (
             coordinator.group_status.get(setting) not in SELECTABLE
         ):

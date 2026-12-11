@@ -49,32 +49,17 @@
     "step": {
       "init": {
         "title": "Router settings",
-        "description": "Switch features on and off, and choose how often they are read, on the device pages (Settings → Devices → the router and its sub-devices, card *Configuration*). Here you set how long each read speed is.\n\nShorter intervals give fresher values, but more database entries and load on the router. Each speed must be at least as long as the one above.",
+        "description": "How often Home Assistant reads the router. Shorter means fresher values, but more database entries and load on the router.\n\nRouter and modem firmware are checked every 6 hours, wired devices are scanned at most every 5 minutes, and a speed test only runs when you start it.",
         "data": {
-          "tier_1": "Very fast",
-          "tier_2": "Fast",
-          "tier_3": "Normal",
-          "tier_4": "Slow",
-          "tier_5": "Rare",
-          "tier_6": "Very rare",
-          "router_itself": "the router itself",
-          "not_used": "not used"
+          "scan_interval": "Read interval"
         },
         "data_description": {
-          "tier_1": "Default: 30 s. Used by: {used_1}",
-          "tier_2": "Default: 1 min. Used by: {used_2}",
-          "tier_3": "Default: 5 min. Used by: {used_3}",
-          "tier_4": "Default: 15 min. Used by: {used_4}",
-          "tier_5": "Default: 1 h. Used by: {used_5}",
-          "tier_6": "Default: 6 h. Used by: {used_6}"
+          "scan_interval": "Default: 1 min."
         }
       }
     },
     "abort": {
       "cannot_connect": "Could not reach the router."
-    },
-    "error": {
-      "tier_order": "Must be at least as long as the faster speed above."
     }
   },
   "selector": {
@@ -122,19 +107,6 @@
       "options": {
         "stable": "Stable (recommended)",
         "latest": "Latest (not widely tested)"
-      }
-    },
-    "read_speed": {
-      "options": {
-        "off": "Off",
-        "unavailable": "Not available",
-        "tier_1": "Very fast",
-        "tier_2": "Fast",
-        "tier_3": "Normal",
-        "tier_4": "Slow",
-        "tier_5": "Rare",
-        "tier_6": "Very rare",
-        "on": "On"
       }
     },
     "duration_unit": {
@@ -224,6 +196,9 @@
       },
       "speedtest_start": {
         "name": "Start speed test"
+      },
+      "poll_now": {
+        "name": "Poll now"
       }
     },
     "select": {
@@ -239,40 +214,6 @@
       },
       "default_sim": {
         "name": "Default SIM"
-      },
-      "read_speed": {
-        "name": "Read speed",
-        "state": {
-          "tier_1": "Very fast",
-          "tier_2": "Fast",
-          "tier_3": "Normal",
-          "tier_4": "Slow",
-          "tier_5": "Rare",
-          "tier_6": "Very rare"
-        }
-      },
-      "read_speed_of": {
-        "name": "Read speed {feature}",
-        "state": {
-          "tier_1": "Very fast",
-          "tier_2": "Fast",
-          "tier_3": "Normal",
-          "tier_4": "Slow",
-          "tier_5": "Rare",
-          "tier_6": "Very rare"
-        }
-      },
-      "update_check": {
-        "name": "Update check",
-        "state": {
-          "off": "Off",
-          "tier_1": "Very fast",
-          "tier_2": "Fast",
-          "tier_3": "Normal",
-          "tier_4": "Slow",
-          "tier_5": "Rare",
-          "tier_6": "Very rare"
-        }
       }
     },
     "switch": {

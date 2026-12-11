@@ -65,78 +65,60 @@ def test_flatten():
 
 
 def test_options_pages_have_texts():
-    """One options page (read intervals); settings on the devices."""
+    """One options page (read interval); settings on the devices."""
     for name in ("strings.json", "translations/de.json"):
         strings = _strings(name)
         steps = strings["options"]["step"]
         assert set(steps) == {"init"}
         init = steps["init"]
-        for n in catalog.TIERS:
-            assert f"tier_{n}" in init["data"]
-            assert f"{{used_{n}}}" in init["data_description"][f"tier_{n}"]
-        assert "tier_order" in strings["options"]["error"]
+        assert "scan_interval" in init["data"]
         sections = strings["selector"]["section"]["options"]
         assert set(catalog.OPTION_SECTIONS) | {catalog.DEVICE_FIRMWARE} <= set(sections)
         assert "firmware" in strings["selector"]["groups"]["options"]
-        switches, selects = strings["entity"]["switch"], strings["entity"]["select"]
+        switches = strings["entity"]["switch"]
         for key in ("feature", "check_router"):
             assert key in switches, (name, key)
         for key in catalog.FIRMWARE_GROUPS:
             assert f"check_{key}" in switches, (name, key)
-        for key in ("read_speed", "read_speed_of", "update_check"):
-            assert {f"tier_{n}" for n in catalog.TIERS} <= set(selects[key]["state"])
+        assert "poll_now" in strings["entity"]["button"]
+        assert "last_poll" in strings["entity"]["sensor"]
         confirm = strings["issues"]["track_clients"]["fix_flow"]["step"]["confirm"]
         assert "confirm" in confirm["data"]
 
 
-def test_switching_keeps_the_speed():
-    gps = catalog.GROUPS_BY_KEY[catalog.GROUP_GNSS]
-    options = catalog.with_speed({}, gps, 1)
-    assert options["speed_gnss"] == 1
-    options = catalog.with_group(options, "gnss", False)
+def test_switching_features():
+    options = catalog.with_group({}, "gnss", False)
     assert "gnss" not in catalog.enabled_groups(options)
-    assert catalog.group_tier(options, gps) == 1
-    options = catalog.with_group(options, "gnss", True)
-    assert "gnss" in catalog.enabled_groups(options)
-    assert catalog.group_tier(options, gps) == 1
-    # Default speed is not stored.
-    assert "speed_gnss" not in catalog.with_speed(options, gps, catalog.default_tier(gps))
-    off = catalog.with_firmware_speed({}, None)
-    assert catalog.firmware_tier(off) is None
-    on = catalog.with_firmware_speed(off, 5)
-    assert catalog.firmware_tier(on) == 5
-    assert catalog.group_tier(on, catalog.GROUPS_BY_KEY[catalog.GROUP_PACKAGES]) == 5
+    assert "gnss" in catalog.enabled_groups(catalog.with_group(options, "gnss", True))
     assert catalog.setting_group("set_clients_wired_on") == "clients_wired"
-    assert catalog.entity_group("set_gnss_speed") is None
 
 
-def test_read_speeds():
+def test_one_read_interval():
+    assert catalog.scan_seconds({}) == 60
+    assert catalog.scan_seconds({"scan_interval": 120}) == 120
+    assert catalog.scan_seconds({"scan_interval": 5}) == catalog.MIN_SCAN_SECONDS
+    assert catalog.scan_seconds({"scan_interval": "x"}) == 60
+    assert catalog.DEFAULT_SCAN_SECONDS in catalog.SCAN_OPTIONS
     by_key = catalog.GROUPS_BY_KEY
-    assert catalog.default_tier(by_key[catalog.GROUP_MOBILE]) == 2
-    assert catalog.default_tier(by_key[catalog.GROUP_PACKAGES]) == 6
-    for n, seconds in catalog.DEFAULT_TIER_SECONDS.items():
-        assert seconds in catalog.TIER_OPTIONS[n]
+    # Packages follow the interval; only two things are read less often.
+    assert catalog.group_seconds({}, by_key[catalog.GROUP_PACKAGES]) == 60
+    assert catalog.group_seconds({}, by_key[catalog.GROUP_CLIENTS_WIRED]) == 300
+    assert catalog.group_seconds({}, by_key[catalog.GROUP_MODEM_FIRMWARE]) == 6 * 3600
+    assert {g.key for g in catalog.CATALOG if g.min_interval} == {
+        catalog.GROUP_CLIENTS_WIRED,
+        catalog.GROUP_MODEM_FIRMWARE,
+    }
+    slow = {"scan_interval": 900}
+    assert catalog.group_seconds(slow, by_key[catalog.GROUP_CLIENTS_WIRED]) == 900
     assert all(g.menu in (*catalog.MENUS, catalog.MENU_FIRMWARE) for g in catalog.CATALOG)
     assert {g.key for g in catalog.CATALOG if g.menu == catalog.MENU_FIRMWARE} == set(
         catalog.FIRMWARE_GROUPS
     )
-    assert catalog.firmware_tier({}) == 3
-    assert catalog.firmware_tier({"speed_firmware": 0}) is None
-    assert catalog.firmware_tier({"speed_firmware": 5}) == 5
-    # Older options: the general interval becomes speed 2.
-    assert catalog.tier_seconds({"scan_interval": 120}, 2) == 120
-    assert catalog.tier_seconds({"scan_interval": 120, "tier_2": 30}, 2) == 30
-    assert catalog.tier_seconds({}, 3) == 300
-    opts = {"speed_mobile": 4}
-    assert catalog.group_tier(opts, by_key[catalog.GROUP_MOBILE]) == 4
-    assert catalog.group_tier({"speed_mobile": "x"}, by_key[catalog.GROUP_MOBILE]) == 2
 
 
-def test_on_demand_groups_have_on_label():
-    on_demand = [g for g in catalog.CATALOG if g.on_demand]
-    assert on_demand, "speed test should be on demand"
+def test_speed_test_has_a_button():
+    assert any(g.on_demand for g in catalog.CATALOG)
     for name in ("strings.json", "translations/de.json"):
-        assert "on" in _strings(name)["selector"]["read_speed"]["options"]
         assert "speedtest_start" in _strings(name)["entity"]["button"]
 
 

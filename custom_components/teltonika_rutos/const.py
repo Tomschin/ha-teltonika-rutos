@@ -11,8 +11,6 @@ LOGGER = logging.getLogger(__package__)
 CONF_SCHEME = "scheme"
 
 DEFAULT_USERNAME = "admin"
-DEFAULT_SCAN_INTERVAL = 60  # seconds, local router polling
-MIN_SCAN_INTERVAL = 10
 # Failed polls in a row that keep the last values before entities go
 # unavailable (rides out a busy router or a lost request).
 MAX_STALE_POLLS = 3
@@ -41,8 +39,6 @@ MANUFACTURER = "Teltonika"
 CONF_GROUPS = "groups"
 # Groups the user saw when saving the options; groups added later use their default.
 CONF_GROUPS_OFFERED = "groups_offered"
-# Per-group read interval in the options: interval_<group key>.
-CONF_INTERVAL_PREFIX = "interval_"
 # GNSS: move Home Assistant's home location with the router (off by default).
 CONF_HOME_FOLLOWS_GPS = "home_follows_gps"
 

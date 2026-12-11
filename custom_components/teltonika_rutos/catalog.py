@@ -51,9 +51,8 @@ class Group:
 
     key: str
     endpoints: tuple[str, ...]
-    # Default seconds between two reads; None = the router's speed. Picks the
-    # nearest read speed (see default_tier); users can choose another speed.
-    interval: int | None = None
+    # Never read more often than this (seconds), whatever the read interval.
+    min_interval: int = 0
     # Switched on for new installations.
     default: bool = True
     # Hardware flag from parse_hardware() that must not be False.
@@ -69,8 +68,7 @@ class Group:
     # Data about other devices/people (presence): explicit consent in the
     # options, never shown in the diagnostics download.
     personal: bool = False
-    # Read once at start and then only when asked (e.g. after a speed test);
-    # the options offer just On/Off instead of a read speed.
+    # Read once at start and then only when asked (e.g. after a speed test).
     on_demand: bool = False
     # Generic values enabled by default, as fnmatch patterns on "endpoint:path".
     enabled: tuple[str, ...] = ()
@@ -206,7 +204,6 @@ CATALOG: tuple[Group, ...] = (
         ("gps/global",),
         menu=MENU_SERVICES,
         hardware="gnss",
-        interval=3600,
         enabled=("*_sup",),
     ),
     Group(GROUP_WAN, ("interfaces/status",), curated=True),
@@ -225,7 +222,6 @@ CATALOG: tuple[Group, ...] = (
         GROUP_PACKAGES,
         (EP_PACKAGES,),
         menu=MENU_FIRMWARE,
-        interval=6 * 3600,
         curated=True,
         extras=False,
     ),
@@ -247,7 +243,8 @@ CATALOG: tuple[Group, ...] = (
         (EP_TOPOLOGY_SCAN,),
         writes=("topology/actions/start_scan",),
         menu=MENU_STATUS,
-        interval=300,
+        # One scan takes about half a minute on the router.
+        min_interval=300,
         default=False,
         curated=True,
         extras=False,
@@ -259,7 +256,6 @@ CATALOG: tuple[Group, ...] = (
         GROUP_WAN_CONTROL,
         (EP_INTERFACES_CONFIG, EP_FAILOVER_RULES, EP_FAILOVER_POLICIES, EP_FAILOVER_MEMBERS),
         writes=(EP_INTERFACES_CONFIG, EP_FAILOVER_MEMBERS),
-        interval=300,
         default=False,
         curated=True,
         extras=False,
@@ -279,7 +275,6 @@ CATALOG: tuple[Group, ...] = (
     Group(
         GROUP_SIM_CARDS,
         (EP_SIM_CARDS_STATUS,),
-        interval=300,
         hardware="mobile",
         enabled=("*.primary",),
         writes=(EP_SIM_CARDS_CONFIG,),
@@ -288,7 +283,6 @@ CATALOG: tuple[Group, ...] = (
     Group(
         GROUP_SIM_SWITCH,
         ("sim_switch/status", EP_SIM_SWITCH_CONFIG),
-        interval=300,
         hardware="mobile",
         writes=(EP_SIM_SWITCH_CONFIG,),
         enabled=("sim_switch/status:*.fail_count", "sim_switch/status:*.max_fail"),
@@ -313,7 +307,6 @@ CATALOG: tuple[Group, ...] = (
     Group(
         "data_limit",
         ("data_limit/status",),
-        interval=300,
         hardware="mobile",
         default=False,
         enabled=("*",),
@@ -322,14 +315,12 @@ CATALOG: tuple[Group, ...] = (
         "tailscale",
         ("tailscale/status",),
         menu=MENU_SERVICES,
-        interval=300,
         package=True,
         enabled=("*.status", "*.message"),
     ),
     Group(
         "wireless",
         ("wireless/devices/status",),
-        interval=300,
         hardware="wifi",
         default=False,
         enabled=("*.up", "*.channel"),
@@ -341,7 +332,7 @@ CATALOG: tuple[Group, ...] = (
         # says nothing about the update offered now.
         (EP_MODEM_FW, EP_MODEM_FW_UPDATES),
         menu=MENU_FIRMWARE,
-        interval=6 * 3600,
+        min_interval=6 * 3600,
         hardware="mobile",
         default=False,
         # Version and update notice: update entity (display only).
@@ -352,7 +343,6 @@ CATALOG: tuple[Group, ...] = (
         "services",
         ("services/status",),
         menu=MENU_STATUS,
-        interval=3600,
         default=False,
         enabled=("*.status",),
     ),
@@ -361,7 +351,6 @@ CATALOG: tuple[Group, ...] = (
         "system_usage",
         ("system/device/usage/status", "integrity/status"),
         menu=MENU_SYSTEM,
-        interval=60,
         default=False,
         enabled=(
             "*:memory.ram_percentage",
@@ -382,7 +371,6 @@ CATALOG: tuple[Group, ...] = (
     Group(
         "ports",
         ("ports_settings/status",),
-        interval=60,
         default=False,
         enabled=("*.state", "*.speed"),
         meta=(FieldMeta("speed", "Mbit/s", "data_rate"),),
@@ -390,7 +378,6 @@ CATALOG: tuple[Group, ...] = (
     Group(
         "network_devices",
         ("network/devices/status",),
-        interval=60,
         default=False,
         enabled=("*.statistics.rx_bytes", "*.statistics.tx_bytes"),
         meta=(
@@ -404,7 +391,6 @@ CATALOG: tuple[Group, ...] = (
         "samba",
         ("samba/status",),
         menu=MENU_SERVICES,
-        interval=300,
         package=True,
         default=False,
         enabled=("*:running",),
@@ -500,7 +486,7 @@ _OPTION_DEVICE = {**GROUP_DEVICE, GROUP_CLIENTS: DEVICE_WIFI, GROUP_CLIENTS_WIRE
 
 
 def setting_group(key: str) -> str | None:
-    """Feature of a device-page setting (set_<group>_on/_all/_speed)."""
+    """Feature of a device-page setting (set_<group>_on)."""
     if not key.startswith("set_"):
         return None
     rest = key[4:]
@@ -567,57 +553,29 @@ DEFAULT_GROUPS = [g.key for g in CATALOG if g.default]
 # user saw when saving the options with an older version.
 LEGACY_GROUPS = [GROUP_MOBILE, GROUP_GNSS, GROUP_WAN, GROUP_DATA_USAGE, GROUP_IO]
 
-# Read speeds: every feature is read at one of six speeds; the options set
-# how long each speed is. Speed 2 also reads the router itself.
-TIERS = (1, 2, 3, 4, 5, 6)
-TIER_ROUTER = 2
-DEFAULT_TIER_SECONDS = {1: 30, 2: 60, 3: 300, 4: 900, 5: 3600, 6: 21600}
-# Durations offered per speed (seconds); a stored value outside is kept.
-TIER_OPTIONS = {
-    1: (10, 15, 20, 30, 60),
-    2: (30, 60, 120, 300),
-    3: (120, 300, 600, 900),
-    4: (600, 900, 1200, 1800, 3600),
-    5: (1800, 3600, 7200, 14400),
-    6: (14400, 21600, 43200, 86400, 172800, 259200, 604800, 1209600, 1814400, 2592000),
-}
-# Option keys: tier_<n> = seconds of speed n; speed_<group> = speed of a group.
-CONF_TIER_PREFIX = "tier_"
-CONF_SPEED_PREFIX = "speed_"
-# Older options: one general interval (now speed 2).
-_LEGACY_SCAN_INTERVAL = "scan_interval"
+# One read interval for everything, set in the options (seconds).
+CONF_SCAN_INTERVAL = "scan_interval"
+DEFAULT_SCAN_SECONDS = 60
+MIN_SCAN_SECONDS = 30
+SCAN_OPTIONS = (30, 60, 120, 300, 600, 900)
+# The router firmware check runs less often.
+FIRMWARE_CHECK_SECONDS = 6 * 3600
 
 
-def default_tier(group: Group) -> int:
-    """Speed a group is read at unless the user picks another one."""
-    if group.interval is None:
-        return TIER_ROUTER
-    return min(
-        TIERS, key=lambda n: (abs(DEFAULT_TIER_SECONDS[n] - group.interval), n)
-    )
-
-
-def tier_seconds(options: Mapping[str, Any], tier: int) -> int:
-    """Seconds between reads at a speed."""
-    value = options.get(f"{CONF_TIER_PREFIX}{tier}")
-    if value is None and tier == TIER_ROUTER:
-        value = options.get(_LEGACY_SCAN_INTERVAL)
-    return int(value or DEFAULT_TIER_SECONDS[tier])
-
-
-def group_tier(options: Mapping[str, Any], group: Group) -> int:
-    """Speed chosen for a group (its default if none)."""
+def scan_seconds(options: Mapping[str, Any]) -> int:
+    """Seconds between two reads of the router."""
     try:
-        tier = int(options.get(f"{CONF_SPEED_PREFIX}{group.key}") or 0)
+        seconds = int(options.get(CONF_SCAN_INTERVAL) or DEFAULT_SCAN_SECONDS)
     except (TypeError, ValueError):
-        tier = 0
-    return tier if tier in TIERS else default_tier(group)
+        seconds = DEFAULT_SCAN_SECONDS
+    return max(seconds, MIN_SCAN_SECONDS)
 
 
-# How often the integration asks the router whether new firmware is offered
-# (router, modem, packages); speed_firmware = a speed, or 0 for never.
-FIRMWARE_KEY = "firmware"
-DEFAULT_FIRMWARE_TIER = 3
+def group_seconds(options: Mapping[str, Any], group: Group) -> int:
+    """Seconds between two reads of a group."""
+    return max(scan_seconds(options), group.min_interval)
+
+
 # Look for new router firmware (FOTA); off: only the FOTA settings are read.
 CONF_FIRMWARE_ROUTER = "firmware_router"
 # Router-side writes of the firmware page's entities.
@@ -625,17 +583,7 @@ FIRMWARE_WRITES = ("firmware/actions/fota_download", "firmware/actions/upgrade",
 FIRMWARE_READS = ("fota/config", "firmware/device/updates/status")
 
 
-def firmware_tier(options: Mapping[str, Any]) -> int | None:
-    """Speed of the firmware check, None if switched off."""
-    try:
-        tier = int(options.get(f"{CONF_SPEED_PREFIX}{FIRMWARE_KEY}", DEFAULT_FIRMWARE_TIER))
-    except (TypeError, ValueError):
-        tier = DEFAULT_FIRMWARE_TIER
-    if tier == 0:
-        return None
-    return tier if tier in TIERS else DEFAULT_FIRMWARE_TIER
-
-# --- changing the options (device-page switches and selects) ---------------
+# --- changing the options (device-page switches) ---------------
 
 
 def enabled_groups(options: Mapping[str, Any]) -> set[str]:
@@ -649,8 +597,7 @@ def enabled_groups(options: Mapping[str, Any]) -> set[str]:
 
 
 def with_group(options: Mapping[str, Any], key: str, on: bool) -> dict[str, Any]:
-    """Options with a feature switched on or off. Its read speed is kept, so
-    switching it on again brings back the old speed."""
+    """Options with a feature switched on or off."""
     groups = enabled_groups(options)
     groups = groups | {key} if on else groups - {key}
     return {
@@ -658,32 +605,6 @@ def with_group(options: Mapping[str, Any], key: str, on: bool) -> dict[str, Any]
         CONF_GROUPS: [g for g in GROUP_KEYS if g in groups],
         CONF_GROUPS_OFFERED: list(GROUP_KEYS),
     }
-
-
-def with_speed(options: Mapping[str, Any], group: Group, tier: int) -> dict[str, Any]:
-    """Options with the read speed of a feature (stored only if not its default)."""
-    new = dict(options)
-    key = f"{CONF_SPEED_PREFIX}{group.key}"
-    if tier == default_tier(group) or tier not in TIERS:
-        new.pop(key, None)
-    else:
-        new[key] = tier
-    return new
-
-
-def with_firmware_speed(options: Mapping[str, Any], tier: int | None) -> dict[str, Any]:
-    """Options with the speed of the update check (None: off). Modem firmware
-    and packages are looked for at the same speed."""
-    new = dict(options)
-    key = f"{CONF_SPEED_PREFIX}{FIRMWARE_KEY}"
-    if tier == DEFAULT_FIRMWARE_TIER:
-        new.pop(key, None)
-    else:
-        new[key] = tier or 0
-    if tier:
-        for group_key in FIRMWARE_GROUPS:
-            new = with_speed(new, GROUPS_BY_KEY[group_key], tier)
-    return new
 
 
 def with_flag(options: Mapping[str, Any], key: str, on: bool) -> dict[str, Any]:
