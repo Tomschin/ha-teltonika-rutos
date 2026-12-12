@@ -414,7 +414,7 @@
       "message": "Das ist der Router selbst. Um ihn zu entfernen, lösche die Integration (Menü neben ihrem Namen)."
     },
     "modem_update_info": {
-      "message": "Der Router lädt das Update über Mobilfunk und hat keine Mobilfunkverbindung, während das Modem aktualisiert wird. Router in der Zeit nicht neu starten oder vom Strom trennen: Ein abgebrochenes Modem-Update kann das Modem unbrauchbar machen."
+      "message": "Der Router lädt es über Mobilfunk und ist ohne Mobilfunk, während das Modem aktualisiert; Fernzugriff darüber bricht ab (Fehler möglich, das Update läuft weiter). Router nicht neu starten oder vom Strom trennen: Ein Abbruch kann das Modem beschädigen."
     },
     "modem_no_update": {
       "message": "Der Router hat kein Modem-Update zum Herunterladen, vermutlich läuft diese Version bereits."
@@ -427,6 +427,15 @@
     },
     "modem_update_timeout": {
       "message": "Das Modem-Update wurde nicht innerhalb von 40 Minuten fertig. Bitte in der Weboberfläche des Routers unter System > Firmware nachsehen."
+    },
+    "modem_update_done_title": {
+      "message": "{router}: Modem-Update beendet"
+    },
+    "modem_update_done": {
+      "message": "Die Modem-Firmware war {before} und ist jetzt {after}. Sind beide gleich, hat der Router das Update nicht eingespielt; siehe System > Firmware in seiner Weboberfläche."
+    },
+    "modem_update_failed_title": {
+      "message": "{router}: Modem-Update fehlgeschlagen"
     }
   },
   "issues": {

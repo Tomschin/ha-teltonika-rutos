@@ -6,6 +6,7 @@ import asyncio
 import time
 from typing import Any
 
+from homeassistant.components import persistent_notification
 from homeassistant.components.update import (
     UpdateDeviceClass,
     UpdateEntity,
@@ -430,45 +431,85 @@ class RutosModemUpdate(_FotaGated):
         )
 
     async def async_install(self, version: str | None, backup: bool, **kwargs: Any) -> None:
-        """Start the router's modem update and follow it until it is done."""
+        """Start the router's modem update; follow it in the background.
+
+        The router runs the update on its own. Following it must not depend on
+        the caller: someone connected through this router's mobile connection
+        loses that connection during the update, and their call ends with it.
+        """
         api = self.coordinator.api
-        before = self.installed_version
         try:
             # The last run's result stays until a new run starts.
             previous: tuple[str | None, str | None] | None = await self._progress()
         except RutosError:
             previous = None
+        try:
+            await api.post(EP_MODEM_FOTA_DOWNLOAD, {"data": {"modem": self._modem}})
+        except RutosPermissionError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="firmware_permission_denied",
+            ) from err
+        except RutosError as err:
+            LOGGER.debug("Modem update refused: %s", err)
+            # [15]: no update from the server; HTTP 422: nothing to download.
+            if isinstance(err, RutosNoData) or "[15]" in str(err):
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN, translation_key="modem_no_update"
+                ) from err
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="modem_update_failed",
+                translation_placeholders={"error": str(err)},
+            ) from err
+        LOGGER.info("Modem firmware update started on %s", self.name)
         self._attr_in_progress = True
         self._attr_update_percentage = None
         self.async_write_ha_state()
+        self.coordinator.config_entry.async_create_background_task(
+            self.hass,
+            self._follow_modem_update(previous, self.installed_version),
+            f"teltonika_rutos modem update {self._modem}",
+        )
+
+    async def _follow_modem_update(
+        self, previous: tuple[str | None, str | None] | None, before: str | None
+    ) -> None:
+        """Wait for the router, then tell the user how it ended."""
         try:
-            try:
-                await api.post(EP_MODEM_FOTA_DOWNLOAD, {"data": {"modem": self._modem}})
-            except RutosPermissionError as err:
-                raise HomeAssistantError(
-                    translation_domain=DOMAIN,
-                    translation_key="firmware_permission_denied",
-                ) from err
-            except RutosError as err:
-                LOGGER.debug("Modem update refused: %s", err)
-                # [15]: no update from the server; HTTP 422: nothing to download.
-                if isinstance(err, RutosNoData) or "[15]" in str(err):
-                    raise HomeAssistantError(
-                        translation_domain=DOMAIN, translation_key="modem_no_update"
-                    ) from err
-                raise HomeAssistantError(
-                    translation_domain=DOMAIN,
-                    translation_key="modem_update_failed",
-                    translation_placeholders={"error": str(err)},
-                ) from err
-            LOGGER.info("Modem firmware update started on %s", self.name)
             await self._wait_for_modem_update(previous)
-            LOGGER.info("Modem update finished (was %s)", before)
+        except HomeAssistantError as err:
+            LOGGER.warning("Modem update on %s: %s", self.name, err)
+            self._notify("modem_update_failed_title", str(err))
+        else:
+            await self.coordinator.async_request_refresh()
+            after = self.installed_version
+            LOGGER.info("Modem update finished: %s -> %s", before, after)
+            self._notify(
+                "modem_update_done_title",
+                async_get_exception_message(
+                    DOMAIN,
+                    "modem_update_done",
+                    {"before": before or "-", "after": after or "-"},
+                ),
+            )
         finally:
             self._attr_in_progress = False
             self._attr_update_percentage = None
             self.async_write_ha_state()
             await self.coordinator.async_request_refresh()
+
+    @callback
+    def _notify(self, title_key: str, message: str) -> None:
+        """Notification, so a user who was cut off still learns the result."""
+        persistent_notification.async_create(
+            self.hass,
+            message,
+            title=async_get_exception_message(
+                DOMAIN, title_key, {"router": self.coordinator.config_entry.title}
+            ),
+            notification_id=f"{DOMAIN}_modem_update_{self.coordinator.config_entry.entry_id}",
+        )
 
     async def _wait_for_modem_update(
         self, previous: tuple[str | None, str | None] | None

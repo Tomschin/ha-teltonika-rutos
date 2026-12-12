@@ -414,7 +414,7 @@
       "message": "This is the router itself. To remove it, delete the integration (menu next to its name)."
     },
     "modem_update_info": {
-      "message": "The router downloads the update over its mobile connection and has no mobile connection while the modem is updated. Do not restart or unplug the router meanwhile: an interrupted modem update can leave the modem unusable."
+      "message": "The router downloads it over mobile data and has no mobile connection while the modem updates; remote access through it drops (errors may show, the update goes on). Do not restart or unplug the router: an interrupted update can break the modem."
     },
     "modem_no_update": {
       "message": "The router has no modem update to download; it may already run this version."
@@ -427,6 +427,15 @@
     },
     "modem_update_timeout": {
       "message": "The modem update did not finish within 40 minutes. Check System > Firmware in the router's web UI."
+    },
+    "modem_update_done_title": {
+      "message": "{router}: modem update finished"
+    },
+    "modem_update_done": {
+      "message": "The modem firmware was {before} and is now {after}. If both are the same, the router did not install the update; see System > Firmware in its web UI."
+    },
+    "modem_update_failed_title": {
+      "message": "{router}: modem update failed"
     }
   },
   "issues": {
