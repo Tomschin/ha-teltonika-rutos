@@ -380,6 +380,17 @@ def _modems(coordinator: RutosCoordinator) -> dict[str, dict[str, Any]]:
     }
 
 
+def _cfg_version(value: Any) -> str | None:
+    """``A0.301.A0.301`` (the router repeats it) -> ``A0.301``."""
+    if not value:
+        return None
+    text = str(value)
+    half, rest = text[: len(text) // 2], text[len(text) // 2 + 1 :]
+    if len(text) % 2 == 1 and text[len(text) // 2] == "." and half == rest:
+        return half
+    return text
+
+
 class RutosModemUpdate(_FotaGated):
     """Modem firmware over Teltonika's FOTA server (DFOTA).
 
@@ -405,8 +416,15 @@ class RutosModemUpdate(_FotaGated):
 
     @property
     def installed_version(self) -> str | None:
+        """Firmware and configuration version: some updates only change the
+        configuration (``A0.300`` -> ``A0.301``), not the firmware name."""
         info = self._info
-        return str(info["version"]) if info and info.get("version") else None
+        if not info or not info.get("version"):
+            return None
+        version = str(info["version"])
+        if cfg := _cfg_version(info.get("cfg_version")):
+            return f"{version} ({cfg})"
+        return version
 
     @property
     def latest_version(self) -> str | None:
