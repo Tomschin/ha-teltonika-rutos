@@ -42,13 +42,17 @@ from .api import (
     RutosError,
 )
 from .catalog import (
+    AREA_PRESENCE,
     CONF_AREA,
+    CONF_AREAS,
     PERSONAL_AREAS,
     SCAN_OPTIONS,
     SUBENTRY_FEATURE,
     available_areas,
+    presence_data,
     scan_seconds,
     selected_areas,
+    subentry_areas,
 )
 from .const import (
     CONF_SCHEME,
@@ -63,7 +67,6 @@ from .probe import Probe, async_probe
 
 # Address of a Teltonika router out of the box.
 FALLBACK_HOST = "192.168.1.1"
-CONF_AREAS = "areas"
 CONF_CONSENT = "consent"
 
 USER_SCHEMA = vol.Schema(
@@ -149,6 +152,16 @@ def _subentry(tr: Mapping[str, str], area: str) -> dict[str, Any]:
     }
 
 
+def _presence_subentry(tr: Mapping[str, str], areas: list[str]) -> dict[str, Any]:
+    """Wi-Fi and wired devices share one subentry."""
+    return {
+        "subentry_type": SUBENTRY_FEATURE,
+        "title": tr.get(f"component.{DOMAIN}.selector.words.options.{AREA_PRESENCE}", "Devices"),
+        "data": presence_data(areas),
+        "unique_id": AREA_PRESENCE,
+    }
+
+
 class RutosConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow."""
 
@@ -225,15 +238,11 @@ class RutosConfigFlow(ConfigFlow, domain=DOMAIN):
         personal = [a for a in self._areas if a in PERSONAL_AREAS]
         tr = await _texts(self.hass)
         if user_input is not None:
-            consent = user_input.get(CONF_CONSENT, False)
+            subentries = [_subentry(tr, a) for a in self._areas if a not in PERSONAL_AREAS]
+            if personal and user_input.get(CONF_CONSENT, False):
+                subentries.append(_presence_subentry(tr, personal))
             return self.async_create_entry(
-                title=self._new["title"],
-                data=self._new["data"],
-                subentries=[
-                    _subentry(tr, a)
-                    for a in self._areas
-                    if consent or a not in PERSONAL_AREAS
-                ],
+                title=self._new["title"], data=self._new["data"], subentries=subentries
             )
         schema: dict[Any, Any] = {}
         if personal:
@@ -360,10 +369,13 @@ class RutosFeatureFlow(ConfigSubentryFlow):
             return await self._async_add()
         if entry.state is not ConfigEntryState.LOADED:
             return self.async_abort(reason="not_loaded")
-        try:
-            self._probe = await async_probe(entry.runtime_data.api)
-        except RutosError:
-            return self.async_abort(reason="cannot_connect")
+        # The answers from the last start are enough; ask only if there are none.
+        self._probe = entry.runtime_data.coordinator.cached_probe()
+        if self._probe is None:
+            try:
+                self._probe = await async_probe(entry.runtime_data.api)
+            except RutosError:
+                return self.async_abort(reason="cannot_connect")
         added = selected_areas(entry)
         missing = [a for a in available_areas(self._probe.status) if a not in added]
         if not missing:
@@ -390,7 +402,31 @@ class RutosFeatureFlow(ConfigSubentryFlow):
         )
 
     async def _async_add(self) -> SubentryFlowResult:
-        data = _subentry(await _texts(self.hass), self._area)
+        tr = await _texts(self.hass)
+        if self._area in PERSONAL_AREAS:
+            entry = self._get_entry()
+            group = next(
+                (
+                    s
+                    for s in entry.subentries.values()
+                    if s.subentry_type == SUBENTRY_FEATURE
+                    and set(subentry_areas(s.data)) & set(PERSONAL_AREAS)
+                ),
+                None,
+            )
+            if group is not None:
+                # Joins the other presence feature; the entry reloads.
+                self.hass.config_entries.async_update_subentry(
+                    entry,
+                    group,
+                    data=presence_data([*subentry_areas(group.data), self._area]),
+                )
+                return self.async_abort(
+                    reason="added_to_group", description_placeholders={"group": group.title}
+                )
+            data = _presence_subentry(tr, [self._area])
+        else:
+            data = _subentry(tr, self._area)
         return self.async_create_entry(
             title=data["title"], data=data["data"], unique_id=data["unique_id"]
         )

@@ -78,7 +78,7 @@ def test_dialogs_have_texts():
         flow = strings["config_subentries"][catalog.SUBENTRY_FEATURE]
         assert flow["initiate_flow"]["user"]
         assert set(flow["step"]) == {"user", "consent"}
-        assert {"all_added", "not_loaded", "cannot_connect", "no_consent"} <= set(flow["abort"])
+        assert {"all_added", "not_loaded", "cannot_connect", "no_consent", "added_to_group"} <= set(flow["abort"])
         assert set(strings["selector"]["section"]["options"]) == set(catalog.DEVICES)
         assert "poll_now" in strings["entity"]["button"]
         assert "last_poll" in strings["entity"]["sensor"]
@@ -97,6 +97,24 @@ def test_only_added_features_are_read():
     assert catalog.groups_for(set()) == {"system_usage"}
     assert catalog.groups_for({catalog.DEVICE_GPS}) == {"system_usage", "gnss", "gnss_systems"}
     assert catalog.groups_for(set(catalog.DEVICES)) == set(catalog.GROUP_KEYS)
+
+
+def test_presence_features_share_one_entry():
+    data = catalog.presence_data([catalog.DEVICE_WIRED, catalog.DEVICE_WIFI])
+    assert data[catalog.CONF_AREA] == catalog.AREA_PRESENCE
+    assert data[catalog.CONF_AREAS] == [catalog.DEVICE_WIFI, catalog.DEVICE_WIRED]
+    group = _Subentry(catalog.AREA_PRESENCE)
+    group.data = data
+    entry = type("Entry", (), {"subentries": {"a": group, "b": _Subentry(catalog.DEVICE_IO)}})()
+    assert catalog.selected_areas(entry) == {
+        catalog.DEVICE_WIFI,
+        catalog.DEVICE_WIRED,
+        catalog.DEVICE_IO,
+    }
+    # Entries made before the group keep working.
+    assert catalog.subentry_areas({catalog.CONF_AREA: catalog.DEVICE_WIRED}) == [
+        catalog.DEVICE_WIRED
+    ]
 
 
 def test_only_offer_what_the_router_can():

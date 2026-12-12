@@ -58,7 +58,8 @@ choose.
 * **Remove a feature:** ⋮ next to it or next to its device → *Delete*. Its
   device and entities go with it.
 * **Presence detection** (*Wi-Fi devices*, *Wired devices*) asks for your
-  consent first.
+  consent first. Both share one entry, *Devices*; deleting one of the two
+  devices keeps the other.
 
 ## Options
 

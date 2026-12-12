@@ -35,7 +35,9 @@ from .catalog import (
     STATUS_NO_PERMISSION,
     STATUS_NOT_INSTALLED,
     STATUS_OK,
+    presence_data,
     scan_seconds,
+    subentry_areas,
 )
 from .const import (
     CONF_HOME_FOLLOWS_GPS,
@@ -44,7 +46,7 @@ from .const import (
     LOGGER,
 )
 from .coordinator import FirmwareCoordinator, RutosCoordinator
-from .entity import router_device_info
+from .entity import router_device_info, topic_device_id
 from .home import async_setup_home_follow
 from .rights import page
 from .scan import TopologyScanner
@@ -262,9 +264,22 @@ async def async_remove_config_entry_device(
             translation_domain=DOMAIN, translation_key="router_not_removable"
         )
 
+    # In a subentry with several features (Wi-Fi and wired devices) only the
+    # feature of this device goes.
+    base = entry.unique_id or entry.entry_id
+    areas = subentry_areas(entry.subentries[subentry_id].data)
+    rest = [a for a in areas if (DOMAIN, topic_device_id(base, a)) not in device.identifiers]
+
     @callback
     def remove_feature() -> None:
-        if subentry_id in entry.subentries:
+        subentry = entry.subentries.get(subentry_id)
+        if subentry is None:
+            return
+        if rest and len(rest) < len(areas):
+            hass.config_entries.async_update_subentry(
+                entry, subentry, data=presence_data(rest)
+            )
+        else:
             hass.config_entries.async_remove_subentry(entry, subentry_id)
 
     # After Home Assistant has removed the device.

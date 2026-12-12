@@ -156,7 +156,8 @@
     "words": {
       "options": {
         "about": "about",
-        "entities": "entities"
+        "entities": "entities",
+        "network_devices": "Devices"
       }
     }
   },
@@ -481,7 +482,8 @@
         "all_added": "All features this router offers are already added.",
         "not_loaded": "The router is not connected right now.",
         "cannot_connect": "Could not reach the router.",
-        "no_consent": "Not added: presence detection needs your consent."
+        "no_consent": "Not added: presence detection needs your consent.",
+        "added_to_group": "Added to {group}."
       }
     }
   }

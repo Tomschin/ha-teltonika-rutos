@@ -90,7 +90,7 @@ from .parse import (
     parse_wan,
     parse_wan_links,
 )
-from .probe import async_read
+from .probe import Probe, async_read
 
 # Seconds between writes of the last answers to disk.
 VALUES_SAVE_DELAY = 300
@@ -324,6 +324,13 @@ class RutosCoordinator(_BaseCoordinator[RutosState]):
         self.status_from_cache = False
         await self._async_save()
         return changed
+
+    def cached_probe(self) -> Probe | None:
+        """What the router answered so far, so "Add feature" opens without
+        asking the router again. None until every group has been checked."""
+        if set(self.group_status) != {g.key for g in CATALOG}:
+            return None
+        return Probe(None, dict(self.group_status), dict(self._responses))
 
     def available_groups(self) -> list[str]:
         """Groups this router has (any status except missing hardware)."""

@@ -16,12 +16,12 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import slugify
 
 from .catalog import (
-    CONF_AREA,
     DEVICE_FIRMWARE,
     SUBENTRY_FEATURE,
     Group,
     entity_device,
     entity_group,
+    subentry_areas,
 )
 from .const import DOMAIN, EP_FOTA_CONFIG, MANUFACTURER
 from .coordinator import FirmwareCoordinator, RutosCoordinator
@@ -84,7 +84,7 @@ def subentry_id(entry, area: str) -> str | None:
         (
             s.subentry_id
             for s in entry.subentries.values()
-            if s.subentry_type == SUBENTRY_FEATURE and s.data[CONF_AREA] == area
+            if s.subentry_type == SUBENTRY_FEATURE and area in subentry_areas(s.data)
         ),
         None,
     )

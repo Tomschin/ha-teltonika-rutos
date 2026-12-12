@@ -156,7 +156,8 @@
     "words": {
       "options": {
         "about": "ca.",
-        "entities": "Entitäten"
+        "entities": "Entitäten",
+        "network_devices": "Geräte im Netz"
       }
     }
   },
@@ -481,7 +482,8 @@
         "all_added": "Alle Funktionen dieses Routers sind schon hinzugefügt.",
         "not_loaded": "Der Router ist gerade nicht verbunden.",
         "cannot_connect": "Der Router ist nicht erreichbar.",
-        "no_consent": "Nicht hinzugefügt: Die Anwesenheitserkennung braucht deine Zustimmung."
+        "no_consent": "Nicht hinzugefügt: Die Anwesenheitserkennung braucht deine Zustimmung.",
+        "added_to_group": "Zu {group} hinzugefügt."
       }
     }
   }

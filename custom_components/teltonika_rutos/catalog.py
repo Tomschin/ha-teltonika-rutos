@@ -12,7 +12,7 @@ user. Adding a group here is enough to offer it.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
 from typing import Any
@@ -466,8 +466,12 @@ GROUP_DEVICE = {
 # Groups without one belong to the router itself and are always on.
 SUBENTRY_FEATURE = "feature"
 CONF_AREA = "area"
-# Features that track other people's devices: only with consent.
+# A subentry holding several features lists them here.
+CONF_AREAS = "areas"
+# Features that track other people's devices: only with consent. They share
+# one subentry ("Devices"), so the consent is given once.
 PERSONAL_AREAS = (DEVICE_WIFI, DEVICE_WIRED)
+AREA_PRESENCE = "network_devices"
 
 
 def area_groups(area: str) -> tuple[str, ...]:
@@ -480,12 +484,24 @@ def groups_for(areas: set[str]) -> set[str]:
     return {g for g in GROUP_KEYS if g not in GROUP_DEVICE or GROUP_DEVICE[g] in areas}
 
 
+def subentry_areas(data: Mapping[str, Any]) -> list[str]:
+    """Features of one subentry, in page order."""
+    areas = data.get(CONF_AREAS) or [data[CONF_AREA]]
+    return [a for a in DEVICES if a in areas]
+
+
+def presence_data(areas: Iterable[str]) -> dict[str, Any]:
+    """Data of the subentry holding the presence features."""
+    return {CONF_AREA: AREA_PRESENCE, CONF_AREAS: subentry_areas({CONF_AREAS: list(areas)})}
+
+
 def selected_areas(entry: Any) -> set[str]:
     """Features added to a config entry."""
     return {
-        s.data[CONF_AREA]
+        area
         for s in entry.subentries.values()
         if s.subentry_type == SUBENTRY_FEATURE
+        for area in subentry_areas(s.data)
     }
 
 
