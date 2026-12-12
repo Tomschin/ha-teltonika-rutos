@@ -55,6 +55,11 @@ EP_FOTA_CONFIG = "fota/config"
 EP_FW_PROGRESS = "firmware/device/progress/status"
 EP_FW_FOTA_DOWNLOAD = "firmware/actions/fota_download"
 EP_FW_UPGRADE = "firmware/actions/upgrade"
+# Modem firmware over FOTA (DFOTA): the router downloads and flashes it itself.
+EP_MODEM_FOTA_DOWNLOAD = "firmware/actions/fota_download_modem"
+EP_MODEM_PROGRESS = "firmware/modem/progress/status"
+MODEM_UPDATE_TIMEOUT = 40 * 60  # seconds
+MODEM_POLL_INTERVAL = 5  # seconds
 EP_MODEM_RESTART_CONN = "modems/{modem_id}/actions/restart_connection"
 EP_MODEM_SWITCH_SIM = "modems/{modem_id}/actions/switch_sim"
 EP_MODEM_REBOOT = "modems/{modem_id}/actions/reboot"

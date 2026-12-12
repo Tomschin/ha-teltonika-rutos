@@ -16,6 +16,8 @@ without GPS simply gets no tracker.
 | Platform | Entities |
 |---|---|
 | `update` | **Firmware**: asks the router regularly (every 6 hours) whether Teltonika's FOTA server offers new firmware and installs updates (keeps settings) with progress. Offers the *stable* channel by default; *latest* can be chosen on the Firmware device |
+| `update` | **Modem firmware**: shows when Teltonika offers a newer modem firmware (the router does not say which version) and installs it like *System → Firmware* in the router. The router downloads it over its mobile connection and has no mobile connection during the update; do not restart or unplug the router meanwhile |
+| `update` | **Packages**: one per installed RutOS package, shows available updates |
 | `device_tracker` | **Location** from the built-in GNSS receiver |
 | `sensor` | Router: last boot, WAN IP, WAN interface, WAN type, mobile data today / this month; GPS: speed, altitude, course, satellites |
 | `sensor` (per modem) | Operator, network type, band, RSSI, RSRP, RSRQ, SINR, signal quality, modem temperature, modem/SIM state, network registration, active SIM, cell ID, ICCID, IMEI |

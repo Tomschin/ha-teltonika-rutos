@@ -33,14 +33,23 @@ from .const import (
     EP_FW_FOTA_DOWNLOAD,
     EP_FW_PROGRESS,
     EP_FW_UPGRADE,
+    EP_MODEM_FOTA_DOWNLOAD,
+    EP_MODEM_PROGRESS,
     FOTA_DOWNLOAD_TIMEOUT,
     FOTA_POLL_INTERVAL,
     FOTA_REBOOT_TIMEOUT,
     LOGGER,
+    MODEM_POLL_INTERVAL,
+    MODEM_UPDATE_TIMEOUT,
 )
 from .coordinator import FirmwareCoordinator, RutosCoordinator
 from .entity import RutosEntity, by_area, device_info, suggest_entity_id
-from .parse import parse_progress, version_tuple
+from .parse import (
+    MODEM_UPDATE_RUNNING,
+    parse_modem_progress,
+    parse_progress,
+    version_tuple,
+)
 
 PARALLEL_UPDATES = 1
 
@@ -371,11 +380,15 @@ def _modems(coordinator: RutosCoordinator) -> dict[str, dict[str, Any]]:
 
 
 class RutosModemUpdate(_FotaGated):
-    """Modem firmware: shows that Teltonika offers a new version (the router
-    does not say which). Installing is not implemented; it is done in the
-    router's web UI (System > Firmware > Modem update)."""
+    """Modem firmware over Teltonika's FOTA server (DFOTA).
+
+    The router only says whether an update exists, not its version. Installing
+    works like *Download* under System > Firmware > Modem in the router's web
+    UI: the router downloads and flashes the modem firmware itself.
+    """
 
     _attr_translation_key = "modem_firmware"
+    _attr_supported_features = UpdateEntityFeature.INSTALL | UpdateEntityFeature.PROGRESS
 
     def __init__(self, coordinator: RutosCoordinator, modem: str) -> None:
         super().__init__(coordinator, f"modem_firmware_{modem}")
@@ -409,10 +422,95 @@ class RutosModemUpdate(_FotaGated):
     def release_summary(self) -> str | None:
         if self.latest_version in (None, self.installed_version):
             return None
-        return (
-            "Install it in the router's web UI: System > Firmware > Modem update. "
-            "Warning: the router has no mobile connection during the update, and an "
-            "interrupted modem update can leave the modem unusable."
+        return async_get_exception_message(DOMAIN, "modem_update_info")
+
+    async def _progress(self) -> tuple[str | None, str | None]:
+        return parse_modem_progress(
+            await self.coordinator.api.get(EP_MODEM_PROGRESS), self._modem
+        )
+
+    async def async_install(self, version: str | None, backup: bool, **kwargs: Any) -> None:
+        """Start the router's modem update and follow it until it is done."""
+        api = self.coordinator.api
+        before = self.installed_version
+        try:
+            # The last run's result stays until a new run starts.
+            previous: tuple[str | None, str | None] | None = await self._progress()
+        except RutosError:
+            previous = None
+        self._attr_in_progress = True
+        self._attr_update_percentage = None
+        self.async_write_ha_state()
+        try:
+            try:
+                await api.post(EP_MODEM_FOTA_DOWNLOAD, {"data": {"modem": self._modem}})
+            except RutosPermissionError as err:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="firmware_permission_denied",
+                ) from err
+            except RutosError as err:
+                LOGGER.debug("Modem update refused: %s", err)
+                # [15]: no update from the server; HTTP 422: nothing to download.
+                if isinstance(err, RutosNoData) or "[15]" in str(err):
+                    raise HomeAssistantError(
+                        translation_domain=DOMAIN, translation_key="modem_no_update"
+                    ) from err
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="modem_update_failed",
+                    translation_placeholders={"error": str(err)},
+                ) from err
+            LOGGER.info("Modem firmware update started on %s", self.name)
+            await self._wait_for_modem_update(previous)
+            LOGGER.info("Modem update finished (was %s)", before)
+        finally:
+            self._attr_in_progress = False
+            self._attr_update_percentage = None
+            self.async_write_ha_state()
+            await self.coordinator.async_request_refresh()
+
+    async def _wait_for_modem_update(
+        self, previous: tuple[str | None, str | None] | None
+    ) -> None:
+        """Poll the router until the update has run (or failed)."""
+        deadline = time.monotonic() + MODEM_UPDATE_TIMEOUT
+        started = False
+        polls_without_start = 0
+        while time.monotonic() < deadline:
+            await asyncio.sleep(MODEM_POLL_INTERVAL)
+            try:
+                data = await self.coordinator.api.get(EP_MODEM_PROGRESS)
+            except RutosError as err:
+                LOGGER.debug("Modem progress poll failed: %s", err)
+                continue
+            state, error = parse_modem_progress(data, self._modem)
+            LOGGER.debug("Modem update: %s %s", state, error or "")
+            if previous is None:
+                previous = (state, error)  # unknown before the start
+            if state in MODEM_UPDATE_RUNNING:
+                started = True
+                percent, _ = parse_progress(data)
+                if percent is not None:
+                    self._attr_update_percentage = min(int(percent), 100)
+                    self.async_write_ha_state()
+                continue
+            if not started and (state, error) == previous:
+                polls_without_start += 1
+                if polls_without_start >= 36:  # 3 minutes without a visible start
+                    raise HomeAssistantError(
+                        translation_domain=DOMAIN, translation_key="modem_progress_unknown"
+                    )
+                continue
+            if state == "failed":
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="modem_update_failed",
+                    translation_placeholders={"error": error or state},
+                )
+            return
+        raise HomeAssistantError(
+            translation_domain=DOMAIN, translation_key="modem_update_timeout"
         )
 
 

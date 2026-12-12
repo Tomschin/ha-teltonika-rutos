@@ -412,6 +412,21 @@
     },
     "router_not_removable": {
       "message": "Das ist der Router selbst. Um ihn zu entfernen, lösche die Integration (Menü neben ihrem Namen)."
+    },
+    "modem_update_info": {
+      "message": "Der Router lädt das Update über Mobilfunk und hat keine Mobilfunkverbindung, während das Modem aktualisiert wird. Router in der Zeit nicht neu starten oder vom Strom trennen: Ein abgebrochenes Modem-Update kann das Modem unbrauchbar machen."
+    },
+    "modem_no_update": {
+      "message": "Der Router hat kein Modem-Update zum Herunterladen, vermutlich läuft diese Version bereits."
+    },
+    "modem_update_failed": {
+      "message": "Modem-Update fehlgeschlagen: {error}"
+    },
+    "modem_progress_unknown": {
+      "message": "Der Router hat das Modem-Update nicht gestartet. Bitte in der Weboberfläche des Routers unter System > Firmware nachsehen."
+    },
+    "modem_update_timeout": {
+      "message": "Das Modem-Update wurde nicht innerhalb von 40 Minuten fertig. Bitte in der Weboberfläche des Routers unter System > Firmware nachsehen."
     }
   },
   "issues": {

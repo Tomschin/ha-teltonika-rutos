@@ -902,6 +902,31 @@ def parse_progress(data: Any) -> tuple[float | None, str | None]:
     return percent, (str(state).lower() if state is not None else None)
 
 
+MODEM_UPDATE_RUNNING = frozenset({"downloading", "waiting", "updating", "started"})
+
+
+def parse_modem_progress(data: Any, modem: str) -> tuple[str | None, str | None]:
+    """Parse ``GET /firmware/modem/progress/status`` for one modem -> (state, error).
+
+    Example: ``{"status": "failed", "modems": [{"id": "2-1.1", "status":
+    "failed", "error": "No update found!", "error_code": "170"}]}``. Like the
+    router firmware, it keeps the result of the previous run until a new one
+    starts. States while running: downloading, waiting, updating.
+    """
+    modems = data.get("modems") if isinstance(data, dict) else None
+    entry = next(
+        (m for m in modems or [] if isinstance(m, dict) and str(m.get("id")) == modem),
+        None,
+    )
+    if entry is None:
+        return None, None
+    state = entry.get("status")
+    error = entry.get("error") or None
+    if entry.get("error_code") not in (None, "", "0"):
+        error = f"{error or 'error'} ({entry['error_code']})"
+    return (str(state).lower() if state is not None else None), error
+
+
 # --------------------------------------------------------------------------- #
 # Custom values (user-defined endpoint + path)                                #
 # --------------------------------------------------------------------------- #

@@ -253,3 +253,19 @@ def test_default_gateway():
     assert parse.parse_default_gateway(routes) == "192.168.1.1"
     assert parse.parse_default_gateway(header) is None
     assert parse.parse_default_gateway("") is None
+
+
+def test_modem_update_progress():
+    stale = {
+        "status": "failed",
+        "modems": [
+            {"id": "2-1.1", "status": "failed", "error": "No update found!",
+             "error_code": "170", "forced": "0"}
+        ],
+    }
+    assert parse.parse_modem_progress(stale, "2-1.1") == ("failed", "No update found! (170)")
+    running = {"status": "downloading", "modems": [{"id": "2-1.1", "status": "downloading"}]}
+    state, error = parse.parse_modem_progress(running, "2-1.1")
+    assert state in parse.MODEM_UPDATE_RUNNING and error is None
+    assert parse.parse_modem_progress(running, "3-1") == (None, None)
+    assert parse.parse_modem_progress(None, "2-1.1") == (None, None)
