@@ -34,9 +34,29 @@
       },
       "features": {
         "title": "Funktionen auswählen",
-        "description": "Was möchtest du in Home Assistant sehen? Kreuze an, was du brauchst. Du kannst Funktionen später auf der Integrationsseite hinzufügen oder löschen.",
-        "data": {
-          "areas": "Funktionen"
+        "description": "Was möchtest du in Home Assistant sehen? Hake an, was du brauchst. Du kannst Funktionen später auf der Integrationsseite hinzufügen oder löschen.",
+        "sections": {
+          "system": {
+            "name": "System",
+            "description": "Die Grundfunktionen (Neustart, letzter Start, Systemauslastung, Jetzt abfragen) sind immer dabei.",
+            "data": {
+              "areas": "Funktionen"
+            }
+          },
+          "connectivity": {
+            "name": "Verbindung",
+            "description": "Alles, was den Router mit der Außenwelt verbindet.",
+            "data": {
+              "areas": "Funktionen"
+            }
+          },
+          "home_network": {
+            "name": "Heimnetz",
+            "description": "Alles in deinem eigenen Netz, zu Hause oder im Fahrzeug.",
+            "data": {
+              "areas": "Funktionen"
+            }
+          }
         }
       },
       "summary": {
@@ -155,11 +175,23 @@
     },
     "words": {
       "options": {
-        "about": "ca.",
-        "entities": "Entitäten",
         "system": "System",
         "connectivity": "Verbindung",
         "home_network": "Heimnetz"
+      }
+    },
+    "area_hint": {
+      "options": {
+        "firmware": "Updates für Router, Modem und Pakete",
+        "services": "Status aller Router-Dienste",
+        "mobile": "Signal, Betreiber, SIM, Datenverbrauch",
+        "internet": "Verbindung, IP, Failover, Speedtest",
+        "remote": "Tailscale-Status",
+        "gps": "Position, Geschwindigkeit, Satelliten",
+        "network": "WLAN-Funk, Ports, Datenzähler, Freigaben",
+        "wifi_devices": "wer im WLAN ist (Anwesenheit)",
+        "wired_devices": "wer am Kabel hängt (Anwesenheit)",
+        "io": "digitale Ein- und Ausgänge"
       }
     }
   },
@@ -193,6 +225,9 @@
     },
     "wired_devices": {
       "name": "Kabel-Geräte"
+    },
+    "basic": {
+      "name": "Grundfunktionen"
     }
   },
   "entity": {
@@ -489,9 +524,23 @@
       }
     },
     "system": {
-      "entry_type": "Löschen entfernt den ganzen Router",
+      "entry_type": "Die Grundfunktionen braucht diese Integration. Löschen entfernt den ganzen Router.",
       "initiate_flow": {
-        "user": "System hinzufügen"
+        "user": "Funktion hinzufügen"
+      },
+      "step": {}
+    },
+    "connectivity": {
+      "entry_type": "Alles, was den Router mit der Außenwelt verbindet",
+      "initiate_flow": {
+        "user": "Funktion hinzufügen"
+      },
+      "step": {}
+    },
+    "home_network": {
+      "entry_type": "Alles in deinem eigenen Netz, zu Hause oder im Fahrzeug",
+      "initiate_flow": {
+        "user": "Funktion hinzufügen"
       },
       "step": {}
     }

@@ -70,14 +70,18 @@ def test_dialogs_have_texts():
         assert set(strings["options"]["step"]) == {"init"}
         assert "scan_interval" in strings["options"]["step"]["init"]["data"]
         steps = strings["config"]["step"]
-        assert "areas" in steps["features"]["data"]
+        assert set(steps["features"]["sections"]) == set(catalog.SECTIONS)
+        for area in catalog.DEVICES:
+            assert strings["selector"]["area_hint"]["options"][area]
+        assert strings["device"]["basic"]["name"]
         for step in ("summary", "summary_presence"):
             assert "{count}" in steps[step]["description"]
             assert "{total}" in steps[step]["description"]
         assert "consent" in steps["summary_presence"]["data"]
         for section in catalog.SECTIONS:
             assert strings["selector"]["words"]["options"][section]
-        assert strings["config_subentries"][catalog.SUBENTRY_SYSTEM]["entry_type"]
+        for section in catalog.SECTIONS:
+            assert strings["config_subentries"][section]["entry_type"]
         flow = strings["config_subentries"][catalog.SUBENTRY_FEATURE]
         assert flow["initiate_flow"]["user"]
         assert set(flow["step"]) == {"user", "consent"}
@@ -226,7 +230,7 @@ def test_entities_on_topic_devices():
     assert set(catalog.GROUP_DEVICE) <= set(catalog.GROUP_KEYS)
     for path in ("strings.json", "translations/en.json", "translations/de.json"):
         names = _strings(path)["device"]
-        assert set(names) == set(catalog.DEVICES), path
+        assert set(names) == {*catalog.DEVICES, "basic"}, path
         assert all("{" not in n["name"] for n in names.values()), path
 
 

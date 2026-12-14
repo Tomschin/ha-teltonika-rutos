@@ -49,13 +49,13 @@ Copy `custom_components/teltonika_rutos` into your `config/custom_components/` a
 
 ## Choosing features
 
-When you add the router, you get a checklist of the features it offers, each
-with the number of entities it brings. Nothing is ticked: you only get what you
+When you add the router, you get a checklist of the features it offers, by
+group, each with a short note on what it brings. Nothing is ticked: you only get what you
 choose. On the integration page the features are shown in three groups:
 
 | Group | Features |
 |---|---|
-| **System** | the router itself (restart, last boot, system usage, poll now), *Firmware*, *Service status* |
+| **System** | *Basic functions* (the router itself: restart, last boot, system usage, poll now), *Firmware*, *Service status* |
 | **Connectivity** | *Mobile*, *Internet*, *VPN and remote access*, *GPS* |
 | **Home network** | *Local network*, *Wi-Fi devices*, *Wired devices*, *I/O* |
 

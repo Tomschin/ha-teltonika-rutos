@@ -38,7 +38,8 @@ def router_device_info(coordinator: RutosCoordinator) -> DeviceInfo:
         connections={(CONNECTION_NETWORK_MAC, format_mac(dev.mac))} if dev.mac else set(),
         manufacturer=MANUFACTURER,
         model=dev.model,
-        name=entry.title,
+        # Shown in the group System as "Basic functions".
+        translation_key="basic",
         sw_version=dev.firmware,
         hw_version=dev.hw_version,
         serial_number=dev.serial,
@@ -119,12 +120,12 @@ def suggest_entity_id(entity: Entity, coordinator: RutosCoordinator) -> None:
     domain = entity.platform.domain
     if er.async_get(entity.hass).async_get_entity_id(domain, DOMAIN, entity.unique_id):
         return
-    router_id = coordinator.config_entry.runtime_data.router_device_id
-    router = dr.async_get(entity.hass).async_get(router_id) if router_id else None
     name = entity.name
-    if router is None or not isinstance(name, str) or not name:
+    if not isinstance(name, str) or not name:
         return
-    entity.entity_id = f"{domain}.{slugify(f'{router.name_by_user or router.name} {name}')}"
+    # The router's name (the integration entry), not the device "Basic functions".
+    router = coordinator.config_entry.title
+    entity.entity_id = f"{domain}.{slugify(f'{router} {name}')}"
 
 
 class RutosEntity(CoordinatorEntity[RutosCoordinator]):

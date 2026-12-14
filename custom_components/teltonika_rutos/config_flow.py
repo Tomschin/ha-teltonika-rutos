@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 import voluptuous as vol
@@ -12,6 +13,7 @@ from homeassistant.config_entries import (
     ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
+    ConfigSubentry,
     ConfigSubentryFlow,
     OptionsFlow,
     SubentryFlowResult,
@@ -24,6 +26,7 @@ from homeassistant.const import (
     CONF_VERIFY_SSL,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.data_entry_flow import section as form_section
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.selector import (
@@ -49,7 +52,6 @@ from .catalog import (
     SECTION_SYSTEM,
     SECTIONS,
     SUBENTRY_FEATURE,
-    SUBENTRY_SYSTEM,
     area_section,
     available_areas,
     scan_seconds,
@@ -125,21 +127,31 @@ def _count(probe: Probe, area: str) -> int:
     return count_entities(area, probe.status, probe.responses)
 
 
-def _area_selector(
-    tr: Mapping[str, str], probe: Probe, areas: list[str], multiple: bool
-) -> SelectSelector:
-    """Features to pick, each with the number of entities it brings."""
-    word = f"component.{DOMAIN}.selector.words.options"
-    about = tr.get(f"{word}.about", "about")
-    entities = tr.get(f"{word}.entities", "entities")
+def _section_name(tr: Mapping[str, str], section_key: str) -> str:
+    return tr.get(f"component.{DOMAIN}.selector.words.options.{section_key}", section_key)
+
+
+def _in_page_order(tr: Mapping[str, str], areas: list[str]) -> list[str]:
+    """Features as Home Assistant lists them on the integration page: groups
+    and devices sorted by name."""
+    return sorted(
+        areas, key=lambda a: (_section_name(tr, area_section(a)).casefold(), _area_name(tr, a).casefold())
+    )
+
+
+def _area_selector(tr: Mapping[str, str], areas: list[str], multiple: bool) -> SelectSelector:
+    """Features to pick, each with a short note on what it brings."""
+    hint = f"component.{DOMAIN}.selector.area_hint.options"
     return SelectSelector(
         SelectSelectorConfig(
             options=[
                 SelectOptionDict(
                     value=a,
-                    label=f"{_area_name(tr, a)} ({about} {_count(probe, a)} {entities})",
+                    label=f"{_area_name(tr, a)} – {tr[f'{hint}.{a}']}"
+                    if f"{hint}.{a}" in tr
+                    else _area_name(tr, a),
                 )
-                for a in areas
+                for a in _in_page_order(tr, areas)
             ],
             multiple=multiple,
             mode=SelectSelectorMode.LIST,
@@ -150,8 +162,9 @@ def _area_selector(
 def _section_subentry(tr: Mapping[str, str], section: str, areas: list[str]) -> dict[str, Any]:
     """Subentry of a section with its features."""
     return {
-        "subentry_type": SUBENTRY_SYSTEM if section == SECTION_SYSTEM else SUBENTRY_FEATURE,
-        "title": tr.get(f"component.{DOMAIN}.selector.words.options.{section}", section),
+        # Each group is its own subentry type (System, Connectivity, Home network).
+        "subentry_type": section,
+        "title": _section_name(tr, section),
         "data": section_data(section, areas),
         "unique_id": section,
     }
@@ -214,16 +227,31 @@ class RutosConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Checklist of the features, nothing ticked."""
         if user_input is not None:
-            self._areas = user_input.get(CONF_AREAS, [])
+            self._areas = [
+                a
+                for key in SECTIONS
+                for a in (user_input.get(key) or {}).get(CONF_AREAS, [])
+            ]
             return await self.async_step_summary()
         probe = self._new["probe"]
-        selector = _area_selector(
-            await _texts(self.hass), probe, available_areas(probe.status), multiple=True
-        )
-        return self.async_show_form(
-            step_id="features",
-            data_schema=vol.Schema({vol.Optional(CONF_AREAS, default=[]): selector}),
-        )
+        tr = await _texts(self.hass)
+        available = available_areas(probe.status)
+        # One heading per group, in the order of the integration page.
+        schema: dict[Any, Any] = {}
+        for key in sorted(SECTIONS, key=lambda s: _section_name(tr, s).casefold()):
+            areas = [a for a in SECTIONS[key] if a in available]
+            if areas:
+                schema[vol.Required(key)] = form_section(
+                    vol.Schema(
+                        {
+                            vol.Optional(CONF_AREAS, default=[]): _area_selector(
+                                tr, areas, multiple=True
+                            )
+                        }
+                    ),
+                    {"collapsed": False},
+                )
+        return self.async_show_form(step_id="features", data_schema=vol.Schema(schema))
 
     async def async_step_summary(
         self, user_input: dict[str, Any] | None = None
@@ -380,7 +408,7 @@ class RutosFeatureFlow(ConfigSubentryFlow):
         missing = [a for a in available_areas(self._probe.status) if a not in added]
         if not missing:
             return self.async_abort(reason="all_added")
-        selector = _area_selector(await _texts(self.hass), self._probe, missing, multiple=False)
+        selector = _area_selector(await _texts(self.hass), missing, multiple=False)
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema({vol.Required(CONF_AREA): selector}),
@@ -415,9 +443,20 @@ class RutosFeatureFlow(ConfigSubentryFlow):
             return self.async_abort(
                 reason="added_to_group", description_placeholders={"group": group.title}
             )
+        # A new group: its subentry type gives the line under its name, so it
+        # is added here instead of as a subentry of this flow's type.
         data = _section_subentry(await _texts(self.hass), section, [self._area])
-        return self.async_create_entry(
-            title=data["title"], data=data["data"], unique_id=data["unique_id"]
+        self.hass.config_entries.async_add_subentry(
+            entry,
+            ConfigSubentry(
+                data=MappingProxyType(data["data"]),
+                subentry_type=data["subentry_type"],
+                title=data["title"],
+                unique_id=data["unique_id"],
+            ),
+        )
+        return self.async_abort(
+            reason="added_to_group", description_placeholders={"group": data["title"]}
         )
 
 

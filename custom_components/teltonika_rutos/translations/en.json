@@ -35,8 +35,28 @@
       "features": {
         "title": "Choose features",
         "description": "What do you want to see in Home Assistant? Tick what you need. You can add or delete features later on the integration page.",
-        "data": {
-          "areas": "Features"
+        "sections": {
+          "system": {
+            "name": "System",
+            "description": "Basic functions (restart, last boot, system usage, poll now) are always included.",
+            "data": {
+              "areas": "Features"
+            }
+          },
+          "connectivity": {
+            "name": "Connectivity",
+            "description": "Everything that connects the router to the outside world.",
+            "data": {
+              "areas": "Features"
+            }
+          },
+          "home_network": {
+            "name": "Home network",
+            "description": "Everything in your own network, at home or in your vehicle.",
+            "data": {
+              "areas": "Features"
+            }
+          }
         }
       },
       "summary": {
@@ -155,11 +175,23 @@
     },
     "words": {
       "options": {
-        "about": "about",
-        "entities": "entities",
         "system": "System",
         "connectivity": "Connectivity",
         "home_network": "Home network"
+      }
+    },
+    "area_hint": {
+      "options": {
+        "firmware": "updates for router, modem and packages",
+        "services": "status of every router service",
+        "mobile": "signal, operator, SIM, data usage",
+        "internet": "connection, IP, failover, speed test",
+        "remote": "Tailscale status",
+        "gps": "position, speed, satellites",
+        "network": "Wi-Fi radios, ports, traffic counters, shares",
+        "wifi_devices": "who is on the Wi-Fi (presence)",
+        "wired_devices": "who is on the cable (presence)",
+        "io": "digital inputs and outputs"
       }
     }
   },
@@ -193,6 +225,9 @@
     },
     "wired_devices": {
       "name": "Wired devices"
+    },
+    "basic": {
+      "name": "Basic functions"
     }
   },
   "entity": {
@@ -489,9 +524,23 @@
       }
     },
     "system": {
-      "entry_type": "Deleting it removes the whole router",
+      "entry_type": "Basic functions are required by this integration. Deleting removes the whole router.",
       "initiate_flow": {
-        "user": "Add system"
+        "user": "Add feature"
+      },
+      "step": {}
+    },
+    "connectivity": {
+      "entry_type": "Everything that connects the router to the outside world",
+      "initiate_flow": {
+        "user": "Add feature"
+      },
+      "step": {}
+    },
+    "home_network": {
+      "entry_type": "Everything in your own network, at home or in your vehicle",
+      "initiate_flow": {
+        "user": "Add feature"
       },
       "step": {}
     }

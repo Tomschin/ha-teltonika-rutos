@@ -466,16 +466,19 @@ GROUP_DEVICE = {
 # three sections, each a config subentry: System (the router itself, which is
 # always there, plus firmware and service status), Connectivity and Home network.
 # Value groups without a feature belong to the router itself and are always on.
+# "Add feature" runs as a flow of this type; it adds features to the groups.
 SUBENTRY_FEATURE = "feature"
-# Deleting the System subentry removes the router from Home Assistant.
-SUBENTRY_SYSTEM = "system"
-SUBENTRY_TYPES = (SUBENTRY_SYSTEM, SUBENTRY_FEATURE)
 CONF_AREA = "area"
 # The features of a section.
 CONF_AREAS = "areas"
+# Each section is a subentry of its own type (the type gives the line under
+# its name on the integration page).
 SECTION_SYSTEM = "system"
 SECTION_CONNECTIVITY = "connectivity"
 SECTION_HOME = "home_network"
+# Deleting the System subentry removes the router from Home Assistant.
+SUBENTRY_SYSTEM = SECTION_SYSTEM
+SUBENTRY_TYPES = (SECTION_SYSTEM, SECTION_CONNECTIVITY, SECTION_HOME, SUBENTRY_FEATURE)
 SECTIONS = {
     SECTION_SYSTEM: (DEVICE_FIRMWARE, DEVICE_SERVICES),
     SECTION_CONNECTIVITY: (DEVICE_MOBILE, DEVICE_INTERNET, DEVICE_REMOTE, DEVICE_GPS),
