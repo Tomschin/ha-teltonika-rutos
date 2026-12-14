@@ -245,6 +245,7 @@ def main() -> int:
         "--scan", action="store_true", help="with --devices: also run a topology scan"
     )
     ap.add_argument("--wan", action="store_true", help="only WAN and failover endpoints")
+    ap.add_argument("--endpoints", nargs="+", help="only these read endpoints")
     ap.add_argument("-o", "--output", default="rutos_probe.json")
     args = ap.parse_args()
 
@@ -270,7 +271,10 @@ def main() -> int:
     token = body["data"]["token"]
     result = {"login": {k: v for k, v in body["data"].items() if k != "token"}}
 
-    if args.devices:
+    if args.endpoints:
+        # Read only: anything with "actions" would change the router.
+        paths = [p for p in args.endpoints if "actions" not in p]
+    elif args.devices:
         paths = DEVICE_ENDPOINTS
     elif args.wan:
         paths = WAN_ENDPOINTS
