@@ -79,6 +79,9 @@ class Group:
     # Further yes/no values of this group ("endpoint:path" patterns) besides
     # the field names every group knows (BOOL_FIELDS).
     bools: tuple[str, ...] = ()
+    # Status texts ("Running", "Disabled", ...) shown as running yes/no, named
+    # after the list item (e.g. the service), as "endpoint:path" patterns.
+    running: tuple[str, ...] = ()
 
     @property
     def generic(self) -> bool:
@@ -94,9 +97,13 @@ class Group:
         name = f"{endpoint}:{path}"
         return any(fnmatchcase(name, pattern) for pattern in self.enabled)
 
+    def is_running_field(self, endpoint: str, path: str) -> bool:
+        """Status text shown as running yes/no?"""
+        return any(fnmatchcase(f"{endpoint}:{path}", p) for p in self.running)
+
     def is_bool(self, endpoint: str, path: str, value: object) -> bool:
         """Yes/no value? Then it becomes a binary sensor, not a text sensor."""
-        if isinstance(value, bool):
+        if isinstance(value, bool) or self.is_running_field(endpoint, path):
             return True
         if str(value).strip().lower() not in BOOL_TEXTS:
             return False
@@ -334,6 +341,7 @@ CATALOG: tuple[Group, ...] = (
         ("services/status",),
         menu=MENU_STATUS,
         enabled=("*.status",),
+        running=("services/status:*.status",),
     ),
     # --- added with the full API dump (RutOS 7.26, API v1.18) ---
     Group(

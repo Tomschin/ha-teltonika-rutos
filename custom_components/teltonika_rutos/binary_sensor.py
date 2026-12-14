@@ -143,15 +143,30 @@ class RutosGenericBinary(RutosEntity, BinarySensorEntity):
         self._path = path
         self._attr_name = VALUE_NAMES.get(f"{endpoint}:{path}") or generic_name(endpoint, path)
         self._attr_entity_registry_enabled_default = group.is_enabled_field(endpoint, path)
+        self._running = group.is_running_field(endpoint, path)
+        if self._running:
+            # "DDNS" on the device Service status, on while it runs.
+            self._attr_name = path.rsplit(".", 1)[0]
+            self._attr_device_class = BinarySensorDeviceClass.RUNNING
 
     @property
     def is_on(self) -> bool | None:
         value = self.coordinator.data.flat.get(self._endpoint, {}).get(self._path)
-        return None if value is None else to_bool(value)
+        if value is None:
+            return None
+        if self._running:
+            return str(value).strip().lower() == "running"
+        return to_bool(value)
 
     @property
     def extra_state_attributes(self) -> dict[str, str]:
-        return {"endpoint": self._endpoint, "path": self._path}
+        attrs = {"endpoint": self._endpoint, "path": self._path}
+        if self._running:
+            # The router's own text, also if it is neither Running nor Disabled.
+            value = self.coordinator.data.flat.get(self._endpoint, {}).get(self._path)
+            if value is not None:
+                attrs["status"] = str(value)
+        return attrs
 
 
 class RutosFotaNotify(RutosFotaEntity, BinarySensorEntity):

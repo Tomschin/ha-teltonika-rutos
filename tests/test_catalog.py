@@ -273,3 +273,10 @@ def test_every_group_belongs_to_a_feature_or_the_router():
     assert catalog.entity_device("gps_home_follows") == catalog.DEVICE_GPS
     assert catalog.entity_device("poll_now") is None
     assert catalog.entity_device("last_poll") is None
+
+
+def test_service_status_is_running_yes_no():
+    services = catalog.GROUPS_BY_KEY["services"]
+    assert services.is_bool("services/status", "DDNS.status", "Disabled")
+    assert services.is_bool("services/status", "Call Utilities.status", "Running")
+    assert not services.is_running_field("services/status", "DDNS.enabled")
