@@ -141,18 +141,12 @@ def _in_page_order(tr: Mapping[str, str], areas: list[str]) -> list[str]:
 
 def _area_selector(tr: Mapping[str, str], areas: list[str], multiple: bool) -> SelectSelector:
     """Features to pick, each with a short note on what it brings."""
-    hint = f"component.{DOMAIN}.selector.area_hint.options"
+    # Labels come from selector.area in strings.json, so Home Assistant shows
+    # them in the user's language.
     return SelectSelector(
         SelectSelectorConfig(
-            options=[
-                SelectOptionDict(
-                    value=a,
-                    label=f"{_area_name(tr, a)} – {tr[f'{hint}.{a}']}"
-                    if f"{hint}.{a}" in tr
-                    else _area_name(tr, a),
-                )
-                for a in _in_page_order(tr, areas)
-            ],
+            options=_in_page_order(tr, areas),
+            translation_key="area",
             multiple=multiple,
             mode=SelectSelectorMode.LIST,
         )
@@ -280,7 +274,7 @@ class RutosConfigFlow(ConfigFlow, domain=DOMAIN):
             data_schema=vol.Schema(schema),
             description_placeholders={
                 "count": str(sum(_count(probe, a) for a in self._areas)),
-                "total": str(sum(_count(probe, a) for a in available_areas(probe.status))),
+                "features": ", ".join(_area_name(tr, a) for a in personal),
             },
         )
 
@@ -427,6 +421,9 @@ class RutosFeatureFlow(ConfigSubentryFlow):
             data_schema=vol.Schema(
                 {vol.Required(CONF_CONSENT, default=False): BooleanSelector()}
             ),
+            description_placeholders={
+                "features": _area_name(await _texts(self.hass), self._area)
+            },
         )
 
     async def _async_add(self) -> SubentryFlowResult:

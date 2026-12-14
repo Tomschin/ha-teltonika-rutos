@@ -72,12 +72,12 @@ def test_dialogs_have_texts():
         steps = strings["config"]["step"]
         assert set(steps["features"]["sections"]) == set(catalog.SECTIONS)
         for area in catalog.DEVICES:
-            assert strings["selector"]["area_hint"]["options"][area]
+            assert strings["selector"]["area"]["options"][area]
         assert strings["device"]["basic"]["name"]
         for step in ("summary", "summary_presence"):
             assert "{count}" in steps[step]["description"]
-            assert "{total}" in steps[step]["description"]
         assert "consent" in steps["summary_presence"]["data"]
+        assert "{features}" in steps["summary_presence"]["description"]
         for section in catalog.SECTIONS:
             assert strings["selector"]["words"]["options"][section]
         for section in catalog.SECTIONS:

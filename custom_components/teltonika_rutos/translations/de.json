@@ -61,11 +61,11 @@
       },
       "summary": {
         "title": "Zusammenfassung",
-        "description": "Deine Auswahl ergibt rund {count} Entitäten.\n\nWenn du alles auswählst, würden rund {total} Entitäten entstehen. Das könnte dein System stark belasten."
+        "description": "Deine Auswahl ergibt rund {count} Entitäten."
       },
       "summary_presence": {
         "title": "Zusammenfassung",
-        "description": "Deine Auswahl ergibt rund {count} Entitäten.\n\nWenn du alles auswählst, würden rund {total} Entitäten entstehen. Das könnte dein System stark belasten.\n\nDie **Anwesenheitserkennung** erfasst, welche Handys, Laptops und anderen Geräte in deinem Netz sind, und damit, wer zu Hause ist. Schalte sie nur ein, wenn die Betroffenen einverstanden sind.",
+        "description": "Deine Auswahl ergibt rund {count} Entitäten.\n\nDie **Anwesenheitserkennung** ({features}) erfasst, welche Handys, Laptops und anderen Geräte in deinem Netz sind, und damit, wer zu Hause ist. Schalte sie nur ein, wenn die Betroffenen einverstanden sind.",
         "data": {
           "consent": "Ich stimme der Anwesenheitserkennung zu"
         },
@@ -180,18 +180,18 @@
         "home_network": "Heimnetz"
       }
     },
-    "area_hint": {
+    "area": {
       "options": {
-        "firmware": "Updates für Router, Modem und Pakete",
-        "services": "Status aller Router-Dienste",
-        "mobile": "Signal, Betreiber, SIM, Datenverbrauch",
-        "internet": "Verbindung, IP, Failover, Speedtest",
-        "remote": "Tailscale-Status",
-        "gps": "Position, Geschwindigkeit, Satelliten",
-        "network": "WLAN-Funk, Ports, Datenzähler, Freigaben",
-        "wifi_devices": "wer im WLAN ist (Anwesenheit)",
-        "wired_devices": "wer am Kabel hängt (Anwesenheit)",
-        "io": "digitale Ein- und Ausgänge"
+        "firmware": "Firmware – Updates für Router, Modem und Pakete",
+        "services": "Dienststatus – Status aller Router-Dienste",
+        "mobile": "Mobilfunk – Signal, Betreiber, SIM, Datenverbrauch",
+        "internet": "Internet – Verbindung, IP, Failover, Speedtest",
+        "remote": "VPN und Fernzugriff – Tailscale-Status",
+        "gps": "GPS – Position, Geschwindigkeit, Satelliten",
+        "network": "Lokales Netzwerk – WLAN-Funk, Ports, Datenzähler, Freigaben",
+        "wifi_devices": "WLAN-Geräte – wer im WLAN ist (Anwesenheit)",
+        "wired_devices": "Kabel-Geräte – wer am Kabel hängt (Anwesenheit)",
+        "io": "Ein-/Ausgänge – digitale Ein- und Ausgänge"
       }
     }
   },
@@ -509,7 +509,7 @@
         },
         "consent": {
           "title": "Anwesenheitserkennung",
-          "description": "Sie erfasst, welche Handys, Laptops und anderen Geräte in deinem Netz sind, und damit, wer zu Hause ist. Schalte sie nur ein, wenn die Betroffenen einverstanden sind.",
+          "description": "Die **Anwesenheitserkennung** ({features}) erfasst, welche Handys, Laptops und anderen Geräte in deinem Netz sind, und damit, wer zu Hause ist. Schalte sie nur ein, wenn die Betroffenen einverstanden sind.",
           "data": {
             "consent": "Ich stimme der Anwesenheitserkennung zu"
           }

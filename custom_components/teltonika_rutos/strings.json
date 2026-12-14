@@ -61,11 +61,11 @@
       },
       "summary": {
         "title": "Summary",
-        "description": "Your selection creates about {count} entities.\n\nIf you selected everything, about {total} entities would be created. That could put a heavy load on your system."
+        "description": "Your selection creates about {count} entities."
       },
       "summary_presence": {
         "title": "Summary",
-        "description": "Your selection creates about {count} entities.\n\nIf you selected everything, about {total} entities would be created. That could put a heavy load on your system.\n\n**Presence detection** records which phones, laptops and other devices are in your network, and therefore who is at home. Only switch it on if the people concerned agree.",
+        "description": "Your selection creates about {count} entities.\n\n**Presence detection** ({features}) records which phones, laptops and other devices are in your network, and therefore who is at home. Only switch it on if the people concerned agree.",
         "data": {
           "consent": "I agree to presence detection"
         },
@@ -180,18 +180,18 @@
         "home_network": "Home network"
       }
     },
-    "area_hint": {
+    "area": {
       "options": {
-        "firmware": "updates for router, modem and packages",
-        "services": "status of every router service",
-        "mobile": "signal, operator, SIM, data usage",
-        "internet": "connection, IP, failover, speed test",
-        "remote": "Tailscale status",
-        "gps": "position, speed, satellites",
-        "network": "Wi-Fi radios, ports, traffic counters, shares",
-        "wifi_devices": "who is on the Wi-Fi (presence)",
-        "wired_devices": "who is on the cable (presence)",
-        "io": "digital inputs and outputs"
+        "firmware": "Firmware – updates for router, modem and packages",
+        "services": "Service status – status of every router service",
+        "mobile": "Mobile – signal, operator, SIM, data usage",
+        "internet": "Internet – connection, IP, failover, speed test",
+        "remote": "VPN and remote access – Tailscale status",
+        "gps": "GPS – position, speed, satellites",
+        "network": "Local network – Wi-Fi radios, ports, traffic counters, shares",
+        "wifi_devices": "Wi-Fi devices – who is on the Wi-Fi (presence)",
+        "wired_devices": "Wired devices – who is on the cable (presence)",
+        "io": "I/O – digital inputs and outputs"
       }
     }
   },
@@ -509,7 +509,7 @@
         },
         "consent": {
           "title": "Presence detection",
-          "description": "This records which phones, laptops and other devices are in your network, and therefore who is at home. Only switch it on if the people concerned agree.",
+          "description": "**Presence detection** ({features}) records which phones, laptops and other devices are in your network, and therefore who is at home. Only switch it on if the people concerned agree.",
           "data": {
             "consent": "I agree to presence detection"
           }
