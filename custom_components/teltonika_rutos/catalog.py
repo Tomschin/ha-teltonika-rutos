@@ -462,16 +462,32 @@ GROUP_DEVICE = {
 }
 
 
-# Features: each sub-device is a feature the user adds as a config subentry.
-# Groups without one belong to the router itself and are always on.
+# Features: each sub-device is a feature the user picks. Features are shown in
+# three sections, each a config subentry: System (the router itself, which is
+# always there, plus firmware and service status), Connectivity and Home network.
+# Value groups without a feature belong to the router itself and are always on.
 SUBENTRY_FEATURE = "feature"
+# Deleting the System subentry removes the router from Home Assistant.
+SUBENTRY_SYSTEM = "system"
+SUBENTRY_TYPES = (SUBENTRY_SYSTEM, SUBENTRY_FEATURE)
 CONF_AREA = "area"
-# A subentry holding several features lists them here.
+# The features of a section.
 CONF_AREAS = "areas"
-# Features that track other people's devices: only with consent. They share
-# one subentry ("Devices"), so the consent is given once.
+SECTION_SYSTEM = "system"
+SECTION_CONNECTIVITY = "connectivity"
+SECTION_HOME = "home_network"
+SECTIONS = {
+    SECTION_SYSTEM: (DEVICE_FIRMWARE, DEVICE_SERVICES),
+    SECTION_CONNECTIVITY: (DEVICE_MOBILE, DEVICE_INTERNET, DEVICE_REMOTE, DEVICE_GPS),
+    SECTION_HOME: (DEVICE_NETWORK, DEVICE_WIFI, DEVICE_WIRED, DEVICE_IO),
+}
+# Features that track other people's devices: only with consent.
 PERSONAL_AREAS = (DEVICE_WIFI, DEVICE_WIRED)
-AREA_PRESENCE = "network_devices"
+
+
+def area_section(area: str) -> str:
+    """Section of a feature."""
+    return next(s for s, areas in SECTIONS.items() if area in areas)
 
 
 def area_groups(area: str) -> tuple[str, ...]:
@@ -485,24 +501,44 @@ def groups_for(areas: set[str]) -> set[str]:
 
 
 def subentry_areas(data: Mapping[str, Any]) -> list[str]:
-    """Features of one subentry, in page order."""
-    areas = data.get(CONF_AREAS) or [data[CONF_AREA]]
+    """Features of one subentry, in page order (a section may have none)."""
+    areas = data[CONF_AREAS] if CONF_AREAS in data else [data[CONF_AREA]]
     return [a for a in DEVICES if a in areas]
 
 
-def presence_data(areas: Iterable[str]) -> dict[str, Any]:
-    """Data of the subentry holding the presence features."""
-    return {CONF_AREA: AREA_PRESENCE, CONF_AREAS: subentry_areas({CONF_AREAS: list(areas)})}
+def section_data(section: str, areas: Iterable[str]) -> dict[str, Any]:
+    """Data of a section's subentry."""
+    return {CONF_AREA: section, CONF_AREAS: subentry_areas({CONF_AREAS: list(areas)})}
+
+
+def section_subentries(entry: Any) -> list[Any]:
+    """The subentries holding features."""
+    return [s for s in entry.subentries.values() if s.subentry_type in SUBENTRY_TYPES]
+
+
+def system_subentry(entry: Any) -> Any | None:
+    """The System subentry (holds the router device)."""
+    return next(
+        (s for s in entry.subentries.values() if s.subentry_type == SUBENTRY_SYSTEM), None
+    )
+
+
+def section_subentry(entry: Any, section: str) -> Any | None:
+    """The subentry of a section, if added."""
+    return next(
+        (
+            s
+            for s in section_subentries(entry)
+            if s.data.get(CONF_AREA) == section
+            or set(subentry_areas(s.data)) & set(SECTIONS[section])
+        ),
+        None,
+    )
 
 
 def selected_areas(entry: Any) -> set[str]:
     """Features added to a config entry."""
-    return {
-        area
-        for s in entry.subentries.values()
-        if s.subentry_type == SUBENTRY_FEATURE
-        for area in subentry_areas(s.data)
-    }
+    return {area for s in section_subentries(entry) for area in subentry_areas(s.data)}
 
 
 def available_areas(status: Mapping[str, str]) -> list[str]:

@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from types import MappingProxyType
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.const import (
     CONF_HOST,
     CONF_PASSWORD,
@@ -27,17 +28,22 @@ from homeassistant.helpers.translation import async_get_translations
 from .api import RutosApi, RutosAuthError, RutosError
 from .catalog import (
     CATALOG,
+    CONF_AREA,
+    DEVICE_MOBILE,
     GROUP_CLIENTS_WIRED,
     GROUP_GNSS,
     GROUP_PACKAGES,
     GROUPS_BY_KEY,
+    SECTION_SYSTEM,
     STATUS_NO_DATA,
     STATUS_NO_PERMISSION,
     STATUS_NOT_INSTALLED,
     STATUS_OK,
-    presence_data,
+    SUBENTRY_SYSTEM,
     scan_seconds,
+    section_data,
     subentry_areas,
+    system_subentry,
 )
 from .const import (
     CONF_HOME_FOLLOWS_GPS,
@@ -71,6 +77,8 @@ class RutosRuntimeData:
     firmware: FirmwareCoordinator
     # Registry id of the router device; parent of modem sub-devices.
     router_device_id: str | None = None
+    # Subentry holding the router device: deleting it removes the router.
+    system_subentry_id: str | None = None
 
 
 type RutosConfigEntry = ConfigEntry[RutosRuntimeData]
@@ -112,9 +120,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: RutosConfigEntry) -> boo
 
     # Register the router device up front so modem sub-devices can reference
     # it by registry id (DeviceInfo.via_device is deprecated, removed in 2027.8).
+    system = system_subentry(entry)
+    if system is None:
+        # Entries from before the sections: System is created here.
+        tr = await async_get_translations(hass, hass.config.language, "selector", {DOMAIN})
+        system = ConfigSubentry(
+            data=MappingProxyType(section_data(SECTION_SYSTEM, [])),
+            subentry_type=SUBENTRY_SYSTEM,
+            title=tr.get(f"component.{DOMAIN}.selector.words.options.{SECTION_SYSTEM}", "System"),
+            unique_id=SECTION_SYSTEM,
+        )
+        hass.config_entries.async_add_subentry(entry, system)
+    entry.runtime_data.system_subentry_id = system.subentry_id
     info = router_device_info(coordinator)
     router = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
+        config_subentry_id=system.subentry_id,
         # DeviceInfo is a dataclass in newer Home Assistant, a dict before.
         **(info.as_dict() if hasattr(info, "as_dict") else info),
     )
@@ -257,27 +278,30 @@ async def _async_rediscover(hass: HomeAssistant, entry: RutosConfigEntry) -> Non
 async def async_remove_config_entry_device(
     hass: HomeAssistant, entry: RutosConfigEntry, device: dr.DeviceEntry
 ) -> bool:
-    """"Delete" in a feature device's menu deletes the feature."""
+    """"Remove device" on a feature device removes that feature."""
     subentry_id = getattr(device, "config_subentry_id", None)
-    if subentry_id not in entry.subentries:
+    if device.id == entry.runtime_data.router_device_id or subentry_id not in entry.subentries:
         raise HomeAssistantError(
             translation_domain=DOMAIN, translation_key="router_not_removable"
         )
-
-    # In a subentry with several features (Wi-Fi and wired devices) only the
-    # feature of this device goes.
     base = entry.unique_id or entry.entry_id
-    areas = subentry_areas(entry.subentries[subentry_id].data)
-    rest = [a for a in areas if (DOMAIN, topic_device_id(base, a)) not in device.identifiers]
+    subentry = entry.subentries[subentry_id]
+    areas = subentry_areas(subentry.data)
+    gone = [a for a in areas if (DOMAIN, topic_device_id(base, a)) in device.identifiers]
+    if not gone and DEVICE_MOBILE in areas:
+        # A modem of a router with two modems.
+        gone = [DEVICE_MOBILE]
+    rest = [a for a in areas if a not in gone]
+    section = subentry.data.get(CONF_AREA)
 
     @callback
     def remove_feature() -> None:
-        subentry = entry.subentries.get(subentry_id)
-        if subentry is None:
+        current = entry.subentries.get(subentry_id)
+        if current is None or not gone:
             return
-        if rest and len(rest) < len(areas):
+        if rest or current.subentry_type == SUBENTRY_SYSTEM:
             hass.config_entries.async_update_subentry(
-                entry, subentry, data=presence_data(rest)
+                entry, current, data=section_data(section, rest)
             )
         else:
             hass.config_entries.async_remove_subentry(entry, subentry_id)
@@ -294,6 +318,11 @@ async def async_remove_entry(hass: HomeAssistant, entry: RutosConfigEntry) -> No
 
 
 async def _async_reload_on_options(hass: HomeAssistant, entry: RutosConfigEntry) -> None:
+    if entry.runtime_data.system_subentry_id not in entry.subentries:
+        # System was deleted: that removes the router from Home Assistant.
+        LOGGER.info("System deleted; removing %s", entry.title)
+        hass.async_create_task(hass.config_entries.async_remove(entry.entry_id))
+        return
     await hass.config_entries.async_reload(entry.entry_id)
 
 

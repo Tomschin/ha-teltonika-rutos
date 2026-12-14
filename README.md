@@ -51,15 +51,22 @@ Copy `custom_components/teltonika_rutos` into your `config/custom_components/` a
 
 When you add the router, you get a checklist of the features it offers, each
 with the number of entities it brings. Nothing is ticked: you only get what you
-choose.
+choose. On the integration page the features are shown in three groups:
+
+| Group | Features |
+|---|---|
+| **System** | the router itself (restart, last boot, system usage, poll now), *Firmware*, *Service status* |
+| **Connectivity** | *Mobile*, *Internet*, *VPN and remote access*, *GPS* |
+| **Home network** | *Local network*, *Wi-Fi devices*, *Wired devices*, *I/O* |
 
 * **Add a feature later:** *Settings → Devices & services → Teltonika RutOS →
-  Add feature*.
-* **Remove a feature:** ⋮ next to it or next to its device → *Delete*. Its
-  device and entities go with it.
+  Add feature*. It joins its group.
+* **Remove a feature:** ⋮ next to its device → *Remove device*. A group goes
+  when its last feature is gone.
+* **Delete a whole group:** ⋮ next to the group → *Delete*. Deleting **System**
+  removes the router from Home Assistant; add it again to get it back.
 * **Presence detection** (*Wi-Fi devices*, *Wired devices*) asks for your
-  consent first. Both share one entry, *Devices*; deleting one of the two
-  devices keeps the other.
+  consent first.
 
 ## Options
 

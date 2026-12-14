@@ -42,15 +42,19 @@ from .api import (
     RutosError,
 )
 from .catalog import (
-    AREA_PRESENCE,
     CONF_AREA,
     CONF_AREAS,
     PERSONAL_AREAS,
     SCAN_OPTIONS,
+    SECTION_SYSTEM,
+    SECTIONS,
     SUBENTRY_FEATURE,
+    SUBENTRY_SYSTEM,
+    area_section,
     available_areas,
-    presence_data,
     scan_seconds,
+    section_data,
+    section_subentry,
     selected_areas,
     subentry_areas,
 )
@@ -143,22 +147,13 @@ def _area_selector(
     )
 
 
-def _subentry(tr: Mapping[str, str], area: str) -> dict[str, Any]:
+def _section_subentry(tr: Mapping[str, str], section: str, areas: list[str]) -> dict[str, Any]:
+    """Subentry of a section with its features."""
     return {
-        "subentry_type": SUBENTRY_FEATURE,
-        "title": _area_name(tr, area),
-        "data": {CONF_AREA: area},
-        "unique_id": area,
-    }
-
-
-def _presence_subentry(tr: Mapping[str, str], areas: list[str]) -> dict[str, Any]:
-    """Wi-Fi and wired devices share one subentry."""
-    return {
-        "subentry_type": SUBENTRY_FEATURE,
-        "title": tr.get(f"component.{DOMAIN}.selector.words.options.{AREA_PRESENCE}", "Devices"),
-        "data": presence_data(areas),
-        "unique_id": AREA_PRESENCE,
+        "subentry_type": SUBENTRY_SYSTEM if section == SECTION_SYSTEM else SUBENTRY_FEATURE,
+        "title": tr.get(f"component.{DOMAIN}.selector.words.options.{section}", section),
+        "data": section_data(section, areas),
+        "unique_id": section,
     }
 
 
@@ -238,9 +233,14 @@ class RutosConfigFlow(ConfigFlow, domain=DOMAIN):
         personal = [a for a in self._areas if a in PERSONAL_AREAS]
         tr = await _texts(self.hass)
         if user_input is not None:
-            subentries = [_subentry(tr, a) for a in self._areas if a not in PERSONAL_AREAS]
-            if personal and user_input.get(CONF_CONSENT, False):
-                subentries.append(_presence_subentry(tr, personal))
+            consent = user_input.get(CONF_CONSENT, False)
+            chosen = [a for a in self._areas if consent or a not in PERSONAL_AREAS]
+            # System holds the router itself, so it is always there.
+            subentries = [
+                _section_subentry(tr, section, [a for a in chosen if a in areas])
+                for section, areas in SECTIONS.items()
+                if section == SECTION_SYSTEM or set(chosen) & set(areas)
+            ]
             return self.async_create_entry(
                 title=self._new["title"], data=self._new["data"], subentries=subentries
             )
@@ -402,31 +402,20 @@ class RutosFeatureFlow(ConfigSubentryFlow):
         )
 
     async def _async_add(self) -> SubentryFlowResult:
-        tr = await _texts(self.hass)
-        if self._area in PERSONAL_AREAS:
-            entry = self._get_entry()
-            group = next(
-                (
-                    s
-                    for s in entry.subentries.values()
-                    if s.subentry_type == SUBENTRY_FEATURE
-                    and set(subentry_areas(s.data)) & set(PERSONAL_AREAS)
-                ),
-                None,
+        entry = self._get_entry()
+        section = area_section(self._area)
+        group = section_subentry(entry, section)
+        if group is not None:
+            # Joins its section; the entry reloads.
+            self.hass.config_entries.async_update_subentry(
+                entry,
+                group,
+                data=section_data(section, [*subentry_areas(group.data), self._area]),
             )
-            if group is not None:
-                # Joins the other presence feature; the entry reloads.
-                self.hass.config_entries.async_update_subentry(
-                    entry,
-                    group,
-                    data=presence_data([*subentry_areas(group.data), self._area]),
-                )
-                return self.async_abort(
-                    reason="added_to_group", description_placeholders={"group": group.title}
-                )
-            data = _presence_subentry(tr, [self._area])
-        else:
-            data = _subentry(tr, self._area)
+            return self.async_abort(
+                reason="added_to_group", description_placeholders={"group": group.title}
+            )
+        data = _section_subentry(await _texts(self.hass), section, [self._area])
         return self.async_create_entry(
             title=data["title"], data=data["data"], unique_id=data["unique_id"]
         )

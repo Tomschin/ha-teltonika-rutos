@@ -157,7 +157,9 @@
       "options": {
         "about": "ca.",
         "entities": "Entitäten",
-        "network_devices": "Geräte im Netz"
+        "system": "System",
+        "connectivity": "Verbindung",
+        "home_network": "Heimnetz"
       }
     }
   },
@@ -412,7 +414,7 @@
       "message": "FOTA ist im Router aus: Es wird nach keinen Updates gesucht (Router, Modem, Pakete). Einschalten mit dem Schalter *FOTA* oder im Router unter System → Firmware → FOTA."
     },
     "router_not_removable": {
-      "message": "Das ist der Router selbst. Um ihn zu entfernen, lösche die Integration (Menü neben ihrem Namen)."
+      "message": "Das ist der Router selbst. Um ihn aus Home Assistant zu entfernen, lösche die Gruppe System."
     },
     "modem_update_info": {
       "message": "Der Router lädt es über Mobilfunk und ist ohne Mobilfunk, während das Modem aktualisiert; Fernzugriff darüber bricht ab (Fehler möglich, das Update läuft weiter). Router nicht neu starten oder vom Strom trennen: Ein Abbruch kann das Modem beschädigen."
@@ -459,7 +461,7 @@
   },
   "config_subentries": {
     "feature": {
-      "entry_type": "Funktion",
+      "entry_type": "Gruppe",
       "initiate_flow": {
         "user": "Funktion hinzufügen"
       },
@@ -485,6 +487,13 @@
         "no_consent": "Nicht hinzugefügt: Die Anwesenheitserkennung braucht deine Zustimmung.",
         "added_to_group": "Zu {group} hinzugefügt."
       }
+    },
+    "system": {
+      "entry_type": "Löschen entfernt den ganzen Router",
+      "initiate_flow": {
+        "user": "System hinzufügen"
+      },
+      "step": {}
     }
   }
 }

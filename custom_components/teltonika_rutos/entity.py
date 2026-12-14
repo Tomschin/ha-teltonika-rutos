@@ -17,11 +17,12 @@ from homeassistant.util import slugify
 
 from .catalog import (
     DEVICE_FIRMWARE,
-    SUBENTRY_FEATURE,
     Group,
     entity_device,
     entity_group,
+    section_subentries,
     subentry_areas,
+    system_subentry,
 )
 from .const import DOMAIN, EP_FOTA_CONFIG, MANUFACTURER
 from .coordinator import FirmwareCoordinator, RutosCoordinator
@@ -78,14 +79,13 @@ def device_info(coordinator: RutosCoordinator, topic: str | None) -> DeviceInfo:
     )
 
 
-def subentry_id(entry, area: str) -> str | None:
-    """Config subentry of a feature."""
+def subentry_id(entry, area: str | None) -> str | None:
+    """Config subentry of a feature (None: the router itself, in System)."""
+    if area is None:
+        system = system_subentry(entry)
+        return system.subentry_id if system else None
     return next(
-        (
-            s.subentry_id
-            for s in entry.subentries.values()
-            if s.subentry_type == SUBENTRY_FEATURE and area in subentry_areas(s.data)
-        ),
+        (s.subentry_id for s in section_subentries(entry) if area in subentry_areas(s.data)),
         None,
     )
 
@@ -99,7 +99,7 @@ def by_area(entry, async_add_entities: AddConfigEntryEntitiesCallback):
         groups: dict[str | None, list[Entity]] = {}
         for entity in entities:
             area = getattr(entity, "area", None)
-            sid = subentry_id(entry, area) if area else None
+            sid = subentry_id(entry, area)
             if area and sid is None:
                 continue
             groups.setdefault(sid, []).append(entity)

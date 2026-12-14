@@ -75,6 +75,9 @@ def test_dialogs_have_texts():
             assert "{count}" in steps[step]["description"]
             assert "{total}" in steps[step]["description"]
         assert "consent" in steps["summary_presence"]["data"]
+        for section in catalog.SECTIONS:
+            assert strings["selector"]["words"]["options"][section]
+        assert strings["config_subentries"][catalog.SUBENTRY_SYSTEM]["entry_type"]
         flow = strings["config_subentries"][catalog.SUBENTRY_FEATURE]
         assert flow["initiate_flow"]["user"]
         assert set(flow["step"]) == {"user", "consent"}
@@ -99,19 +102,23 @@ def test_only_added_features_are_read():
     assert catalog.groups_for(set(catalog.DEVICES)) == set(catalog.GROUP_KEYS)
 
 
-def test_presence_features_share_one_entry():
-    data = catalog.presence_data([catalog.DEVICE_WIRED, catalog.DEVICE_WIFI])
-    assert data[catalog.CONF_AREA] == catalog.AREA_PRESENCE
+def test_features_in_three_sections():
+    every = [a for areas in catalog.SECTIONS.values() for a in areas]
+    assert sorted(every) == sorted(catalog.DEVICES)
+    assert catalog.area_section(catalog.DEVICE_WIFI) == catalog.SECTION_HOME
+    data = catalog.section_data(catalog.SECTION_HOME, [catalog.DEVICE_WIRED, catalog.DEVICE_WIFI])
     assert data[catalog.CONF_AREAS] == [catalog.DEVICE_WIFI, catalog.DEVICE_WIRED]
-    group = _Subentry(catalog.AREA_PRESENCE)
-    group.data = data
-    entry = type("Entry", (), {"subentries": {"a": group, "b": _Subentry(catalog.DEVICE_IO)}})()
-    assert catalog.selected_areas(entry) == {
-        catalog.DEVICE_WIFI,
-        catalog.DEVICE_WIRED,
-        catalog.DEVICE_IO,
-    }
-    # Entries made before the group keep working.
+    home = _Subentry(catalog.SECTION_HOME)
+    home.data = data
+    system = _Subentry(catalog.SECTION_SYSTEM)
+    system.subentry_type = catalog.SUBENTRY_SYSTEM
+    system.data = catalog.section_data(catalog.SECTION_SYSTEM, [])
+    entry = type("Entry", (), {"subentries": {"a": home, "s": system}})()
+    assert catalog.selected_areas(entry) == {catalog.DEVICE_WIFI, catalog.DEVICE_WIRED}
+    assert catalog.system_subentry(entry) is system
+    assert catalog.section_subentry(entry, catalog.SECTION_HOME) is home
+    assert catalog.section_subentry(entry, catalog.SECTION_CONNECTIVITY) is None
+    # Entries made before the sections keep working.
     assert catalog.subentry_areas({catalog.CONF_AREA: catalog.DEVICE_WIRED}) == [
         catalog.DEVICE_WIRED
     ]
