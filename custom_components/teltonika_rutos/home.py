@@ -21,8 +21,11 @@ if TYPE_CHECKING:
     from . import RutosConfigEntry
     from .coordinator import RutosCoordinator
 
-# Move only for a real change of place, not for GPS jitter.
+# Move only for a real change of place, not for GPS jitter: while driving
+# only for a clear move; when parked also to correct a rough first fix (a good
+# fix is accurate to a few metres).
 MIN_DISTANCE = 100  # metres
+MIN_DISTANCE_PARKED = 20  # metres
 # While driving: at most this often (each move is written to disk).
 MIN_INTERVAL_MOVING = 600  # seconds
 # Below this speed the vehicle counts as parked: move right away.
@@ -45,10 +48,10 @@ def async_setup_home_follow(
         moved = distance(
             hass.config.latitude, hass.config.longitude, gps.latitude, gps.longitude
         )
-        if moved is None or moved < MIN_DISTANCE:
+        parked = gps.speed is None or gps.speed < PARKED_SPEED
+        if moved is None or moved < (MIN_DISTANCE_PARKED if parked else MIN_DISTANCE):
             return
         now = time.monotonic()
-        parked = gps.speed is None or gps.speed < PARKED_SPEED
         if not parked and now - last_move < MIN_INTERVAL_MOVING:
             return
         last_move = now

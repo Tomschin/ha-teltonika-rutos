@@ -219,8 +219,9 @@ For routers in vans, boats or other vehicles: on the *GPS* device, switch on *Ho
 home location (and with it the home zone) then follows the router's position,
 so "home" means "at the vehicle".
 
-* It moves after more than 100 m; while driving at most every 10 minutes,
-  right away once the vehicle stops.
+* While driving it moves after more than 100 m, at most every 10 minutes.
+  Once the vehicle stops it moves right away, and while parked it follows
+  any change of more than 20 m, so a rough first fix gets corrected.
 * A zone named "Home" created in the zone editor or in YAML replaces the
   built-in home zone and does not move; a Repairs entry points this out.
 * GPS speed (whole km/h), altitude (10 m) and accuracy (1 m) are rounded, so
