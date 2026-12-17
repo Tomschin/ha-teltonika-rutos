@@ -399,6 +399,10 @@
       },
       "modem_firmware": {
         "name": "Modem firmware"
+      },
+      "release_notes_messages": {
+        "router_restarts": "The router restarts to install the update. If it is your internet router, your internet connection and network are interrupted until it is back, usually a few minutes.",
+        "mobile_interrupted": "The modem is updated while the router keeps running. The mobile connection is interrupted during the update, so remote access over it drops until the modem is back, usually up to 10 minutes."
       }
     }
   },

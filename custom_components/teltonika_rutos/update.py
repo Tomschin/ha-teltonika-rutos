@@ -18,6 +18,15 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.translation import async_get_exception_message
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+try:  # Warnings in the update dialog: Home Assistant 2026.12 and newer.
+    from homeassistant.components.update import (
+        RELEASE_NOTES_MESSAGE_DO_NOT_INTERRUPT,
+        UpdateReleaseNotesMessage,
+        UpdateReleaseNotesMessageSeverity,
+    )
+except ImportError:  # pragma: no cover - older Home Assistant
+    RELEASE_NOTES_MESSAGE_DO_NOT_INTERRUPT = None
+
 from . import RutosConfigEntry
 from .api import RutosConnectionError, RutosError, RutosNoData, RutosPermissionError
 from .catalog import (
@@ -59,13 +68,53 @@ _FAIL_STATES = {"error", "failed", "fail", "aborted", "canceled", "cancelled"}
 WIKI_URL = "https://wiki.teltonika-networks.com/view"
 
 
-class RutosFirmwareUpdate(CoordinatorEntity[FirmwareCoordinator], UpdateEntity):
+def _warnings(*keys: str) -> tuple[Any, ...]:
+    """Warnings shown above the Install button (entity.update.
+    release_notes_messages.<key> in strings.json), plus Home Assistant's own
+    "do not interrupt". Empty on Home Assistant before 2026.12."""
+    if RELEASE_NOTES_MESSAGE_DO_NOT_INTERRUPT is None:
+        return ()
+    return (
+        *(
+            UpdateReleaseNotesMessage(
+                translation_domain=DOMAIN,
+                translation_key=key,
+                severity=UpdateReleaseNotesMessageSeverity.WARNING,
+            )
+            for key in keys
+        ),
+        RELEASE_NOTES_MESSAGE_DO_NOT_INTERRUPT,
+    )
+
+
+# The dialog only shows the warnings of entities with release notes.
+_INSTALL_FEATURES = (
+    UpdateEntityFeature.INSTALL
+    | UpdateEntityFeature.PROGRESS
+    | (
+        UpdateEntityFeature.RELEASE_NOTES
+        if RELEASE_NOTES_MESSAGE_DO_NOT_INTERRUPT is not None
+        else UpdateEntityFeature(0)
+    )
+)
+
+
+class _WithWarnings(UpdateEntity):
+    """Update entity whose dialog shows warnings (no release notes text)."""
+
+    async def async_release_notes(self) -> str | None:
+        """No release notes text; the dialog shows the warnings only."""
+        return None
+
+
+class RutosFirmwareUpdate(CoordinatorEntity[FirmwareCoordinator], _WithWarnings):
     """Router firmware, updated through Teltonika's FOTA server."""
 
     _attr_has_entity_name = True
     _attr_translation_key = "firmware"
     _attr_device_class = UpdateDeviceClass.FIRMWARE
-    _attr_supported_features = UpdateEntityFeature.INSTALL | UpdateEntityFeature.PROGRESS
+    _attr_supported_features = _INSTALL_FEATURES
+    _attr_release_notes_messages = _warnings("router_restarts")
 
     def __init__(self, firmware: FirmwareCoordinator, router: RutosCoordinator) -> None:
         super().__init__(firmware)
@@ -391,7 +440,7 @@ def _cfg_version(value: Any) -> str | None:
     return text
 
 
-class RutosModemUpdate(_FotaGated):
+class RutosModemUpdate(_FotaGated, _WithWarnings):
     """Modem firmware over Teltonika's FOTA server (DFOTA).
 
     The router only says whether an update exists, not its version. Installing
@@ -400,7 +449,8 @@ class RutosModemUpdate(_FotaGated):
     """
 
     _attr_translation_key = "modem_firmware"
-    _attr_supported_features = UpdateEntityFeature.INSTALL | UpdateEntityFeature.PROGRESS
+    _attr_supported_features = _INSTALL_FEATURES
+    _attr_release_notes_messages = _warnings("mobile_interrupted")
 
     def __init__(self, coordinator: RutosCoordinator, modem: str) -> None:
         super().__init__(coordinator, f"modem_firmware_{modem}")

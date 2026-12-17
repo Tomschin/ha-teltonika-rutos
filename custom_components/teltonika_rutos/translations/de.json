@@ -399,6 +399,10 @@
       },
       "modem_firmware": {
         "name": "Modem-Firmware"
+      },
+      "release_notes_messages": {
+        "router_restarts": "Der Router startet zum Installieren neu. Ist er dein Internet-Router, sind Internet und Netzwerk unterbrochen, bis er wieder da ist, meist ein paar Minuten.",
+        "mobile_interrupted": "Das Modem wird aktualisiert, der Router läuft weiter. Die Mobilfunkverbindung ist während des Updates unterbrochen, ein Fernzugriff darüber bricht ab, bis das Modem wieder da ist, meist bis zu 10 Minuten."
       }
     }
   },
