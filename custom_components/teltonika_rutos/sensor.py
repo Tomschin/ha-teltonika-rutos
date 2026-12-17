@@ -31,7 +31,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import RutosConfigEntry
-from .catalog import VALUE_NAMES, Group, value_text
+from .catalog import GROUP_CLIENTS, VALUE_NAMES, Group, value_text
 from .const import DOMAIN
 from .coordinator import RutosCoordinator, RutosState
 from .entity import RutosEntity, RutosModemEntity, by_area, new_generic_values
@@ -404,6 +404,12 @@ async def async_setup_entry(
         if desc.value_fn(data) is not None
         # GPS sensors: create when the receiver exists, even without a fix yet.
         or (desc.key.startswith("gps_") and data.gps is not None)
+        # Wi-Fi clients: unknown after a start from stored router answers
+        # (devices of other people are not stored) until the first read.
+        or (
+            desc.key == "wifi_clients"
+            and GROUP_CLIENTS in {g.key for g in coordinator.active_groups()}
+        )
     ]
     for modem_id, modem in data.modems.items():
         entities.extend(
