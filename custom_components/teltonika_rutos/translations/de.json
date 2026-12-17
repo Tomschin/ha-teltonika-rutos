@@ -236,16 +236,16 @@
         "name": "WAN verbunden"
       },
       "gps_fix": {
-        "name": "GPS-Fix"
+        "name": "Fix"
       },
       "roaming": {
         "name": "Roaming"
       },
       "data_connected": {
-        "name": "Mobile Daten"
+        "name": "Datenverbindung"
       },
       "fota_notify": {
-        "name": "Firmware-Update-Benachrichtigungen"
+        "name": "Update-Benachrichtigungen"
       }
     },
     "button": {
@@ -270,7 +270,7 @@
         "name": "Erste Internetverbindung"
       },
       "fota_channel": {
-        "name": "Firmware-Update-Präferenz",
+        "name": "Update-Präferenz",
         "state": {
           "stable": "Stable (empfohlen)",
           "latest": "Latest (nicht breit erprobt)"
@@ -282,7 +282,7 @@
     },
     "switch": {
       "wan_link": {
-        "name": "Internet über {name}"
+        "name": "über {name}"
       },
       "fota_enabled": {
         "name": "FOTA"
@@ -301,7 +301,7 @@
     },
     "sensor": {
       "wifi_clients": {
-        "name": "WLAN-Clients"
+        "name": "Clients"
       },
       "last_poll": {
         "name": "Letzte Abfrage"
@@ -327,10 +327,10 @@
         }
       },
       "data_today": {
-        "name": "Mobile Daten heute"
+        "name": "Daten heute"
       },
       "data_month": {
-        "name": "Mobile Daten diesen Monat"
+        "name": "Daten diesen Monat"
       },
       "signal_quality": {
         "name": "Signalqualität"
@@ -395,10 +395,10 @@
     },
     "update": {
       "firmware": {
-        "name": "Firmware"
+        "name": "Router"
       },
       "modem_firmware": {
-        "name": "Modem-Firmware"
+        "name": "Modem"
       },
       "release_notes_messages": {
         "router_restarts": "Der Router startet zum Installieren neu. Ist er dein Internet-Router, sind Internet und Netzwerk unterbrochen, bis er wieder da ist, meist ein paar Minuten.",

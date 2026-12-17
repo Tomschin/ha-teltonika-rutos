@@ -280,3 +280,28 @@ def test_service_status_is_running_yes_no():
     assert services.is_bool("services/status", "DDNS.status", "Disabled")
     assert services.is_bool("services/status", "Call Utilities.status", "Running")
     assert not services.is_running_field("services/status", "DDNS.enabled")
+
+
+def test_entity_names_do_not_repeat_device():
+    """Home Assistant puts the device name in front ("Internet" + "via SIM 1")."""
+    on_device = {
+        ("binary_sensor", "gps_fix"): "gps",
+        ("binary_sensor", "data_connected"): "mobile",
+        ("binary_sensor", "fota_notify"): "firmware",
+        ("select", "fota_channel"): "firmware",
+        ("switch", "wan_link"): "internet",
+        ("sensor", "wifi_clients"): "wifi_devices",
+        ("sensor", "data_today"): "mobile",
+        ("sensor", "data_month"): "mobile",
+        ("update", "firmware"): "firmware",
+        ("update", "modem_firmware"): "firmware",
+    }
+    for path in ("strings.json", "translations/de.json"):
+        strings = _strings(path)
+        for (platform, key), device in on_device.items():
+            name = strings["entity"][platform][key]["name"].lower()
+            first = strings["device"][device]["name"].lower().split()[0].split("-")[0]
+            assert not name.startswith(first), (path, key)
+    for value, name in catalog.VALUE_NAMES.items():
+        if value.startswith("internet_connection/"):
+            assert not name.lower().startswith("internet")

@@ -236,16 +236,16 @@
         "name": "WAN connected"
       },
       "gps_fix": {
-        "name": "GPS fix"
+        "name": "Fix"
       },
       "roaming": {
         "name": "Roaming"
       },
       "data_connected": {
-        "name": "Mobile data"
+        "name": "Data connection"
       },
       "fota_notify": {
-        "name": "Firmware update notifications"
+        "name": "Update notifications"
       }
     },
     "button": {
@@ -270,7 +270,7 @@
         "name": "First internet connection"
       },
       "fota_channel": {
-        "name": "Firmware update preference",
+        "name": "Update preference",
         "state": {
           "stable": "Stable (recommended)",
           "latest": "Latest (not widely tested)"
@@ -282,7 +282,7 @@
     },
     "switch": {
       "wan_link": {
-        "name": "Internet via {name}"
+        "name": "via {name}"
       },
       "fota_enabled": {
         "name": "FOTA"
@@ -301,7 +301,7 @@
     },
     "sensor": {
       "wifi_clients": {
-        "name": "Wi-Fi clients"
+        "name": "Clients"
       },
       "last_poll": {
         "name": "Last poll"
@@ -327,10 +327,10 @@
         }
       },
       "data_today": {
-        "name": "Mobile data today"
+        "name": "Data today"
       },
       "data_month": {
-        "name": "Mobile data this month"
+        "name": "Data this month"
       },
       "signal_quality": {
         "name": "Signal quality"
@@ -395,10 +395,10 @@
     },
     "update": {
       "firmware": {
-        "name": "Firmware"
+        "name": "Router"
       },
       "modem_firmware": {
-        "name": "Modem firmware"
+        "name": "Modem"
       },
       "release_notes_messages": {
         "router_restarts": "The router restarts to install the update. If it is your internet router, your internet connection and network are interrupted until it is back, usually a few minutes.",

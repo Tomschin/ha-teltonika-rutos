@@ -393,6 +393,10 @@ CATALOG: tuple[Group, ...] = (
 GROUPS_BY_KEY = {g.key: g for g in CATALOG}
 # Generic values with a better name than the one made from endpoint and path.
 VALUE_NAMES = {
+    # On the device "Internet": without repeating "Internet connection".
+    "internet_connection/status:ipv4_status": "IPv4 status",
+    "internet_connection/status:ipv6_status": "IPv6 status",
+    "internet_connection/status:dns_status": "DNS status",
     "gps/position/status:latitude": "Latitude",
     "gps/position/status:longitude": "Longitude",
     "gps/position/status:utc_timestamp": "Last fix",
